@@ -7,12 +7,15 @@ using Bolao.Api.Jogos;
 using Bolao.Api.Resultados;
 using Bolao.Infra;
 using Bolao.Infra.Persistencia;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<EsquemaBearerNoOpenApi>());
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<TratadorDeExcecoes>();
+// Erros de leitura do corpo viram exceção em todos os ambientes, e o TratadorDeExcecoes responde 400 com "codigo".
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -34,6 +37,12 @@ app.UseRateLimiter();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
+
+    // Documentação interativa em /scalar (só em desenvolvimento).
+    app.MapScalarApiReference(options => options
+            .WithTitle("Bolão Mega API")
+            .AddPreferredSecuritySchemes(EsquemaBearerNoOpenApi.Nome))
+        .AllowAnonymous();
 }
 
 app.MapHealthChecks("/health").AllowAnonymous();

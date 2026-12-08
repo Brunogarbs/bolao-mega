@@ -85,6 +85,22 @@ public class GruposTests(ApiFixture api)
         Assert.Equal(2, detalhe.GetProperty("membros").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("{\"nome\": ")]                       // JSON incompleto
+    [InlineData("{\"nome\": 123}")]                   // tipo errado
+    [InlineData("{\"nome\": \"Família\"}", true)] // texto em Latin-1, não UTF-8
+    public async Task Corpo_malformado_e_400_e_nao_500(string corpo, bool latin1 = false)
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+        var bytes = latin1 ? System.Text.Encoding.Latin1.GetBytes(corpo) : System.Text.Encoding.UTF8.GetBytes(corpo);
+        var conteudo = new ByteArrayContent(bytes);
+        conteudo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+
+        var resposta = await usuario.Http.PostAsync("/groups", conteudo);
+
+        Assert.Equal("requisicao_invalida", await resposta.Codigo(HttpStatusCode.BadRequest));
+    }
+
     [Fact]
     public async Task Nome_do_grupo_e_obrigatorio()
     {

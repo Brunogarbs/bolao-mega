@@ -13,6 +13,10 @@ public sealed class TratadorDeExcecoes(IProblemDetailsService problemDetails) : 
     {
         (int Status, string Codigo, string Detalhe, object? Erros)? mapeado = excecao switch
         {
+            // Corpo malformado (JSON inválido, texto fora de UTF-8, tipo errado): erro do cliente, não 500.
+            BadHttpRequestException requisicao =>
+                (requisicao.StatusCode, "requisicao_invalida", "A requisição está malformada: confira o JSON e os tipos dos campos.", null),
+
             RegraDeNegocioException regra =>
                 (StatusCodes.Status422UnprocessableEntity, "regra_de_negocio", regra.Message, null),
 

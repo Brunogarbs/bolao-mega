@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bolao-api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Bolao.Api", "--launch-profile", "http"],
+      "port": 5131,
+      "url": "http://localhost:5131"
+    }
+  ]
+}
