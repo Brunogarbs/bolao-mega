@@ -11,7 +11,7 @@ public static class ValidadorDeJogo
     /// <param name="agora">Momento da operação (injetado para manter o domínio determinístico).</param>
     /// <param name="chavesJaNoBolao">
     /// Chaves dos jogos já cadastrados no bolão. Ao alterar um jogo, o chamador deve excluir a chave
-    /// do próprio jogo para não gerar aviso falso.
+    /// do próprio jogo para não acusar o jogo de repetir a si mesmo.
     /// </param>
     public static ValidacaoDeJogo Validar(
         IReadOnlyCollection<int> dezenas,
@@ -34,16 +34,16 @@ public static class ValidadorDeJogo
         if (dezenas.Distinct().Count() != dezenas.Count)
             erros.Add(ErroDeJogo.DezenaRepetida);
 
+        var dezenasValidas = erros.Count == 0;
+        var chave = dezenasValidas ? ChaveDoJogo.Gerar(dezenas) : null;
+
+        // Repetido só no mesmo bolão: outros bolões do grupo e outros grupos podem ter o mesmo jogo.
+        if (chave is not null && chavesJaNoBolao?.Contains(chave) == true)
+            erros.Add(ErroDeJogo.JogoRepetidoNoBolao);
+
         if (agora >= prazoParaJogos)
             erros.Add(ErroDeJogo.PrazoEncerrado);
 
-        var dezenasValidas = !erros.Any(e => e is not ErroDeJogo.PrazoEncerrado);
-        var chave = dezenasValidas ? ChaveDoJogo.Gerar(dezenas) : null;
-
-        var avisos = new List<AvisoDeJogo>();
-        if (chave is not null && chavesJaNoBolao?.Contains(chave) == true)
-            avisos.Add(AvisoDeJogo.JogoRepetidoNoBolao);
-
-        return new ValidacaoDeJogo(erros, avisos, chave);
+        return new ValidacaoDeJogo(erros, chave);
     }
 }

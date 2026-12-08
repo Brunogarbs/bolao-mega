@@ -17,7 +17,6 @@ public class ValidadorDeJogoTests
 
         Assert.True(resultado.Valido);
         Assert.Empty(resultado.Erros);
-        Assert.Empty(resultado.Avisos);
         Assert.Equal("04-08-15-16-23-42", resultado.Chave);
     }
 
@@ -76,22 +75,41 @@ public class ValidadorDeJogoTests
     }
 
     [Fact]
-    public void Jogo_repetido_no_bolao_em_outra_ordem_gera_aviso_mas_continua_valido()
+    public void Jogo_repetido_no_bolao_mesmo_em_outra_ordem_e_erro()
     {
         var chaves = new HashSet<string> { "04-08-15-16-23-42" };
 
         var resultado = Validar([16, 15, 4, 42, 8, 23], chaves: chaves);
 
-        Assert.True(resultado.Valido);
-        Assert.Equal([AvisoDeJogo.JogoRepetidoNoBolao], resultado.Avisos);
+        Assert.False(resultado.Valido);
+        Assert.Equal([ErroDeJogo.JogoRepetidoNoBolao], resultado.Erros);
+        Assert.Equal("04-08-15-16-23-42", resultado.Chave);
     }
 
     [Fact]
-    public void Jogo_diferente_dos_existentes_nao_gera_aviso()
+    public void Jogo_repetido_apos_o_prazo_acusa_os_dois_erros()
+    {
+        var chaves = new HashSet<string> { "01-02-03-04-05-06" };
+
+        var resultado = Validar([1, 2, 3, 4, 5, 6], agora: Prazo, chaves: chaves);
+
+        Assert.Equal([ErroDeJogo.JogoRepetidoNoBolao, ErroDeJogo.PrazoEncerrado], resultado.Erros);
+    }
+
+    [Fact]
+    public void Dezenas_invalidas_nao_sao_checadas_contra_os_jogos_do_bolao()
+    {
+        var chaves = new HashSet<string> { "01-02-03-04-05-05" };
+
+        Assert.Equal([ErroDeJogo.DezenaRepetida], Validar([1, 2, 3, 4, 5, 5], chaves: chaves).Erros);
+    }
+
+    [Fact]
+    public void Jogo_diferente_dos_existentes_e_valido()
     {
         var chaves = new HashSet<string> { "04-08-15-16-23-42" };
 
-        Assert.Empty(Validar([4, 8, 15, 16, 23, 43], chaves: chaves).Avisos);
+        Assert.True(Validar([4, 8, 15, 16, 23, 43], chaves: chaves).Valido);
     }
 
     [Fact]

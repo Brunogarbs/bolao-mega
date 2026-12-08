@@ -1,0 +1,52 @@
+using Bolao.Domain.Grupos;
+using Bolao.Infra.Identidade;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Bolao.Infra.Persistencia.Configuracoes;
+
+internal sealed class GrupoConfig : IEntityTypeConfiguration<Grupo>
+{
+    public void Configure(EntityTypeBuilder<Grupo> builder)
+    {
+        builder.ToTable("grupos");
+        builder.ConfigurarEntidade();
+        builder.Property(g => g.Nome).HasMaxLength(Grupo.TamanhoMaximoDoNome).IsRequired();
+
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(g => g.DonoId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(g => g.Membros).WithOne().HasForeignKey(m => m.GrupoId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(g => g.Membros).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class MembroDoGrupoConfig : IEntityTypeConfiguration<MembroDoGrupo>
+{
+    public void Configure(EntityTypeBuilder<MembroDoGrupo> builder)
+    {
+        builder.ToTable("membros_do_grupo");
+        builder.ConfigurarEntidade();
+        builder.Property(m => m.Papel).ComoTexto();
+
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(m => m.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(m => new { m.GrupoId, m.UsuarioId }).IsUnique();
+        builder.HasIndex(m => m.UsuarioId);
+    }
+}
+
+internal sealed class ConviteConfig : IEntityTypeConfiguration<Convite>
+{
+    public void Configure(EntityTypeBuilder<Convite> builder)
+    {
+        builder.ToTable("convites");
+        builder.ConfigurarEntidade();
+        builder.Property(c => c.Codigo).HasMaxLength(Convite.TamanhoMaximoDoCodigo).IsRequired();
+
+        builder.HasOne<Grupo>().WithMany().HasForeignKey(c => c.GrupoId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(c => c.CriadoPorId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(c => c.Codigo).IsUnique();
+        builder.HasIndex(c => c.GrupoId);
+    }
+}

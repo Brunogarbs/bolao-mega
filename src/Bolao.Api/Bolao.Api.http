@@ -1,6 +1,6 @@
 @Bolao.Api_HostAddress = http://localhost:5131
 
 GET {{Bolao.Api_HostAddress}}/health
-Accept: application/json
+Accept: text/plain
 
 ###
