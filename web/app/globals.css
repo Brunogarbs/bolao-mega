@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --color-marca-50: #ecfdf3;
+  --color-marca-100: #d1fae1;
+  --color-marca-200: #a6f3c6;
+  --color-marca-500: #1aa35a;
+  --color-marca-600: #0d8a47;
+  --color-marca-700: #0b6e3a;
+  --color-marca-800: #0c5731;
+  --color-marca-900: #0b482a;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light dark;
+  --fundo: #f5f7f6;
+  --superficie: #ffffff;
+  --texto: #14201a;
+  --texto-suave: #5b6b63;
+  --borda: #dfe6e2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0e1512;
+    --superficie: #16201b;
+    --texto: #e7efe9;
+    --texto-suave: #98a8a0;
+    --borda: #26332c;
+  }
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-texto: var(--texto);
+  --color-suave: var(--texto-suave);
+  --color-borda: var(--borda);
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Números das dezenas sempre com a mesma largura. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

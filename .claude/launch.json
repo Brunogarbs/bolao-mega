@@ -7,6 +7,12 @@
       "runtimeArgs": ["run", "--project", "src/Bolao.Api", "--launch-profile", "http"],
       "port": 5131,
       "url": "http://localhost:5131"
+    },
+    {
+      "name": "bolao-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "web"],
+      "port": 3000
     }
   ]
 }

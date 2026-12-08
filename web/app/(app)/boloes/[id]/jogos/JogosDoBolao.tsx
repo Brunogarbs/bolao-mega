@@ -1,0 +1,175 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { api, useApi } from "@/lib/api";
+import { formatarDataHora, formatarDezena, formatarMoeda, plural } from "@/lib/formatos";
+import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
+import { useApiUsuario } from "@/lib/useUsuario";
+import { useEnvio } from "@/lib/useEnvio";
+import { Dezenas } from "@/components/dezenas";
+import { ErroAoCarregar } from "@/components/Erro";
+import { SeletorDeDezenas } from "@/components/SeletorDeDezenas";
+import { Aviso, Botao, Carregando, Cartao, Etiqueta, TituloDoCartao, Vazio } from "@/components/ui";
+import { ImportarJogos } from "./ImportarJogos";
+
+export function JogosDoBolao() {
+  const { id } = useParams<{ id: string }>();
+  const bolao = useApi<Bolao>(`pools/${id}`);
+  const jogos = useApi<Jogo[]>(`pools/${id}/games`);
+  const eu = useApiUsuario();
+  const [editando, setEditando] = useState<string | null>(null);
+
+  const erro = bolao.error ?? jogos.error;
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => (bolao.mutate(), jogos.mutate())} />;
+  if (!bolao.data || !jogos.data) return <Carregando />;
+
+  const b = bolao.data;
+  const organiza = podeOrganizar(b.meuPapel);
+  const participa = b.minhaParticipacaoId !== null;
+  const cheio = b.jogosCadastrados >= b.jogosQueCabem;
+  const atualizar = () => Promise.all([bolao.mutate(), jogos.mutate()]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!b.aceitaJogos ? (
+        <Aviso tom="info">O prazo para jogos acabou em {formatarDataHora(b.prazoParaJogos)}. Os jogos não podem mais ser alterados.</Aviso>
+      ) : !participa ? (
+        <Aviso tom="alerta">Entre no bolão (aba Resumo) para cadastrar jogos.</Aviso>
+      ) : (
+        <>
+          {cheio && (
+            <Aviso tom="alerta">
+              {b.jogosQueCabem === 0
+                ? `O arrecadado (${formatarMoeda(b.arrecadado)}) ainda não paga um jogo de ${formatarMoeda(b.precoPorJogo)}.`
+                : `O arrecadado só paga ${plural(b.jogosQueCabem, "jogo", "jogos")} e o bolão já tem ${b.jogosCadastrados}.`}{" "}
+              Novos jogos dependem de mais pagamentos.
+            </Aviso>
+          )}
+          <NovoJogo bolao={b} aoCadastrar={atualizar} />
+          <ImportarJogos bolao={b} aoImportar={atualizar} />
+        </>
+      )}
+
+      <Cartao>
+        <TituloDoCartao>Jogos do bolão ({jogos.data.length})</TituloDoCartao>
+        {jogos.data.length === 0 ? (
+          <Vazio titulo="Nenhum jogo ainda." />
+        ) : (
+          <ul className="divide-y divide-borda">
+            {jogos.data.map((j) => {
+              const podeMexer = b.aceitaJogos && (organiza || j.autorId === eu?.id);
+              return (
+                <li key={j.id} className="py-3">
+                  {editando === j.id ? (
+                    <EditarJogo bolao={b} jogo={j} aoTerminar={() => (setEditando(null), atualizar())} aoCancelar={() => setEditando(null)} />
+                  ) : (
+                    <LinhaDoJogo jogo={j} bolaoId={b.id} podeMexer={podeMexer} aoEditar={() => setEditando(j.id)} aoRemover={atualizar} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Cartao>
+    </div>
+  );
+}
+
+function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: Jogo; bolaoId: string; podeMexer: boolean; aoEditar: () => void; aoRemover: () => void }) {
+  const { carregando, erro, enviar } = useEnvio();
+
+  async function remover() {
+    if (!window.confirm(`Remover o jogo ${jogo.numero} (${jogo.dezenas.map(formatarDezena).join(" ")})?`)) return;
+    await enviar(() => api(`pools/${bolaoId}/games/${jogo.id}`, "DELETE"));
+    aoRemover();
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span>
+          <strong>Jogo {jogo.numero}</strong> <span className="text-suave">· {jogo.autorNome}</span>
+        </span>
+        <span className="flex items-center gap-1">
+          {jogo.precisaDeAjuste && <Etiqueta tom="amarelo">Precisa de ajuste</Etiqueta>}
+          {jogo.copiadoDeJogoId && !jogo.precisaDeAjuste && <Etiqueta>Importado</Etiqueta>}
+        </span>
+      </div>
+      <Dezenas dezenas={jogo.dezenas} />
+      {podeMexer && (
+        <div className="flex gap-2">
+          <Botao variante="fantasma" className="min-h-9 px-2 text-xs" onClick={aoEditar}>
+            {jogo.precisaDeAjuste ? "Ajustar" : "Alterar"}
+          </Botao>
+          <Botao variante="fantasma" className="min-h-9 px-2 text-xs text-red-700 dark:text-red-300" carregando={carregando} onClick={remover}>
+            Remover
+          </Botao>
+        </div>
+      )}
+      {erro && <Aviso tom="erro">{erro.message}</Aviso>}
+    </div>
+  );
+}
+
+function NovoJogo({ bolao, aoCadastrar }: { bolao: Bolao; aoCadastrar: () => Promise<unknown> }) {
+  const [dezenas, setDezenas] = useState<number[]>([]);
+  const [salvo, setSalvo] = useState(false);
+  const { carregando, erro, enviar, limparErro } = useEnvio();
+
+  async function cadastrar() {
+    const jogo = await enviar(() => api<Jogo>(`pools/${bolao.id}/games`, "POST", { dezenas }));
+    if (jogo) {
+      setDezenas([]);
+      setSalvo(true);
+      await aoCadastrar();
+    }
+  }
+
+  return (
+    <Cartao>
+      <TituloDoCartao>Novo jogo</TituloDoCartao>
+      <SeletorDeDezenas
+        quantidade={bolao.dezenasPorJogo}
+        valor={dezenas}
+        aoMudar={(d) => {
+          setDezenas(d);
+          setSalvo(false);
+          limparErro();
+        }}
+      />
+      {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
+      {salvo && <Aviso tom="sucesso" className="mt-3">Jogo cadastrado!</Aviso>}
+      <Botao className="mt-3 w-full" disabled={dezenas.length !== bolao.dezenasPorJogo} carregando={carregando} onClick={cadastrar}>
+        Cadastrar jogo
+      </Botao>
+    </Cartao>
+  );
+}
+
+function EditarJogo({ bolao, jogo, aoTerminar, aoCancelar }: { bolao: Bolao; jogo: Jogo; aoTerminar: () => void; aoCancelar: () => void }) {
+  // Jogo importado com outro tamanho: começa do zero com as dezenas que ainda cabem.
+  const [dezenas, setDezenas] = useState(() => jogo.dezenas.slice(0, bolao.dezenasPorJogo));
+  const { carregando, erro, enviar } = useEnvio();
+
+  async function salvar() {
+    const ok = await enviar(() => api(`pools/${bolao.id}/games/${jogo.id}`, "PUT", { dezenas }));
+    if (ok) aoTerminar();
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm font-semibold">Alterando o jogo {jogo.numero}</p>
+      <SeletorDeDezenas quantidade={bolao.dezenasPorJogo} valor={dezenas} aoMudar={setDezenas} />
+      {erro && <Aviso tom="erro">{erro.message}</Aviso>}
+      <div className="flex gap-2">
+        <Botao className="flex-1" disabled={dezenas.length !== bolao.dezenasPorJogo} carregando={carregando} onClick={salvar}>
+          Salvar
+        </Botao>
+        <Botao variante="secundario" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+      </div>
+    </div>
+  );
+}

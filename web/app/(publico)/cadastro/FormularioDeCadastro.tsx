@@ -1,0 +1,77 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { useEnvio } from "@/lib/useEnvio";
+import { Aviso, Botao, Campo } from "@/components/ui";
+
+export function FormularioDeCadastro() {
+  const [dados, setDados] = useState({ nome: "", usuario: "", email: "", senha: "" });
+  const [cadastrado, setCadastrado] = useState(false);
+  const { carregando, erro, enviar } = useEnvio();
+  const mudar = (campo: keyof typeof dados) => (e: React.ChangeEvent<HTMLInputElement>) => setDados({ ...dados, [campo]: e.target.value });
+
+  async function aoEnviar(e: React.FormEvent) {
+    e.preventDefault();
+    const ok = await enviar(async () => {
+      await api("auth/register", "POST", dados);
+      return true;
+    });
+    if (ok) setCadastrado(true);
+  }
+
+  if (cadastrado)
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-lg font-semibold">Confira seu e-mail</h1>
+        <p className="text-sm text-suave">
+          Enviamos um link de confirmação para <strong className="text-texto">{dados.email}</strong>. Depois de confirmar, é só entrar.
+        </p>
+        <Link href="/entrar" className="text-sm font-semibold text-marca-700 dark:text-marca-200">
+          Ir para o login
+        </Link>
+      </div>
+    );
+
+  return (
+    <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
+      <h1 className="text-lg font-semibold">Criar conta</h1>
+      {erro && Object.keys(erro.campos).length === 0 && <Aviso tom="erro">{erro.message}</Aviso>}
+      {erro?.campo("geral") && <Aviso tom="erro">{erro.campo("geral")}</Aviso>}
+      <Campo id="nome" rotulo="Nome" autoComplete="name" required value={dados.nome} onChange={mudar("nome")} erro={erro?.campo("nome")} />
+      <Campo
+        id="usuario"
+        rotulo="Usuário"
+        autoComplete="username"
+        autoCapitalize="none"
+        required
+        value={dados.usuario}
+        onChange={mudar("usuario")}
+        erro={erro?.campo("usuario")}
+        ajuda="Como seus amigos vão te encontrar."
+      />
+      <Campo id="email" rotulo="E-mail" type="email" autoComplete="email" required value={dados.email} onChange={mudar("email")} erro={erro?.campo("email")} />
+      <Campo
+        id="senha"
+        rotulo="Senha"
+        type="password"
+        autoComplete="new-password"
+        required
+        value={dados.senha}
+        onChange={mudar("senha")}
+        erro={erro?.campo("senha")}
+        ajuda="Mínimo de 8 caracteres, com letra minúscula e número."
+      />
+      <Botao type="submit" carregando={carregando}>
+        Criar conta
+      </Botao>
+      <p className="text-center text-sm text-suave">
+        Já tem conta?{" "}
+        <Link href="/entrar" className="font-semibold text-marca-700 dark:text-marca-200">
+          Entrar
+        </Link>
+      </p>
+    </form>
+  );
+}

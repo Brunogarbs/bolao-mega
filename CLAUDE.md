@@ -25,10 +25,11 @@ src/Bolao.Api      ASP.NET Core (REST + JWT) e worker (BackgroundService)
 tests/Bolao.Tests        xUnit do domínio (rápidos, sem I/O)
 tests/Bolao.Infra.Tests  integração com Postgres real via Testcontainers (precisa do Docker rodando)
 tests/Bolao.Api.Tests    ponta a ponta: Api real (WebApplicationFactory) + Postgres via Testcontainers
+web/               front Next.js 16 (PWA, mobile first), fala com a Api por um proxy (BFF)
 docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta 5432)
 ```
 
-Dependências: `Api → Infra → Domain`; `Api → Domain`. **Domain não referencia nada.** O front (Next.js PWA) ainda não existe.
+Dependências: `Api → Infra → Domain`; `Api → Domain`. **Domain não referencia nada.** O front (`web/`) só conhece a Api por HTTP.
 
 Ainda não implementado (fora desta fase): Pix (`GET /pools/{id}/pix`), comprovantes (`POST /pools/{id}/tickets`), busca automática do resultado no portal da Caixa (worker; hoje `GET /draws` só lê o cache), envio real de e-mail e refresh token.
 
@@ -42,6 +43,16 @@ dotnet build
 dotnet test                    # domínio + integração (Docker obrigatório)
 dotnet test tests/Bolao.Tests  # só domínio
 dotnet run --project src/Bolao.Api   # http://localhost:5131 ; GET /health checa o Postgres
+```
+
+Front (`web/`, Node 20+; precisa da Api rodando em `API_URL`, ver `web/.env.example`):
+
+```powershell
+cd web; npm install; copy .env.example .env.local
+npm run dev        # http://localhost:3000
+npm test           # Vitest (lib/)
+npm run lint
+npm run build      # também checa os tipos
 ```
 
 Exemplos de chamadas em `src/Bolao.Api/Bolao.Api.http`. Em desenvolvimento os e-mails não são enviados: o link de confirmação/redefinição (com `usuarioId` e `token`) aparece no log da Api.
@@ -115,6 +126,18 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 - `precos_da_aposta` vem carregada com R$ 6,00 (Mega-Sena e Mega da Virada) pela migration inicial. Reajustes são atualização de dado, não migration nova.
 - Exclusões: filhos de agregado em cascata (membros, convites, participações, jogos, comprovantes); referências a usuário e grupo→bolão são `Restrict`.
 - Connection string de desenvolvimento em `src/Bolao.Api/appsettings.Development.json` (`ConnectionStrings:Bolao`). Segredos de produção nunca no repositório.
+
+## Front (web/)
+
+- **Next.js 16** (App Router, Turbopack, React 19, Tailwind 4). Essa versão muda APIs em relação ao que se costuma lembrar: leia `web/node_modules/next/dist/docs/` antes de usar algo novo (ver `web/AGENTS.md`). `middleware.ts` agora é `proxy.ts`; `params` e `cookies()` são assíncronos; `cacheComponents: true` exige que acesso dinâmico fique dentro de `<Suspense>` (os layouts já envolvem as páginas).
+- **BFF, token nunca no JavaScript:** o login passa por `POST /api/sessao`, que guarda o JWT no cookie httpOnly `bolao_sessao` (SameSite=Lax, Secure em produção, expira junto com o token). Todo o resto vai por `app/api/[...caminho]/route.ts`, que repassa para `API_URL` com `Authorization: Bearer`. O proxy bloqueia `auth/login` direto e recusa métodos de escrita com `Origin` de outro host (CSRF). `proxy.ts` manda quem não tem cookie para `/entrar?voltar=...`; o `voltar` só aceita caminho do próprio site.
+- **Páginas:** `page.tsx` é um shell de servidor (só `metadata`) que renderiza um componente cliente. Dados vêm do SWR via `useApi("groups")` (caminho da Api sem `/api`); escrita via `api(caminho, metodo, corpo)` de `lib/api.ts`, que lança `ErroDaApi` (`codigo`, `campo(nome)`, `errosDeJogo`) e, em 401, volta para o login. Formulários usam `useEnvio()` para carregando/erro.
+- Rotas do front em português (`/grupos/[id]`, `/boloes/[id]/jogos`, `/convite/[codigo]`); `(publico)` = telas sem login, `(app)` = com login. Os links dos e-mails da Api (`/confirmar-email`, `/redefinir-senha`, `/convite/{codigo}`) apontam para essas rotas (`App:UrlDoFront`).
+- **Regras ficam na Api.** O front só faz o que melhora a digitação (cartela 01–60, completar aleatório, contar dezenas) e mostra os erros da Api traduzidos em `lib/erros.ts` (`ErroDeJogo` → mensagem). Não recalcule preço, rateio ou conferência no front; `lib/combinatoria.ts` serve só para mostrar quantas apostas simples um jogo vale. Preço da aposta nunca é constante no front.
+- Datas mostradas no fuso `America/Sao_Paulo` e dinheiro em BRL (`lib/formatos.ts`); valores digitados com vírgula passam por `lerMoeda`.
+- PWA: `app/manifest.ts`, ícones gerados com `ImageResponse` (`app/icon.tsx`, `app/apple-icon.tsx`, `app/icones/[tamanho]`). Ainda sem service worker/offline.
+- UI própria em `components/ui.tsx` (sem biblioteca de componentes), mobile first, tema claro/escuro pelo sistema. Alvos de toque ≥ 44px (`min-h-11`).
+- Testes do front em `web/tests/*.test.ts` (Vitest) para o que está em `lib/`; nome do teste em português como no backend. `npm run lint` sem avisos e `npm run build` passando antes de concluir.
 
 ## Questões em aberto (não decidir sozinho)
 
