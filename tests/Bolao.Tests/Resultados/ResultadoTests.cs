@@ -7,34 +7,86 @@ namespace Bolao.Tests.Resultados;
 public class ResultadoTests
 {
     private static readonly DateTimeOffset Agora = new(2027, 1, 1, 2, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Ana = Guid.NewGuid();
+    private static readonly Guid Beto = Guid.NewGuid();
+
+    private static Resultado DaAna(int[]? dezenas = null) =>
+        Resultado.InformadoManualmente(Loteria.MegaSena, 3000, dezenas ?? [1, 2, 3, 4, 5, 6], Ana, Agora, new DateOnly(2027, 1, 10));
 
     [Fact]
     public void Guarda_dezenas_ordenadas_e_converte_para_conferencia()
     {
-        var resultado = new Resultado(Loteria.MegaDaVirada, 2955, [42, 4, 23, 8, 16, 15], FonteDoResultado.Api, Agora, new DateOnly(2026, 12, 31));
+        var resultado = Resultado.ObtidoDaApi(Loteria.MegaDaVirada, 2955, [42, 4, 23, 8, 16, 15], Agora, new DateOnly(2026, 12, 31));
 
         Assert.Equal([4, 8, 15, 16, 23, 42], resultado.Dezenas);
         Assert.Equal([4, 8, 15, 16, 23, 42], resultado.ParaConferencia().Dezenas);
-        Assert.Equal(new DateOnly(2026, 12, 31), resultado.DataDoSorteio);
+        Assert.Equal(FonteDoResultado.Api, resultado.Fonte);
+        Assert.Null(resultado.RegistradoPorId);
     }
 
     [Fact]
-    public void Corrigir_substitui_dezenas_e_fonte_mantendo_a_data_do_sorteio()
+    public void Manual_registra_quem_informou()
     {
-        var resultado = new Resultado(Loteria.MegaSena, 3000, [1, 2, 3, 4, 5, 6], FonteDoResultado.Manual, Agora, new DateOnly(2027, 1, 10));
+        var resultado = DaAna();
 
-        resultado.Corrigir([7, 8, 9, 10, 11, 12], FonteDoResultado.Api, Agora.AddHours(1));
+        Assert.Equal(FonteDoResultado.Manual, resultado.Fonte);
+        Assert.Equal(Ana, resultado.RegistradoPorId);
+    }
+
+    [Fact]
+    public void Quem_informou_pode_corrigir_mantendo_a_data_do_sorteio()
+    {
+        var resultado = DaAna();
+
+        resultado.InformarManualmente([7, 8, 9, 10, 11, 12], Ana, Agora.AddHours(1));
 
         Assert.Equal([7, 8, 9, 10, 11, 12], resultado.Dezenas);
-        Assert.Equal(FonteDoResultado.Api, resultado.Fonte);
         Assert.Equal(new DateOnly(2027, 1, 10), resultado.DataDoSorteio);
+        Assert.Equal(Agora.AddHours(1), resultado.RegistradoEm);
+    }
+
+    [Fact]
+    public void Outro_organizador_com_as_mesmas_dezenas_so_confirma()
+    {
+        var resultado = DaAna();
+
+        resultado.InformarManualmente([6, 5, 4, 3, 2, 1], Beto, Agora.AddHours(1));
+
+        Assert.Equal(Ana, resultado.RegistradoPorId);
+        Assert.Equal(Agora, resultado.RegistradoEm);
+    }
+
+    [Fact]
+    public void Outro_organizador_nao_pode_trocar_as_dezenas() =>
+        Assert.Throws<RegraDeNegocioException>(() => DaAna().InformarManualmente([7, 8, 9, 10, 11, 12], Beto, Agora));
+
+    [Fact]
+    public void Resultado_oficial_nao_pode_ser_alterado_manualmente()
+    {
+        var resultado = Resultado.ObtidoDaApi(Loteria.MegaSena, 3000, [1, 2, 3, 4, 5, 6], Agora);
+
+        Assert.Throws<RegraDeNegocioException>(() => resultado.InformarManualmente([7, 8, 9, 10, 11, 12], Ana, Agora));
+        resultado.InformarManualmente([1, 2, 3, 4, 5, 6], Ana, Agora); // confirmar é permitido
+    }
+
+    [Fact]
+    public void Api_prevalece_sobre_o_manual()
+    {
+        var resultado = DaAna();
+
+        resultado.AtualizarPelaApi([7, 8, 9, 10, 11, 12], Agora.AddHours(2));
+
+        Assert.Equal(FonteDoResultado.Api, resultado.Fonte);
+        Assert.Null(resultado.RegistradoPorId);
+        Assert.Equal([7, 8, 9, 10, 11, 12], resultado.Dezenas);
     }
 
     [Fact]
     public void Dezenas_invalidas_lancam() =>
-        Assert.Throws<RegraDeNegocioException>(() => new Resultado(Loteria.MegaSena, 1, [1, 2, 3, 4, 5, 5], FonteDoResultado.Manual, Agora));
+        Assert.Throws<RegraDeNegocioException>(() => DaAna([1, 2, 3, 4, 5, 5]));
 
     [Fact]
     public void Concurso_invalido_lanca() =>
-        Assert.Throws<RegraDeNegocioException>(() => new Resultado(Loteria.MegaSena, 0, [1, 2, 3, 4, 5, 6], FonteDoResultado.Manual, Agora));
+        Assert.Throws<RegraDeNegocioException>(() =>
+            Resultado.ObtidoDaApi(Loteria.MegaSena, 0, [1, 2, 3, 4, 5, 6], Agora));
 }

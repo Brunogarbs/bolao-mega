@@ -463,8 +463,15 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registrado_em");
 
+                    b.Property<Guid?>("RegistradoPorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registrado_por_id");
+
                     b.HasKey("Id")
                         .HasName("pk_resultados");
+
+                    b.HasIndex("RegistradoPorId")
+                        .HasDatabaseName("ix_resultados_registrado_por_id");
 
                     b.HasIndex("Loteria", "Concurso")
                         .IsUnique()
@@ -564,6 +571,29 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasDatabaseName("ix_usuarios_normalized_user_name");
 
                     b.ToTable("usuarios", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text")
+                        .HasColumnName("friendly_name");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_data_protection_keys");
+
+                    b.ToTable("data_protection_keys", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -838,6 +868,15 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_participacoes_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Bolao.Domain.Resultados.Resultado", b =>
+                {
+                    b.HasOne("Bolao.Infra.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_resultados_usuarios_registrado_por_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

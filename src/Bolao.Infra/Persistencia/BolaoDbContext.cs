@@ -6,6 +6,7 @@ using Bolao.Domain.Loterias;
 using Bolao.Domain.Participacoes;
 using Bolao.Domain.Resultados;
 using Bolao.Infra.Identidade;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Bolao.Infra.Persistencia;
 
 public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
-    : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public const string NomeDaConnectionString = "Bolao";
 
@@ -27,6 +28,9 @@ public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
     public DbSet<Resultado> Resultados => Set<Resultado>();
     public DbSet<Comprovante> Comprovantes => Set<Comprovante>();
     public DbSet<PrecoDaAposta> PrecosDaAposta => Set<PrecoDaAposta>();
+
+    /// <summary>Chaves do Data Protection (tokens de confirmação de e-mail e redefinição de senha).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>Configuração única do provider, usada pela DI e pela factory de design-time.</summary>
     public static void Configurar(DbContextOptionsBuilder options, string connectionString) =>

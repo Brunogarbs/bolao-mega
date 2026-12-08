@@ -1,0 +1,181 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+
+namespace Bolao.Api.Tests;
+
+[Collection(ColecaoApi.Nome)]
+public class AutenticacaoTests(ApiFixture api)
+{
+    private static string NovoLogin() => "u" + Guid.NewGuid().ToString("N")[..10];
+
+    [Fact]
+    public async Task Cadastro_confirmacao_e_login_dao_acesso_ao_me()
+    {
+        var usuario = await Usuarios.CriarAsync(api, "Maria");
+
+        var eu = await (await usuario.Http.GetAsync("/me")).Json(HttpStatusCode.OK);
+
+        Assert.Equal(usuario.Id, eu.Id());
+        Assert.Equal("Maria", eu.GetProperty("nome").GetString());
+        Assert.Equal(usuario.Login, eu.GetProperty("usuario").GetString());
+    }
+
+    [Fact]
+    public async Task Login_aceita_email_no_lugar_do_usuario()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+
+        var resposta = await api.NovoCliente().PostAsJsonAsync("/auth/login", new { login = usuario.Email.ToUpperInvariant(), senha = usuario.Senha });
+
+        var corpo = await resposta.Json(HttpStatusCode.OK);
+        Assert.False(string.IsNullOrEmpty(corpo.GetProperty("token").GetString()));
+        Assert.True(corpo.GetProperty("expiraEm").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(6));
+    }
+
+    [Fact]
+    public async Task Login_antes_de_confirmar_o_email_e_recusado()
+    {
+        var http = api.NovoCliente();
+        var login = NovoLogin();
+        await (await Usuarios.RegistrarAsync(http, "Sem confirmar", login, login + "@exemplo.com")).Json(HttpStatusCode.Created);
+
+        var resposta = await http.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao });
+
+        Assert.Equal("email_nao_confirmado", await resposta.Codigo(HttpStatusCode.Forbidden));
+    }
+
+    [Fact]
+    public async Task Senha_errada_e_usuario_inexistente_tem_a_mesma_resposta()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+        var http = api.NovoCliente();
+
+        var senhaErrada = await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = "errada-123" });
+        var inexistente = await http.PostAsJsonAsync("/auth/login", new { login = NovoLogin(), senha = "errada-123" });
+
+        Assert.Equal("credenciais_invalidas", await senhaErrada.Codigo(HttpStatusCode.Unauthorized));
+        Assert.Equal("credenciais_invalidas", await inexistente.Codigo(HttpStatusCode.Unauthorized));
+    }
+
+    [Fact]
+    public async Task Conta_e_bloqueada_apos_cinco_senhas_erradas()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+        var http = api.NovoCliente();
+
+        for (var i = 0; i < 5; i++)
+            await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = "errada-123" });
+        var comSenhaCerta = await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = usuario.Senha });
+
+        Assert.Equal("conta_bloqueada", await comSenhaCerta.Codigo(HttpStatusCode.Locked));
+    }
+
+    [Fact]
+    public async Task Usuario_e_email_repetidos_viram_erros_de_campo()
+    {
+        var existente = await Usuarios.CriarAsync(api);
+
+        var resposta = await Usuarios.RegistrarAsync(api.NovoCliente(), "Outra", existente.Login, existente.Email);
+
+        var erros = (await resposta.Json(HttpStatusCode.BadRequest)).GetProperty("errors");
+        Assert.Contains("já está em uso", erros.GetProperty("usuario")[0].GetString());
+        Assert.Contains("já está cadastrado", erros.GetProperty("email")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Cadastro_com_campos_faltando_ou_senha_curta_e_400()
+    {
+        var http = api.NovoCliente();
+
+        var faltando = await http.PostAsJsonAsync("/auth/register", new { nome = "Só nome" });
+        var senhaCurta = await Usuarios.RegistrarAsync(http, "Curta", NovoLogin(), NovoLogin() + "@exemplo.com", "123");
+
+        var errosFaltando = (await faltando.Json(HttpStatusCode.BadRequest)).GetProperty("errors");
+        Assert.True(errosFaltando.TryGetProperty("usuario", out _));
+        Assert.True(errosFaltando.TryGetProperty("email", out _));
+        Assert.True(errosFaltando.TryGetProperty("senha", out _));
+        Assert.Contains("pelo menos 8", (await senhaCurta.Json(HttpStatusCode.BadRequest)).GetProperty("errors").GetProperty("senha")[0].GetString());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("isto-nao-e-um-jwt")]
+    [InlineData("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2VtLWFzc2luYXR1cmEtdmFsaWRh")]
+    public async Task Rotas_protegidas_exigem_token_valido(string? token)
+    {
+        var http = api.NovoCliente();
+        if (token is not null)
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/groups")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Rotas_publicas_nao_exigem_token()
+    {
+        var http = api.NovoCliente();
+
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health")).StatusCode);
+        Assert.Equal("resultado_indisponivel", await (await http.GetAsync("/draws/MegaSena/1")).Codigo(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task Esqueci_a_senha_e_redefinicao_trocam_a_senha()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+        var http = api.NovoCliente();
+
+        await (await http.PostAsJsonAsync("/auth/forgot-password", new { email = usuario.Email })).Json(HttpStatusCode.Accepted);
+        var (usuarioId, token) = Usuarios.LerLink(api.Emails.Para(usuario.Email).Last().Corpo);
+        await (await http.PostAsJsonAsync("/auth/reset-password", new { usuarioId, token, novaSenha = "nova-senha-456" })).Json(HttpStatusCode.NoContent);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = usuario.Senha })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = "nova-senha-456" })).StatusCode);
+
+        // O mesmo link não serve duas vezes (o security stamp mudou).
+        var deNovo = await http.PostAsJsonAsync("/auth/reset-password", new { usuarioId, token, novaSenha = "outra-senha-789" });
+        Assert.Equal("token_invalido", await deNovo.Codigo(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
+    public async Task Esqueci_a_senha_de_email_desconhecido_responde_igual_e_nao_envia_nada()
+    {
+        var email = NovoLogin() + "@exemplo.com";
+
+        await (await api.NovoCliente().PostAsJsonAsync("/auth/forgot-password", new { email })).Json(HttpStatusCode.Accepted);
+
+        Assert.Empty(api.Emails.Para(email));
+    }
+
+    [Fact]
+    public async Task Confirmacao_com_token_adulterado_e_recusada()
+    {
+        var http = api.NovoCliente();
+        var login = NovoLogin();
+        var email = login + "@exemplo.com";
+        await (await Usuarios.RegistrarAsync(http, "Teste", login, email)).Json(HttpStatusCode.Created);
+        var (usuarioId, _) = Usuarios.LerLink(api.Emails.Para(email).Last().Corpo);
+
+        var resposta = await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token = "dG9rZW4tZmFsc28" });
+
+        Assert.Equal("token_invalido", await resposta.Codigo(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
+    public async Task Reenviar_confirmacao_manda_novo_link_que_funciona()
+    {
+        var http = api.NovoCliente();
+        var login = NovoLogin();
+        var email = login + "@exemplo.com";
+        await (await Usuarios.RegistrarAsync(http, "Teste", login, email)).Json(HttpStatusCode.Created);
+
+        await (await http.PostAsJsonAsync("/auth/resend-confirmation", new { email })).Json(HttpStatusCode.Accepted);
+
+        Assert.Equal(2, api.Emails.Para(email).Count);
+        var (usuarioId, token) = Usuarios.LerLink(api.Emails.Para(email).Last().Corpo);
+        await (await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token })).Json(HttpStatusCode.NoContent);
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao })).StatusCode);
+    }
+}

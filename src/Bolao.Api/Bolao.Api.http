@@ -1,6 +1,98 @@
-@Bolao.Api_HostAddress = http://localhost:5131
+# Fluxo principal da Api em desenvolvimento (docker compose up -d --wait; dotnet run --project src/Bolao.Api).
+# Os e-mails não são enviados: o link de confirmação aparece no log da Api (usuarioId e token).
 
-GET {{Bolao.Api_HostAddress}}/health
-Accept: text/plain
+@base = http://localhost:5131
+@token = cole-aqui-o-token-do-login
+@grupoId = 00000000-0000-0000-0000-000000000000
+@bolaoId = 00000000-0000-0000-0000-000000000000
+
+### Cadastro
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{ "nome": "Ana", "usuario": "ana", "email": "ana@exemplo.com", "senha": "senha-forte-123" }
+
+### Confirmar e-mail (usuarioId e token do link no log)
+POST {{base}}/auth/confirm-email
+Content-Type: application/json
+
+{ "usuarioId": "00000000-0000-0000-0000-000000000000", "token": "token-do-link" }
+
+### Login (usuário ou e-mail)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "login": "ana", "senha": "senha-forte-123" }
+
+### Eu
+GET {{base}}/me
+Authorization: Bearer {{token}}
+
+### Criar grupo
+POST {{base}}/groups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Família" }
+
+### Gerar convite
+POST {{base}}/groups/{{grupoId}}/invites
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "validadeEmDias": 7 }
+
+### Criar bolão (preço da aposta simples vem da configuração se omitido)
+POST {{base}}/groups/{{grupoId}}/pools
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nome": "Virada 2026",
+  "loteria": "MegaDaVirada",
+  "concurso": 2955,
+  "dezenasPorJogo": 6,
+  "valorPorPessoa": 50.00,
+  "prazoParaJogos": "2026-12-30T18:00:00-03:00",
+  "prazoParaPagamento": "2026-12-29T18:00:00-03:00"
+}
+
+### Entrar no bolão
+POST {{base}}/pools/{{bolaoId}}/shares
+Authorization: Bearer {{token}}
+
+### Cadastrar jogo
+POST {{base}}/pools/{{bolaoId}}/games
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "dezenas": [4, 8, 15, 16, 23, 42] }
+
+### Resumo do bolão
+GET {{base}}/pools/{{bolaoId}}
+Authorization: Bearer {{token}}
+
+### Informar resultado manualmente
+PUT {{base}}/pools/{{bolaoId}}/result
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "dezenas": [4, 8, 15, 16, 23, 42], "dataDoSorteio": "2026-12-31" }
+
+### Conferência
+GET {{base}}/pools/{{bolaoId}}/check
+Authorization: Bearer {{token}}
+
+### Informar prêmio e ver rateio
+PUT {{base}}/pools/{{bolaoId}}/prize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "valor": 1000.00 }
 
 ###
+GET {{base}}/pools/{{bolaoId}}/split
+Authorization: Bearer {{token}}
+
+### Saúde (checa o Postgres)
+GET {{base}}/health

@@ -178,10 +178,11 @@ public class PersistenciaTests(PostgresFixture banco)
     public async Task Resultado_e_unico_por_loteria_e_concurso_e_serve_a_conferencia()
     {
         var concurso = Random.Shared.Next(100_000, 900_000);
+        var organizador = await banco.CriarUsuarioAsync();
 
         await using (var contexto = banco.CriarContexto())
         {
-            contexto.Resultados.Add(new Resultado(Loteria.MegaSena, concurso, [42, 4, 23, 8, 16, 15], FonteDoResultado.Manual, Agora));
+            contexto.Resultados.Add(Resultado.InformadoManualmente(Loteria.MegaSena, concurso, [42, 4, 23, 8, 16, 15], organizador.Id, Agora));
             await contexto.SaveChangesAsync();
         }
 
@@ -190,7 +191,7 @@ public class PersistenciaTests(PostgresFixture banco)
             var resultado = await contexto.Resultados.AsNoTracking().SingleAsync(r => r.Loteria == Loteria.MegaSena && r.Concurso == concurso);
             Assert.Equal([4, 8, 15, 16, 23, 42], resultado.ParaConferencia().Dezenas);
 
-            contexto.Resultados.Add(new Resultado(Loteria.MegaSena, concurso, [1, 2, 3, 4, 5, 6], FonteDoResultado.Api, Agora));
+            contexto.Resultados.Add(Resultado.ObtidoDaApi(Loteria.MegaSena, concurso, [1, 2, 3, 4, 5, 6], Agora));
             await Assert.ThrowsAsync<DbUpdateException>(() => contexto.SaveChangesAsync());
         }
     }

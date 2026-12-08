@@ -1,5 +1,6 @@
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Resultados;
+using Bolao.Infra.Identidade;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,9 @@ internal sealed class ResultadoConfig : IEntityTypeConfiguration<Resultado>
         builder.Property(r => r.Loteria).ComoTexto();
         builder.Property(r => r.Fonte).ComoTexto();
         builder.Property(r => r.Dezenas).HasColumnType("integer[]").IsRequired();
+
+        // Excluir a conta (LGPD) não apaga o resultado, só quem o digitou.
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(r => r.RegistradoPorId).OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(r => new { r.Loteria, r.Concurso }).IsUnique();
     }

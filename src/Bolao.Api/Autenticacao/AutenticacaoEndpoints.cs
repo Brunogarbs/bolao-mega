@@ -1,0 +1,185 @@
+using System.Security.Claims;
+using Bolao.Api.Comum;
+using Bolao.Infra.Identidade;
+using Microsoft.AspNetCore.Identity;
+
+namespace Bolao.Api.Autenticacao;
+
+public static class AutenticacaoEndpoints
+{
+    public sealed record RegistrarRequest(string? Nome, string? Usuario, string? Email, string? Senha);
+    public sealed record LoginRequest(string? Login, string? Senha);
+    public sealed record ConfirmarEmailRequest(Guid UsuarioId, string? Token);
+    public sealed record EmailRequest(string? Email);
+    public sealed record RedefinirSenhaRequest(Guid UsuarioId, string? Token, string? NovaSenha);
+
+    public sealed record UsuarioResponse(Guid Id, string Nome, string Usuario, string Email);
+    public sealed record LoginResponse(string Token, DateTimeOffset ExpiraEm, UsuarioResponse Usuario);
+
+    public static void MapAutenticacao(this IEndpointRouteBuilder app)
+    {
+        var auth = app.MapGroup("/auth")
+            .AllowAnonymous()
+            .RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaAutenticacao)
+            .WithTags("Autenticação");
+
+        auth.MapPost("/register", Registrar);
+        auth.MapPost("/login", Entrar);
+        auth.MapPost("/confirm-email", ConfirmarEmail);
+        auth.MapPost("/resend-confirmation", ReenviarConfirmacao);
+        auth.MapPost("/forgot-password", EsqueciASenha);
+        auth.MapPost("/reset-password", RedefinirSenha);
+
+        app.MapGet("/me", Eu).WithTags("Autenticação");
+    }
+
+    private static async Task<IResult> Registrar(
+        RegistrarRequest req, UserManager<Usuario> usuarios, EmailsDeConta emails, CancellationToken ct)
+    {
+        var validacao = new Validacao()
+            .Texto("nome", req.Nome, Usuario.TamanhoMaximoDoNome)
+            .Texto("usuario", req.Usuario, 50)
+            .Texto("email", req.Email, 256)
+            .Texto("senha", req.Senha, 128);
+        if (!validacao.Valida)
+            return validacao.Resultado();
+
+        var usuario = new Usuario { Nome = req.Nome!.Trim(), UserName = req.Usuario!.Trim(), Email = req.Email!.Trim() };
+        var criacao = await usuarios.CreateAsync(usuario, req.Senha!);
+        if (!criacao.Succeeded)
+            return ErrosDoIdentity(criacao);
+
+        await emails.EnviarConfirmacaoAsync(usuario, ct);
+        return Results.Created("/me", ParaResponse(usuario));
+    }
+
+    /// <summary>Login por nome de usuário ou e-mail. O e-mail precisa estar confirmado.</summary>
+    private static async Task<IResult> Entrar(LoginRequest req, UserManager<Usuario> usuarios, GeradorDeToken tokens)
+    {
+        var validacao = new Validacao().Texto("login", req.Login, 256).Texto("senha", req.Senha, 128);
+        if (!validacao.Valida)
+            return validacao.Resultado();
+
+        var login = req.Login!.Trim();
+        var usuario = login.Contains('@')
+            ? await usuarios.FindByEmailAsync(login)
+            : await usuarios.FindByNameAsync(login);
+
+        var credenciaisInvalidas = Problemas.Erro(StatusCodes.Status401Unauthorized, "credenciais_invalidas", "Usuário ou senha incorretos.");
+        if (usuario is null)
+            return credenciaisInvalidas;
+
+        if (await usuarios.IsLockedOutAsync(usuario))
+            return Problemas.Erro(StatusCodes.Status423Locked, "conta_bloqueada",
+                "Muitas tentativas de login. Tente de novo em alguns minutos ou redefina a senha.");
+
+        if (!await usuarios.CheckPasswordAsync(usuario, req.Senha!))
+        {
+            await usuarios.AccessFailedAsync(usuario);
+            return credenciaisInvalidas;
+        }
+
+        // Só depois da senha certa, para não revelar quais contas existem.
+        if (!usuario.EmailConfirmed)
+            return Problemas.Erro(StatusCodes.Status403Forbidden, "email_nao_confirmado",
+                "Confirme seu e-mail pelo link que enviamos antes de entrar.");
+
+        await usuarios.ResetAccessFailedCountAsync(usuario);
+        var token = tokens.Gerar(usuario);
+        return Results.Ok(new LoginResponse(token.Token, token.ExpiraEm, ParaResponse(usuario)));
+    }
+
+    private static async Task<IResult> ConfirmarEmail(ConfirmarEmailRequest req, UserManager<Usuario> usuarios)
+    {
+        var usuario = await usuarios.FindByIdAsync(req.UsuarioId.ToString());
+        var token = EmailsDeConta.Decodificar(req.Token);
+        if (usuario is null || token is null)
+            return TokenInvalido();
+
+        if (usuario.EmailConfirmed)
+            return Results.NoContent();
+
+        var confirmacao = await usuarios.ConfirmEmailAsync(usuario, token);
+        return confirmacao.Succeeded ? Results.NoContent() : TokenInvalido();
+    }
+
+    /// <summary>Sempre 202, exista ou não a conta (não revela e-mails cadastrados).</summary>
+    private static async Task<IResult> ReenviarConfirmacao(
+        EmailRequest req, UserManager<Usuario> usuarios, EmailsDeConta emails, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(req.Email)
+            && await usuarios.FindByEmailAsync(req.Email.Trim()) is { EmailConfirmed: false } usuario)
+        {
+            await emails.EnviarConfirmacaoAsync(usuario, ct);
+        }
+
+        return Results.Accepted();
+    }
+
+    /// <summary>Sempre 202, exista ou não a conta (não revela e-mails cadastrados).</summary>
+    private static async Task<IResult> EsqueciASenha(
+        EmailRequest req, UserManager<Usuario> usuarios, EmailsDeConta emails, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(req.Email)
+            && await usuarios.FindByEmailAsync(req.Email.Trim()) is { EmailConfirmed: true } usuario)
+        {
+            await emails.EnviarRedefinicaoDeSenhaAsync(usuario, ct);
+        }
+
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> RedefinirSenha(RedefinirSenhaRequest req, UserManager<Usuario> usuarios)
+    {
+        var validacao = new Validacao().Texto("novaSenha", req.NovaSenha, 128);
+        if (!validacao.Valida)
+            return validacao.Resultado();
+
+        var usuario = await usuarios.FindByIdAsync(req.UsuarioId.ToString());
+        var token = EmailsDeConta.Decodificar(req.Token);
+        if (usuario is null || token is null)
+            return TokenInvalido();
+
+        var redefinicao = await usuarios.ResetPasswordAsync(usuario, token, req.NovaSenha!);
+        if (!redefinicao.Succeeded)
+        {
+            return redefinicao.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken))
+                ? TokenInvalido()
+                : ErrosDoIdentity(redefinicao);
+        }
+
+        await usuarios.ResetAccessFailedCountAsync(usuario);
+        await usuarios.SetLockoutEndDateAsync(usuario, null);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Eu(ClaimsPrincipal principal, UserManager<Usuario> usuarios)
+    {
+        var usuario = await usuarios.FindByIdAsync(principal.UsuarioId().ToString());
+        return usuario is null ? Results.Unauthorized() : Results.Ok(ParaResponse(usuario));
+    }
+
+    private static UsuarioResponse ParaResponse(Usuario u) => new(u.Id, u.Nome, u.UserName!, u.Email!);
+
+    private static IResult TokenInvalido() =>
+        Problemas.Erro(StatusCodes.Status400BadRequest, "token_invalido", "Link inválido ou expirado. Peça um novo.");
+
+    /// <summary>Erros do Identity viram erros de validação por campo, para o formulário do front.</summary>
+    private static IResult ErrosDoIdentity(IdentityResult resultado)
+    {
+        var validacao = new Validacao();
+        foreach (var erro in resultado.Errors)
+        {
+            var campo = erro.Code switch
+            {
+                var c when c.Contains("UserName", StringComparison.Ordinal) => "usuario",
+                var c when c.Contains("Email", StringComparison.Ordinal) => "email",
+                var c when c.StartsWith("Password", StringComparison.Ordinal) => "senha",
+                _ => "geral",
+            };
+            validacao.Erro(campo, erro.Description);
+        }
+
+        return validacao.Resultado();
+    }
+}

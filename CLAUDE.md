@@ -24,10 +24,13 @@ src/Bolao.Infra    EF Core + PostgreSQL, integrações externas (resultado da Ca
 src/Bolao.Api      ASP.NET Core (REST + JWT) e worker (BackgroundService)
 tests/Bolao.Tests        xUnit do domínio (rápidos, sem I/O)
 tests/Bolao.Infra.Tests  integração com Postgres real via Testcontainers (precisa do Docker rodando)
+tests/Bolao.Api.Tests    ponta a ponta: Api real (WebApplicationFactory) + Postgres via Testcontainers
 docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta 5432)
 ```
 
 Dependências: `Api → Infra → Domain`; `Api → Domain`. **Domain não referencia nada.** O front (Next.js PWA) ainda não existe.
+
+Ainda não implementado (fora desta fase): Pix (`GET /pools/{id}/pix`), comprovantes (`POST /pools/{id}/tickets`), busca automática do resultado no portal da Caixa (worker; hoje `GET /draws` só lê o cache), envio real de e-mail e refresh token.
 
 ## Comandos
 
@@ -38,8 +41,10 @@ dotnet ef database update --project src/Bolao.Infra
 dotnet build
 dotnet test                    # domínio + integração (Docker obrigatório)
 dotnet test tests/Bolao.Tests  # só domínio
-dotnet run --project src/Bolao.Api   # GET /health checa o Postgres
+dotnet run --project src/Bolao.Api   # http://localhost:5131 ; GET /health checa o Postgres
 ```
+
+Exemplos de chamadas em `src/Bolao.Api/Bolao.Api.http`. Em desenvolvimento os e-mails não são enviados: o link de confirmação/redefinição (com `usuarioId` e `token`) aparece no log da Api.
 
 Nova migration (o `dotnet ef` usa `BolaoDbContextFactory`, sem subir a Api):
 
@@ -72,12 +77,28 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 ## Testes
 
 - Toda regra de negócio nova vem com testes em `tests/Bolao.Tests`, espelhando a pasta do domínio (`Jogos/ValidadorDeJogoTests.cs`).
+- Rota nova ou mudança de comportamento da Api vem com teste em `tests/Bolao.Api.Tests` (fluxo HTTP real: `Usuarios.CriarAsync`, `Cenarios.GrupoAsync/BolaoAsync`, relógio `api.Relogio.Advance(...)` para prazos, e-mails em `api.Emails`). Os testes da Api rodam em sequência (uma coleção), então adiantar o relógio é seguro: crie prazos a partir de `api.Relogio.GetUtcNow()`.
 - Mapeamento, constraint ou consulta nova vem com teste em `tests/Bolao.Infra.Tests` contra o Postgres do Testcontainers (nunca SQLite nem InMemory). Use `Cenario.CriarAsync` e Ids novos por teste; não há limpeza entre testes.
 - Datas de teste são fixas (`Cenario.Agora`), nunca `DateTimeOffset.Now`.
 - Nome do teste em português descrevendo o comportamento: `Dezena_repetida_e_erro`.
 - Use os exemplos do escopo como casos de teste (tabela de preços, jogo de 8 dezenas com 6 acertos = 1 sena, 12 quinas, 15 quadras).
 - Valores `decimal` em `[InlineData]` vão como string e são lidos com `CultureInfo.InvariantCulture`.
 - `dotnet test` precisa passar sem avisos antes de considerar uma tarefa concluída.
+
+## Api
+
+- **Minimal APIs**, um arquivo de endpoints por área (`Autenticacao`, `Grupos`, `Boloes`, `Jogos`, `Resultados`), com métodos `Map*` chamados no `Program.cs`. Rotas em inglês (tabela do escopo); JSON em camelCase com enums como texto (`"MegaSena"`, `"Admin"`).
+- Os endpoints usam o `BolaoDbContext` direto (sem repositórios nem camada de aplicação por enquanto) e delegam toda regra ao domínio. Hora atual sempre de `TimeProvider` (os testes usam um relógio falso para prazos).
+- **Autenticação:** JWT HMAC-SHA256 (`OpcoesJwt`, seção `Jwt`). Claims `sub` (Id do usuário), `unique_name`, `email`, `name`; `MapInboundClaims = false`, então leia o usuário com `principal.UsuarioId()`. Política fallback exige login em tudo: rota pública precisa de `.AllowAnonymous()` explícito.
+  - `Jwt:Chave` (≥ 32 bytes) só existe no `appsettings.Development.json`; em qualquer outro ambiente vem de `Jwt__Chave` e a Api não sobe sem ela.
+  - Validade padrão de 7 dias (ainda não há refresh token). O token é emitido com o relógio do sistema, não com o `TimeProvider`, porque o JwtBearer valida com o relógio do sistema.
+  - Login por usuário ou e-mail; exige e-mail confirmado; bloqueio após 5 senhas erradas (5 min). `/auth/*` tem limite de requisições por IP (`LimiteDeRequisicoes:AutenticacaoPorMinuto`).
+  - Respostas que não revelam contas: usuário inexistente e senha errada dão o mesmo 401; `forgot-password` e `resend-confirmation` sempre 202; "e-mail não confirmado" só aparece depois da senha certa.
+- **Acesso:** use `Acesso` (`PapelNoGrupoAsync`, `BolaoAsync`). Quem não é membro do grupo recebe **404** (não revela que o grupo/bolão existe); membro sem papel suficiente recebe **403**. Organizar (criar bolão, convidar, marcar pagamento, informar resultado/prêmio) é Dono ou Admin; só o Dono define admins.
+- **Erros:** sempre ProblemDetails com campo `codigo` estável em snake_case (`jogo_invalido`, `prazo_encerrado`, `premio_nao_informado`...). Formato de requisição → 400 `ValidationProblem` por campo (`Validacao`); regra de negócio → 422 (`RegraDeNegocioException` vira `regra_de_negocio` no `TratadorDeExcecoes`); jogo inválido → 422 `jogo_invalido` com `erros` = nomes do enum `ErroDeJogo`; violação de índice único → 409 (exceto `(bolao_id, chave)`, que vira `JogoRepetidoNoBolao`).
+- **Consultas EF:** filtre e ordene na entidade ou em tipo anônimo **antes** de projetar para records de resposta (o EF não traduz `Where`/`OrderBy` sobre propriedades de record construído pelo construtor).
+- **Resultado compartilhado:** como o resultado é por concurso (vale para bolões de outros grupos), só quem digitou pode trocar as dezenas; outro organizador só confirma as mesmas; o resultado da API (oficial) prevalece e não aceita digitação.
+- Jogos marcados `PrecisaDeAjuste` (importados com outra quantidade de dezenas) não entram na conferência nem em `jogosCadastrados`.
 
 ## Banco
 
@@ -90,6 +111,7 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 - Jogo guarda `BolaoId` desnormalizado, com FK composta `(participacao_id, bolao_id)` para a participação, garantindo que é o mesmo bolão dela. `(BolaoId, Numero)` e `(BolaoId, Chave)` são únicos. O validador acusa o repetido antes; o índice cobre cadastros simultâneos (tratar `DbUpdateException` de violação única como `JogoRepetidoNoBolao`).
 - E-mail único também no banco (`ix_usuarios_normalized_email`), além da regra do Identity.
 - Resultado é por concurso (`(Loteria, Concurso)` único), compartilhado entre bolões do mesmo concurso.
+- Chaves do Data Protection ficam na tabela `data_protection_keys` (tokens de e-mail/senha sobrevivem a reinício e a várias instâncias).
 - `precos_da_aposta` vem carregada com R$ 6,00 (Mega-Sena e Mega da Virada) pela migration inicial. Reajustes são atualização de dado, não migration nova.
 - Exclusões: filhos de agregado em cascata (membros, convites, participações, jogos, comprovantes); referências a usuário e grupo→bolão são `Restrict`.
 - Connection string de desenvolvimento em `src/Bolao.Api/appsettings.Development.json` (`ConnectionStrings:Bolao`). Segredos de produção nunca no repositório.

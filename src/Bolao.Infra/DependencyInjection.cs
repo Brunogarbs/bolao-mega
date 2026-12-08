@@ -1,5 +1,7 @@
+using Bolao.Infra.Email;
 using Bolao.Infra.Identidade;
 using Bolao.Infra.Persistencia;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,11 @@ public static class DependencyInjection
 
         services.AddDbContext<BolaoDbContext>(options => BolaoDbContext.Configurar(options, connectionString));
 
+        // Chaves no Postgres: tokens de e-mail/senha continuam válidos após reiniciar ou escalar a Api.
+        services.AddDataProtection()
+            .SetApplicationName("bolao-mega")
+            .PersistKeysToDbContext<BolaoDbContext>();
+
         services
             .AddIdentityCore<Usuario>(options =>
             {
@@ -24,10 +31,16 @@ public static class DependencyInjection
                 options.SignIn.RequireConfirmedEmail = true;
                 options.Password.RequiredLength = 8;
                 options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequireUppercase = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
             })
-            .AddEntityFrameworkStores<BolaoDbContext>();
+            .AddEntityFrameworkStores<BolaoDbContext>()
+            .AddDefaultTokenProviders()
+            .AddErrorDescriber<ErrosDoIdentityEmPortugues>();
 
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IEnviadorDeEmail, EnviadorDeEmailNoLog>();
 
         return services;
     }
