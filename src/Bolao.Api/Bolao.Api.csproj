@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.20" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bolao.Domain\Bolao.Domain.csproj" />
+    <ProjectReference Include="..\Bolao.Infra\Bolao.Infra.csproj" />
+  </ItemGroup>
+
+</Project>
