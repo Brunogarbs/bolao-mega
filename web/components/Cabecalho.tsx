@@ -1,28 +1,54 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { sair, useApi } from "@/lib/api";
 import type { Usuario } from "@/lib/tipos";
+import { AlternarTema } from "./AlternarTema";
+import { Marca } from "./Marca";
 
 export function Cabecalho() {
   const { data: eu } = useApi<Usuario>("me");
+  const caminho = usePathname();
+  const inicial = eu?.nome.trim().charAt(0).toUpperCase();
+
   return (
-    <header className="sticky top-0 z-10 border-b border-borda bg-superficie/90 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
-        <Link href="/" className="flex items-center gap-2 font-bold text-marca-700 dark:text-marca-200">
-          <span aria-hidden className="inline-flex size-7 items-center justify-center rounded-full bg-marca-600 text-xs text-white">
-            BM
-          </span>
-          Bolão Mega
-        </Link>
-        <div className="flex items-center gap-1 text-sm">
-          <Link href="/meus-jogos" className="rounded-lg px-2 py-1.5 hover:bg-fundo">
+    <header className="sticky top-0 z-20 border-b border-borda bg-fundo/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className="mx-auto flex h-15 max-w-2xl items-center justify-between gap-3 px-4">
+        <Marca />
+        <nav className="flex items-center gap-1 text-sm">
+          <Link
+            href="/meus-jogos"
+            aria-current={caminho === "/meus-jogos" ? "page" : undefined}
+            className="link-animado mx-2 py-1 font-semibold text-suave transition-colors hover:text-texto aria-[current=page]:text-texto"
+          >
             Meus jogos
           </Link>
-          <button type="button" onClick={sair} className="rounded-lg px-2 py-1.5 text-suave hover:bg-fundo" title={eu ? `Sair (${eu.usuario})` : "Sair"}>
-            Sair
-          </button>
-        </div>
+          <AlternarTema />
+          <details className="group relative">
+            <summary
+              aria-label="Conta"
+              className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full transition-transform hover:scale-105 [&::-webkit-details-marker]:hidden"
+            >
+              <span className="bola bola-ouro size-8 text-sm">{inicial ?? "·"}</span>
+            </summary>
+            <div className="surgir absolute right-0 mt-2 w-56 rounded-2xl border border-borda bg-superficie p-2 shadow-xl shadow-black/10">
+              {eu && (
+                <div className="px-3 py-2">
+                  <p className="truncate font-semibold">{eu.nome}</p>
+                  <p className="truncate text-xs text-suave">@{eu.usuario}</p>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={sair}
+                className="w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+              >
+                Sair
+              </button>
+            </div>
+          </details>
+        </nav>
       </div>
     </header>
   );
@@ -30,8 +56,11 @@ export function Cabecalho() {
 
 export function Voltar({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="mb-2 inline-flex items-center gap-1 text-sm text-suave hover:text-texto">
-      <span aria-hidden>←</span> {children}
+    <Link href={href} className="group mb-2 inline-flex items-center gap-1 text-sm font-medium text-suave transition-colors hover:text-texto">
+      <span aria-hidden className="transition-transform group-hover:-translate-x-1">
+        ←
+      </span>
+      {children}
     </Link>
   );
 }

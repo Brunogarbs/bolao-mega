@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { formatarData, formatarDataHora, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao, type Conferencia, type JogoConferido } from "@/lib/tipos";
+import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar } from "@/components/Erro";
@@ -55,7 +56,7 @@ export function ConferenciaDoBolao() {
         >
           Resultado do concurso {resultado.concurso}
         </TituloDoCartao>
-        <Dezenas dezenas={resultado.dezenas} acertadas={resultado.dezenas} />
+        <Dezenas dezenas={resultado.dezenas} estilo="ouro" animacao="sorteio" />
         <p className="mt-2 text-xs text-suave">
           {resultado.fonte === "Api" ? "Resultado oficial da Caixa" : "Informado pelo organizador"}
           {resultado.dataDoSorteio && ` · sorteio em ${formatarData(resultado.dataDoSorteio)}`} · registrado em {formatarDataHora(resultado.registradoEm)}
@@ -65,9 +66,9 @@ export function ConferenciaDoBolao() {
       {corrigindo && <InformarResultado bolaoId={id} inicial={resultado.dezenas} aoInformar={aoInformar} aoCancelar={() => setCorrigindo(false)} />}
 
       <div className="grid grid-cols-3 gap-2">
-        <Total nome="Senas" valor={totais.senas} />
-        <Total nome="Quinas" valor={totais.quinas} />
-        <Total nome="Quadras" valor={totais.quadras} />
+        <Total nome="Senas" valor={totais.senas} indice={7} />
+        <Total nome="Quinas" valor={totais.quinas} indice={8} />
+        <Total nome="Quadras" valor={totais.quadras} indice={9} />
       </div>
 
       {premiados.length > 0 ? (
@@ -87,8 +88,8 @@ export function ConferenciaDoBolao() {
           <Vazio titulo="Nenhum jogo para conferir." />
         ) : (
           <ul className="divide-y divide-borda">
-            {jogos.map((j) => (
-              <LinhaConferida key={j.jogoId} jogo={j} />
+            {jogos.map((j, i) => (
+              <LinhaConferida key={j.jogoId} jogo={j} indice={i} />
             ))}
           </ul>
         )}
@@ -97,23 +98,32 @@ export function ConferenciaDoBolao() {
   );
 }
 
-function Total({ nome, valor }: { nome: string; valor: number }) {
+function Total({ nome, valor, indice }: { nome: string; valor: number; indice: number }) {
+  const animado = Math.round(useContagem(valor, 900));
   return (
-    <div className={`rounded-2xl border p-3 text-center ${valor > 0 ? "border-marca-500 bg-marca-50 dark:bg-marca-900/40" : "border-borda bg-superficie"}`}>
-      <p className="tabular text-2xl font-bold">{valor}</p>
-      <p className="text-xs text-suave">{nome}</p>
+    <div
+      style={{ "--i": indice } as React.CSSProperties}
+      className={`surgir rounded-2xl border p-3 text-center transition-transform hover:-translate-y-1 ${
+        valor > 0 ? "pulso-ouro border-ouro-400 bg-ouro-100 text-amber-950 dark:bg-ouro-600/15 dark:text-ouro-100" : "border-borda bg-superficie"
+      }`}
+    >
+      <p className="tabular font-display text-3xl font-extrabold">{animado}</p>
+      <p className="text-xs font-semibold tracking-wide uppercase opacity-70">{nome}</p>
     </div>
   );
 }
 
-function LinhaConferida({ jogo }: { jogo: JogoConferido }) {
+function LinhaConferida({ jogo, indice }: { jogo: JogoConferido; indice: number }) {
   const faixas = [
     jogo.senas && plural(jogo.senas, "sena", "senas"),
     jogo.quinas && plural(jogo.quinas, "quina", "quinas"),
     jogo.quadras && plural(jogo.quadras, "quadra", "quadras"),
   ].filter(Boolean);
   return (
-    <li className="flex flex-col gap-2 py-3">
+    <li
+      style={{ "--i": Math.min(indice, 10) } as React.CSSProperties}
+      className={`surgir -mx-2 flex flex-col gap-2 rounded-xl px-2 py-3 ${faixas.length ? "bg-ouro-100/60 dark:bg-ouro-600/10" : ""}`}
+    >
       <div className="flex items-center justify-between gap-2 text-sm">
         <span>
           <strong>Jogo {jogo.numero}</strong> <span className="text-suave">· {jogo.autorNome}</span>

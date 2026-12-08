@@ -1,52 +1,307 @@
 @import "tailwindcss";
 
+/* Modo escuro por classe no <html> (alternado pelo usuário, guardado no aparelho). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-marca-50: #ecfdf3;
-  --color-marca-100: #d1fae1;
-  --color-marca-200: #a6f3c6;
-  --color-marca-500: #1aa35a;
-  --color-marca-600: #0d8a47;
-  --color-marca-700: #0b6e3a;
-  --color-marca-800: #0c5731;
-  --color-marca-900: #0b482a;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-marca-50: #eef8f1;
+  --color-marca-100: #d6efdf;
+  --color-marca-200: #a9dcbc;
+  --color-marca-300: #6fc292;
+  --color-marca-500: #1f9d5b;
+  --color-marca-600: #11834a;
+  --color-marca-700: #0c6a3c;
+  --color-marca-800: #0b5431;
+  --color-marca-900: #093f26;
+  --color-ouro-100: #fdf2c9;
+  --color-ouro-300: #f7d56b;
+  --color-ouro-400: #f2c230;
+  --color-ouro-600: #b98a06;
+  --font-sans: var(--font-corpo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-titulo), var(--font-corpo), ui-sans-serif, sans-serif;
+  --ease-mola: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Papel de bilhete: off-white quente no claro, verde-noite no escuro. */
 :root {
-  color-scheme: light dark;
-  --fundo: #f5f7f6;
-  --superficie: #ffffff;
-  --texto: #14201a;
-  --texto-suave: #5b6b63;
-  --borda: #dfe6e2;
+  color-scheme: light;
+  --fundo: #f6f2e8;
+  --superficie: #fffdf7;
+  --superficie-2: #f1ece0;
+  --texto: #1c231f;
+  --texto-suave: #6a6e64;
+  --borda: #e4ddcd;
+  --borda-forte: #d3cab6;
+  --sombra: 28 35 31;
+  --pontos: rgb(28 35 31 / 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fundo: #0e1512;
-    --superficie: #16201b;
-    --texto: #e7efe9;
-    --texto-suave: #98a8a0;
-    --borda: #26332c;
-  }
+.dark {
+  color-scheme: dark;
+  --fundo: #0f1411;
+  --superficie: #161d19;
+  --superficie-2: #1d2621;
+  --texto: #ebe8de;
+  --texto-suave: #9aa197;
+  --borda: #26302a;
+  --borda-forte: #34413a;
+  --sombra: 0 0 0;
+  --pontos: rgb(235 232 222 / 0.05);
 }
 
 @theme inline {
   --color-fundo: var(--fundo);
   --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
   --color-texto: var(--texto);
   --color-suave: var(--texto-suave);
   --color-borda: var(--borda);
+  --color-borda-forte: var(--borda-forte);
 }
 
 body {
-  background: var(--fundo);
+  background-color: var(--fundo);
+  background-image: radial-gradient(var(--pontos) 1px, transparent 1px);
+  background-size: 22px 22px;
   color: var(--texto);
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Números das dezenas sempre com a mesma largura. */
+h1,
+h2,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-ouro-300);
+  color: #1c231f;
+}
+
+/* ---------- Bolas de loteria (3D) ---------- */
+
+.bola {
+  --bola-luz: #ffffff;
+  --bola-cor: #f7f4ec;
+  --bola-borda: #d9d1bf;
+  --bola-tinta: #12301f;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--bola-tinta);
+  font-family: var(--font-display);
+  font-weight: 700;
+  background: radial-gradient(circle at 32% 26%, var(--bola-luz) 0 10%, var(--bola-cor) 45%, var(--bola-borda) 100%);
+  box-shadow:
+    inset -2px -3px 5px rgb(0 0 0 / 0.12),
+    0 1px 2px rgb(var(--sombra) / 0.18);
+  transition:
+    transform 0.25s var(--ease-mola),
+    box-shadow 0.2s;
+}
+
+.dark .bola {
+  --bola-luz: #4a564f;
+  --bola-cor: #2b3530;
+  --bola-borda: #1b221e;
+  --bola-tinta: #ebe8de;
+}
+
+.bola-verde,
+.dark .bola-verde {
+  --bola-luz: #7ddba6;
+  --bola-cor: #18a159;
+  --bola-borda: #0a5a33;
+  --bola-tinta: #ffffff;
+}
+
+.bola-ouro,
+.dark .bola-ouro {
+  --bola-luz: #fff6cf;
+  --bola-cor: #f2c230;
+  --bola-borda: #b98a06;
+  --bola-tinta: #3b2c00;
+}
+
+.bola-apagada,
+.dark .bola-apagada {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--borda-forte);
+  color: var(--texto-suave);
+}
+
+.bola-interativa:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.08);
+  box-shadow:
+    inset -2px -3px 5px rgb(0 0 0 / 0.12),
+    0 6px 12px rgb(var(--sombra) / 0.2);
+}
+
+.bola-interativa:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+/* ---------- Bilhete (cartão com recortes laterais) ---------- */
+
+.bilhete {
+  --furo: 10px;
+  mask:
+    radial-gradient(circle var(--furo) at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--furo) at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+}
+
+.sombra-bilhete {
+  filter: drop-shadow(0 1px 1px rgb(var(--sombra) / 0.08)) drop-shadow(0 4px 10px rgb(var(--sombra) / 0.06));
+  transition:
+    filter 0.25s,
+    transform 0.25s var(--ease-mola);
+}
+
+.sombra-bilhete:hover {
+  transform: translateY(-3px) rotate(-0.4deg);
+  filter: drop-shadow(0 2px 2px rgb(var(--sombra) / 0.1)) drop-shadow(0 12px 22px rgb(var(--sombra) / 0.12));
+}
+
+.picote {
+  background-image: linear-gradient(to right, var(--borda-forte) 50%, transparent 50%);
+  background-size: 10px 1.5px;
+  background-repeat: repeat-x;
+  height: 1.5px;
+}
+
+/* ---------- Animações ---------- */
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes estalo {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes sorteio {
+  0% {
+    opacity: 0;
+    transform: translateY(-36px) rotate(-200deg) scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(4px) rotate(10deg) scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes flutuar {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(var(--dx, 12px), var(--dy, -18px)) rotate(var(--giro, 20deg));
+  }
+}
+
+@keyframes brilho {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes pulso-ouro {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(242 194 48 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(242 194 48 / 0);
+  }
+}
+
+.surgir {
+  animation: surgir 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+.estalo {
+  animation: estalo 0.35s var(--ease-mola);
+}
+
+.sorteio {
+  animation: sorteio 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+.flutuar {
+  animation: flutuar var(--dur, 9s) ease-in-out infinite;
+}
+
+.pulso-ouro {
+  animation: pulso-ouro 2s ease-in-out infinite;
+}
+
+.esqueleto {
+  background: linear-gradient(90deg, var(--superficie-2) 0%, var(--borda) 40%, var(--superficie-2) 80%);
+  background-size: 200% 100%;
+  animation: brilho 1.4s linear infinite;
+}
+
+/* Sublinhado que cresce no hover. */
+.link-animado {
+  background: linear-gradient(currentColor, currentColor) left bottom / 0% 1.5px no-repeat;
+  transition: background-size 0.25s ease;
+}
+
+.link-animado:hover,
+.link-animado[aria-current="page"] {
+  background-size: 100% 1.5px;
+}
+
+/* Troca de tema com círculo que se expande a partir do botão. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: revelar-tema 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes revelar-tema {
+  from {
+    clip-path: circle(0 at var(--tema-x, 50%) var(--tema-y, 0));
+  }
+  to {
+    clip-path: circle(var(--tema-raio, 150vmax) at var(--tema-x, 50%) var(--tema-y, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

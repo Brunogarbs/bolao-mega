@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { formatarDataHora, formatarMoeda, lerMoeda, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao, type Rateio } from "@/lib/tipos";
+import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { ErroAoCarregar } from "@/components/Erro";
 import { Aviso, Botao, Campo, Carregando, Cartao, Etiqueta, Linha, TituloDoCartao, Vazio } from "@/components/ui";
@@ -51,12 +52,11 @@ export function RateioDoBolao() {
         >
           Divisão do prêmio
         </TituloDoCartao>
+        <ValorPorPessoa valor={r.valorPorPessoa} />
+        <div className="picote my-3" />
         <dl className="divide-y divide-borda">
           <Linha rotulo="Prêmio recebido">{formatarMoeda(r.valorTotalRecebido)}</Linha>
           <Linha rotulo="Pagantes">{r.pagantes}</Linha>
-          <Linha rotulo="Cada pessoa recebe" forte>
-            {formatarMoeda(r.valorPorPessoa)}
-          </Linha>
           <Linha rotulo="Sobra (centavos que não dividem)">{formatarMoeda(r.sobra)}</Linha>
         </dl>
       </Cartao>
@@ -80,6 +80,16 @@ export function RateioDoBolao() {
         </Aviso>
       )}
       <p className="text-xs text-suave">{r.aviso}</p>
+    </div>
+  );
+}
+
+function ValorPorPessoa({ valor }: { valor: number }) {
+  const animado = useContagem(valor, 1100);
+  return (
+    <div className="py-2 text-center">
+      <p className="text-xs font-semibold tracking-widest text-suave uppercase">Cada pessoa recebe</p>
+      <p className="tabular font-display text-4xl font-extrabold text-marca-700 dark:text-marca-300">{formatarMoeda(animado)}</p>
     </div>
   );
 }

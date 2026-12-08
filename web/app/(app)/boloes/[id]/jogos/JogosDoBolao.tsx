@@ -96,7 +96,7 @@ function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: 
           {jogo.copiadoDeJogoId && !jogo.precisaDeAjuste && <Etiqueta>Importado</Etiqueta>}
         </span>
       </div>
-      <Dezenas dezenas={jogo.dezenas} />
+      <Dezenas dezenas={jogo.dezenas} animacao="surgir" />
       {podeMexer && (
         <div className="flex gap-2">
           <Botao variante="fantasma" className="min-h-9 px-2 text-xs" onClick={aoEditar}>

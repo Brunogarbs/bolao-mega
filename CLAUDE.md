@@ -136,7 +136,10 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 - **Regras ficam na Api.** O front só faz o que melhora a digitação (cartela 01–60, completar aleatório, contar dezenas) e mostra os erros da Api traduzidos em `lib/erros.ts` (`ErroDeJogo` → mensagem). Não recalcule preço, rateio ou conferência no front; `lib/combinatoria.ts` serve só para mostrar quantas apostas simples um jogo vale. Preço da aposta nunca é constante no front.
 - Datas mostradas no fuso `America/Sao_Paulo` e dinheiro em BRL (`lib/formatos.ts`); valores digitados com vírgula passam por `lerMoeda`.
 - PWA: `app/manifest.ts`, ícones gerados com `ImageResponse` (`app/icon.tsx`, `app/apple-icon.tsx`, `app/icones/[tamanho]`). Ainda sem service worker/offline.
-- UI própria em `components/ui.tsx` (sem biblioteca de componentes), mobile first, tema claro/escuro pelo sistema. Alvos de toque ≥ 44px (`min-h-11`).
+- UI própria em `components/ui.tsx` (sem biblioteca de componentes), mobile first. Alvos de toque ≥ 44px (`min-h-11`).
+- **Visual "bilhete de loteria":** papel claro por padrão; modo escuro por classe `.dark` no `<html>` (`@custom-variant dark`), escolhido no botão `AlternarTema` e guardado em `localStorage` (`lib/tema.ts`; o script no `<head>` aplica antes de pintar). Cores só pelos tokens de `globals.css` (`fundo`, `superficie`, `superficie-2`, `texto`, `suave`, `borda`, `marca-*`, `ouro-*`), nunca cinza/branco fixo. Fontes: Bricolage Grotesque (títulos/números) e Instrument Sans (texto).
+- Dezenas sempre como bola 3D (`.bola`, `.bola-verde`, `.bola-ouro`, `.bola-apagada`; componente `Bola`/`Dezenas`). Cartões de bolão usam `.bilhete` + `.sombra-bilhete` (recortes laterais) e `.picote`.
+- Animações em CSS (`.surgir` com `--i` para escalonar, `.estalo`, `.sorteio`, `.flutuar`, `.esqueleto`), contadores com `useContagem`; tudo respeita `prefers-reduced-motion`. Componente cliente que usa `usePathname`/`useParams` em layout fica dentro de `<Suspense>` (senão o Next acusa "Blocking Route").
 - Testes do front em `web/tests/*.test.ts` (Vitest) para o que está em `lib/`; nome do teste em português como no backend. `npm run lint` sem avisos e `npm run build` passando antes de concluir.
 
 ## Questões em aberto (não decidir sozinho)

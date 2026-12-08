@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { api, useApi } from "@/lib/api";
 import { formatarDataHora, formatarMoeda, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao, type Participante } from "@/lib/tipos";
+import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { ErroAoCarregar } from "@/components/Erro";
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, LinkBotao, TituloDoCartao } from "@/components/ui";
@@ -34,7 +35,7 @@ export function ResumoDoBolao() {
             Cada pessoa paga {formatarMoeda(bolao.valorPorPessoa)} direto para o organizador (Pix). O app só registra quem pagou.
           </p>
           {participar.erro && <Aviso tom="erro">{participar.erro.message}</Aviso>}
-          <Botao onClick={entrarNoBolao} carregando={participar.carregando}>
+          <Botao onClick={entrarNoBolao} carregando={participar.carregando} className="pulso-ouro">
             Participar do bolão
           </Botao>
         </Cartao>
@@ -49,10 +50,11 @@ export function ResumoDoBolao() {
       <Cartao>
         <TituloDoCartao>Arrecadação</TituloDoCartao>
         <div className="mb-3 grid grid-cols-2 gap-2">
-          <Destaque rotulo="Arrecadado" valor={formatarMoeda(bolao.arrecadado)} detalhe={`${plural(bolao.pagantes, "pagante", "pagantes")}`} />
+          <Destaque rotulo="Arrecadado" valor={bolao.arrecadado} moeda detalhe={plural(bolao.pagantes, "pagante", "pagantes")} />
           <Destaque
             rotulo="Jogos"
-            valor={`${bolao.jogosCadastrados} de ${bolao.jogosQueCabem}`}
+            valor={bolao.jogosCadastrados}
+            de={bolao.jogosQueCabem}
             detalhe={jogosRestantes > 0 ? `cabem mais ${jogosRestantes}` : "sem espaço para mais"}
           />
         </div>
@@ -93,11 +95,24 @@ export function ResumoDoBolao() {
   );
 }
 
-function Destaque({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe: string }) {
+function Destaque({ rotulo, valor, detalhe, moeda = false, de }: { rotulo: string; valor: number; detalhe: string; moeda?: boolean; de?: number }) {
+  const animado = useContagem(valor);
+  const proporcao = de ? Math.min(1, valor / de) : undefined;
   return (
-    <div className="rounded-xl bg-fundo p-3">
-      <p className="text-xs text-suave">{rotulo}</p>
-      <p className="tabular text-lg font-bold">{valor}</p>
+    <div className="rounded-xl border border-borda bg-superficie-2 p-3">
+      <p className="text-xs font-semibold tracking-wide text-suave uppercase">{rotulo}</p>
+      <p className="tabular font-display text-2xl font-extrabold">
+        {moeda ? formatarMoeda(animado) : Math.round(animado)}
+        {de !== undefined && <span className="text-base font-bold text-suave"> / {de}</span>}
+      </p>
+      {proporcao !== undefined && (
+        <div className="my-1.5 h-1.5 overflow-hidden rounded-full bg-borda" aria-hidden>
+          <div
+            className={`h-full rounded-full transition-[width] duration-700 ease-[var(--ease-mola)] ${proporcao >= 1 ? "bg-ouro-400" : "bg-marca-500"}`}
+            style={{ width: `${proporcao * 100}%` }}
+          />
+        </div>
+      )}
       <p className="text-xs text-suave">{detalhe}</p>
     </div>
   );
@@ -124,9 +139,14 @@ function LinhaDoParticipante({
   return (
     <li className="py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-medium">{p.nome}</p>
-          {p.pagoEm && <p className="text-xs text-suave">pagou em {formatarDataHora(p.pagoEm)}</p>}
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className={`bola size-9 shrink-0 text-sm transition-all duration-300 ${p.pagou ? "bola-verde" : "bola-apagada"}`}>
+            {p.nome.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{p.nome}</p>
+            <p className="text-xs text-suave">{p.pagoEm ? `pagou em ${formatarDataHora(p.pagoEm)}` : "pagamento pendente"}</p>
+          </div>
         </div>
         {organiza ? (
           <Botao variante={p.pagou ? "secundario" : "primario"} className="min-h-9 px-3 text-xs" carregando={carregando} onClick={alternarPagamento}>

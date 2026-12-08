@@ -24,8 +24,8 @@ export function DetalheDoGrupo() {
     <div className="flex flex-col gap-4">
       <div>
         <Voltar href="/">Meus grupos</Voltar>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-bold">{grupo.nome}</h1>
+        <div className="surgir flex items-center justify-between gap-3">
+          <h1 className="text-3xl font-extrabold">{grupo.nome}</h1>
           <Etiqueta tom={organiza ? "verde" : "neutro"}>{grupo.meuPapel}</Etiqueta>
         </div>
       </div>
@@ -35,23 +35,29 @@ export function DetalheDoGrupo() {
         {grupo.boloes.length === 0 ? (
           <Vazio titulo="Nenhum bolão ainda.">{organiza ? "Crie o primeiro bolão do grupo." : "Quando alguém organizar um bolão, ele aparece aqui."}</Vazio>
         ) : (
-          <ul className="flex flex-col divide-y divide-borda">
-            {grupo.boloes.map((b) => {
+          <ul className="flex flex-col gap-3">
+            {grupo.boloes.map((b, i) => {
               const aberto = new Date(b.prazoParaJogos).getTime() > agora;
               return (
-                <li key={b.id}>
-                  <Link href={`/boloes/${b.id}`} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{b.nome}</p>
-                      <p className="text-sm text-suave">
-                        {NOMES_DAS_LOTERIAS[b.loteria]} · concurso {b.concurso} · {formatarMoeda(b.valorPorPessoa)}/pessoa
-                      </p>
-                      <p className="text-xs text-suave">
-                        {aberto ? "Jogos até " : "Jogos encerrados em "}
-                        {formatarDataHora(b.prazoParaJogos)}
-                      </p>
+                <li key={b.id} className="surgir sombra-bilhete" style={{ "--i": i + 1 } as React.CSSProperties}>
+                  <Link href={`/boloes/${b.id}`} className="bilhete group block rounded-2xl bg-superficie-2 px-5 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
+                          {NOMES_DAS_LOTERIAS[b.loteria]} · {b.concurso}
+                        </p>
+                        <p className="truncate font-display text-lg font-bold">{b.nome}</p>
+                      </div>
+                      <Etiqueta tom={aberto ? "verde" : "neutro"}>{aberto ? "Aberto" : "Encerrado"}</Etiqueta>
                     </div>
-                    <Etiqueta tom={aberto ? "verde" : "neutro"}>{aberto ? "Aberto" : "Encerrado"}</Etiqueta>
+                    <div className="picote my-3" />
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-suave">
+                        {aberto ? "Jogos até " : "Encerrado em "}
+                        <span className="tabular text-texto">{formatarDataHora(b.prazoParaJogos)}</span>
+                      </span>
+                      <span className="tabular font-display font-bold">{formatarMoeda(b.valorPorPessoa)}</span>
+                    </div>
                   </Link>
                 </li>
               );

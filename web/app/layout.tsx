@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import { SCRIPT_DO_TEMA } from "@/lib/tema";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const titulo = Bricolage_Grotesque({ variable: "--font-titulo", subsets: ["latin"] });
+const corpo = Instrument_Sans({ variable: "--font-corpo", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "Bolão Mega", template: "%s · Bolão Mega" },
@@ -14,10 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0d8a47" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1512" },
-  ],
+  themeColor: "#f6f2e8",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -25,7 +23,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    // O script do tema muda a classe do <html> antes da hidratação.
+    <html lang="pt-BR" className={`${titulo.variable} ${corpo.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_DO_TEMA }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

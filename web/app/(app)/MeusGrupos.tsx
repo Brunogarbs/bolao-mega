@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
-import type { GrupoResumo } from "@/lib/tipos";
+import type { GrupoResumo, Usuario } from "@/lib/tipos";
 import { plural } from "@/lib/formatos";
 import { useEnvio } from "@/lib/useEnvio";
 import { ErroAoCarregar } from "@/components/Erro";
@@ -12,6 +12,7 @@ import { Botao, Campo, Carregando, Cartao, Etiqueta, Vazio } from "@/components/
 
 export function MeusGrupos() {
   const { data: grupos, error, mutate } = useApi<GrupoResumo[]>("groups");
+  const { data: eu } = useApi<Usuario>("me");
   const router = useRouter();
   const [criando, setCriando] = useState(false);
   const [nome, setNome] = useState("");
@@ -28,9 +29,16 @@ export function MeusGrupos() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Meus grupos</h1>
-        {!criando && <Botao onClick={() => setCriando(true)}>Novo grupo</Botao>}
+      <div className="surgir flex items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-suave">{eu ? `Olá, ${eu.nome.split(" ")[0]}!` : "Olá!"}</p>
+          <h1 className="text-3xl font-extrabold">Meus grupos</h1>
+        </div>
+        {!criando && (
+          <Botao onClick={() => setCriando(true)}>
+            <span aria-hidden className="text-lg leading-none">+</span> Novo grupo
+          </Botao>
+        )}
       </div>
 
       {criando && (
@@ -61,17 +69,25 @@ export function MeusGrupos() {
         <Vazio titulo="Você ainda não está em nenhum grupo.">Crie um grupo ou peça o link de convite a quem organiza o bolão.</Vazio>
       ) : (
         <ul className="flex flex-col gap-2">
-          {grupos.map((g) => (
-            <li key={g.id}>
+          {grupos.map((g, i) => (
+            <li key={g.id} className="surgir" style={{ "--i": i + 1 } as React.CSSProperties}>
               <Link
                 href={`/grupos/${g.id}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie p-4 shadow-sm transition-colors hover:border-marca-500"
+                className="group flex items-center gap-4 rounded-2xl border border-borda bg-superficie p-4 shadow-[0_1px_0_var(--borda)] transition-all duration-300 ease-[var(--ease-mola)] hover:-translate-y-1 hover:border-marca-300 hover:shadow-[0_14px_30px_-14px_rgb(var(--sombra)/0.35)]"
               >
-                <div>
-                  <p className="font-semibold">{g.nome}</p>
+                <span aria-hidden className={`bola size-12 shrink-0 text-lg transition-transform duration-500 group-hover:rotate-[20deg] ${["bola-verde", "bola-ouro", ""][i % 3]}`}>
+                  {g.nome.trim().charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-lg font-bold">{g.nome}</p>
                   <p className="text-sm text-suave">{plural(g.membros, "membro", "membros")}</p>
                 </div>
-                <Etiqueta tom={g.meuPapel === "Membro" ? "neutro" : "verde"}>{g.meuPapel}</Etiqueta>
+                <div className="flex items-center gap-2">
+                  <Etiqueta tom={g.meuPapel === "Membro" ? "neutro" : "verde"}>{g.meuPapel}</Etiqueta>
+                  <span aria-hidden className="text-suave transition-transform duration-300 group-hover:translate-x-1 group-hover:text-marca-600">
+                    →
+                  </span>
+                </div>
               </Link>
             </li>
           ))}
