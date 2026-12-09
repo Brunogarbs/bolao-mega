@@ -59,6 +59,29 @@ public sealed class Grupo : Entidade
         membro.Papel = papel;
     }
 
+    /// <summary>Cada um pode sair; organizador tira membro comum; só o dono tira admin. O dono nunca sai: exclui o bolão.</summary>
+    public bool PodeRemover(Guid quemRemove, Guid usuarioId)
+    {
+        if (quemRemove == usuarioId)
+            return EhMembro(usuarioId);
+        var alvo = _membros.FirstOrDefault(m => m.UsuarioId == usuarioId);
+        return alvo?.Papel switch
+        {
+            Papel.Membro => PodeOrganizar(quemRemove),
+            Papel.Admin => quemRemove == DonoId,
+            _ => false,
+        };
+    }
+
+    public void RemoverMembro(Guid usuarioId)
+    {
+        var membro = _membros.FirstOrDefault(m => m.UsuarioId == usuarioId)
+            ?? throw new RegraDeNegocioException("Usuário não é membro do bolão.");
+        if (membro.Papel == Papel.Dono)
+            throw new RegraDeNegocioException("Quem criou o bolão não pode sair dele, só excluí-lo.");
+        _membros.Remove(membro);
+    }
+
     public bool PodeOrganizar(Guid usuarioId) =>
         _membros.Any(m => m.UsuarioId == usuarioId && m.Papel is Papel.Dono or Papel.Admin);
 

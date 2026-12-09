@@ -85,4 +85,37 @@ public class GrupoTests
 
         Assert.Throws<RegraDeNegocioException>(() => grupo.DefinirPapel(Guid.NewGuid(), Papel.Admin));
     }
+
+    [Fact]
+    public void Cada_um_sai_organizador_tira_membro_e_so_o_dono_tira_admin()
+    {
+        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var (admin, outroAdmin, membro, outro) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        foreach (var id in new[] { admin, outroAdmin, membro, outro })
+            grupo.AdicionarMembro(id, Agora);
+        grupo.DefinirPapel(admin, Papel.Admin);
+        grupo.DefinirPapel(outroAdmin, Papel.Admin);
+
+        Assert.True(grupo.PodeRemover(membro, membro));
+        Assert.True(grupo.PodeRemover(admin, membro));
+        Assert.True(grupo.PodeRemover(Dono, admin));
+        Assert.False(grupo.PodeRemover(membro, outro));
+        Assert.False(grupo.PodeRemover(admin, outroAdmin));
+        Assert.False(grupo.PodeRemover(admin, Dono));
+        Assert.False(grupo.PodeRemover(Guid.NewGuid(), membro));
+    }
+
+    [Fact]
+    public void Removido_deixa_de_ser_membro_e_o_dono_nunca_sai()
+    {
+        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var ana = Guid.NewGuid();
+        grupo.AdicionarMembro(ana, Agora);
+
+        grupo.RemoverMembro(ana);
+
+        Assert.False(grupo.EhMembro(ana));
+        Assert.Throws<RegraDeNegocioException>(() => grupo.RemoverMembro(ana));
+        Assert.Throws<RegraDeNegocioException>(() => grupo.RemoverMembro(Dono));
+    }
 }

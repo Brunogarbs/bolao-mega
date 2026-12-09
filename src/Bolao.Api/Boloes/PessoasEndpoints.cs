@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Bolao.Api.Boloes;
 
-/// <summary>Convites e papéis das pessoas do bolão.</summary>
+/// <summary>Convites, papéis e saída das pessoas do bolão.</summary>
 public static class PessoasEndpoints
 {
     public sealed record CriarConviteRequest(int? ValidadeEmDias);
@@ -25,6 +25,7 @@ public static class PessoasEndpoints
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Pessoas");
         bolao.MapPost("/invites", CriarConvite);
         bolao.MapPatch("/members/{usuarioId:guid}", DefinirPapel);
+        bolao.MapDelete("/members/{usuarioId:guid}", Remover);
 
         app.MapPost("/invites/{codigo}/accept", AceitarConvite).WithTags("Pessoas");
     }
@@ -89,6 +90,46 @@ public static class PessoasEndpoints
 
         var grupo = await db.Grupos.Include(g => g.Membros).SingleAsync(g => g.Id == acessoAoBolao.Bolao.GrupoId, ct);
         grupo.DefinirPapel(usuarioId, req.Papel.Value);
+        await db.SaveChangesAsync(ct);
+
+        return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Sai do bolão (o próprio) ou tira alguém (organizador), com a participação e os jogos. Ao tirar alguém, os
+    /// links de convite abertos deixam de valer, senão a pessoa voltaria pelo link que já tem.
+    /// </summary>
+    private static async Task<IResult> Remover(
+        Guid id, Guid usuarioId, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
+    {
+        var quemRemove = principal.UsuarioId();
+        if (await acesso.BolaoAsync(id, quemRemove, ct) is not { } acessoAoBolao)
+            return Acesso.BolaoNaoEncontrado();
+        var bolao = acessoAoBolao.Bolao;
+        var saindo = quemRemove == usuarioId;
+
+        var grupo = await db.Grupos.Include(g => g.Membros).SingleAsync(g => g.Id == bolao.GrupoId, ct);
+        if (!saindo && !acessoAoBolao.PodeOrganizar)
+            return Acesso.SomenteOrganizador();
+        if (!grupo.EhMembro(usuarioId))
+            return Problemas.NaoEncontrado("Esta pessoa não está mais no bolão.");
+        if (!grupo.PodeRemover(quemRemove, usuarioId))
+            return Problemas.SemPermissao("Só quem criou o bolão pode remover um admin, e quem criou não pode ser removido.");
+
+        var agora = relogio.GetUtcNow();
+        grupo.RemoverMembro(usuarioId);
+        if (await db.Participacoes.SingleOrDefaultAsync(p => p.BolaoId == id && p.UsuarioId == usuarioId, ct) is { } participacao)
+        {
+            bolao.GarantirQuePodeSair(participacao, await db.Jogos.AnyAsync(j => j.ParticipacaoId == participacao.Id, ct), agora);
+            db.Participacoes.Remove(participacao);
+        }
+
+        // O convite feito a quem sai voltaria a aparecer na tela inicial dela.
+        var convites = await db.Convites
+            .Where(c => c.GrupoId == bolao.GrupoId && c.RevogadoEm == null && (c.ConvidadoId == usuarioId || (!saindo && c.ConvidadoId == null)))
+            .ToListAsync(ct);
+        foreach (var convite in convites)
+            convite.Revogar(agora);
         await db.SaveChangesAsync(ct);
 
         return Results.NoContent();

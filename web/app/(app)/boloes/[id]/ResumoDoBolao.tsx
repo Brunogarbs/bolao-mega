@@ -5,6 +5,7 @@ import { api, useApi } from "@/lib/api";
 import { formatarCodigo, formatarDataHora, formatarMoeda, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
+import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
 import { ContagemRegressiva } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
@@ -13,10 +14,12 @@ import { Aviso, Botao, Carregando, Cartao, Linha, LinkBotao, TituloDoCartao } fr
 import { Convidar } from "./Convidar";
 import { ExcluirBolao } from "./ExcluirBolao";
 import { Pessoas } from "./Pessoas";
+import { SaidaDoBolao } from "./SaidaDoBolao";
 
 export function ResumoDoBolao() {
   const { id } = useParams<{ id: string }>();
   const { data: bolao, error, mutate } = useApi<Bolao>(`pools/${id}`);
+  const eu = useApiUsuario();
   const participar = useEnvio();
 
   if (error) return <ErroAoCarregar erro={error} tentarDeNovo={() => mutate()} />;
@@ -24,6 +27,7 @@ export function ResumoDoBolao() {
 
   const organiza = podeOrganizar(bolao.meuPapel);
   const minha = bolao.participantes.find((p) => p.participacaoId === bolao.minhaParticipacaoId);
+  const euNoBolao = bolao.membros.find((m) => m.usuarioId === eu?.id);
   const jogosRestantes = Math.max(0, bolao.jogosQueCabem - bolao.jogosCadastrados);
 
   async function entrarNoBolao() {
@@ -108,6 +112,7 @@ export function ResumoDoBolao() {
 
       <Pessoas bolao={bolao} aoMudar={() => mutate()} />
       {organiza && <Convidar bolao={bolao} />}
+      {euNoBolao && bolao.meuPapel !== "Dono" && <SaidaDoBolao bolao={bolao} membro={euNoBolao} souEu />}
       {bolao.possoExcluir && <ExcluirBolao bolao={bolao} />}
     </div>
   );

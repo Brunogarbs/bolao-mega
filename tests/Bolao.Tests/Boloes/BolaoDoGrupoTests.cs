@@ -1,6 +1,7 @@
 using Bolao.Domain.Boloes;
 using Bolao.Domain.Comum;
 using Bolao.Domain.Loterias;
+using Bolao.Domain.Participacoes;
 
 namespace Bolao.Tests.Boloes;
 
@@ -153,4 +154,18 @@ public class BolaoDoGrupoTests
     public void Premio_invalido_lanca(string valor) =>
         Assert.Throws<RegraDeNegocioException>(() =>
             Criar().InformarPremio(decimal.Parse(valor, System.Globalization.CultureInfo.InvariantCulture), Agora));
+
+    [Fact]
+    public void Sai_quem_nao_pagou_e_nao_tem_jogo_que_possa_ter_sido_apostado()
+    {
+        var bolao = Criar();
+        var participacao = new Participacao(bolao.Id, Guid.NewGuid(), Agora);
+
+        bolao.GarantirQuePodeSair(participacao, temJogos: true, Prazo.AddTicks(-1));
+        bolao.GarantirQuePodeSair(participacao, temJogos: false, Prazo);
+        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: true, Prazo));
+
+        participacao.MarcarPago(Agora);
+        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: false, Agora));
+    }
 }

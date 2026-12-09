@@ -1,5 +1,6 @@
 using Bolao.Domain.Comum;
 using Bolao.Domain.Importacao;
+using Bolao.Domain.Participacoes;
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Domain.Pagamentos;
@@ -109,6 +110,18 @@ public sealed class BolaoDoGrupo : Entidade
         ValorPorPessoa = dados.ValorPorPessoa;
         PrazoParaJogos = dados.PrazoParaJogos;
         PrazoParaPagamento = dados.PrazoParaPagamento;
+    }
+
+    /// <summary>
+    /// Sair apaga a participação e os jogos dela. Não dá com pagamento registrado (há dinheiro a devolver) nem com
+    /// jogos depois do prazo (podem já ter sido apostados).
+    /// </summary>
+    public void GarantirQuePodeSair(Participacao participacao, bool temJogos, DateTimeOffset agora)
+    {
+        if (participacao.Pagou)
+            throw new RegraDeNegocioException("O pagamento está registrado. Antes, o organizador precisa devolver o valor e desfazer o pagamento.");
+        if (temJogos && !AceitaJogos(agora))
+            throw new RegraDeNegocioException("O prazo dos jogos já acabou e eles podem ter sido apostados. Quem tem jogos fica no bolão.");
     }
 
     public bool AceitaJogos(DateTimeOffset agora) => agora < PrazoParaJogos;

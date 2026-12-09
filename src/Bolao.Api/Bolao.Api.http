@@ -5,6 +5,7 @@
 @token = cole-aqui-o-token-do-login
 @bolaoId = 00000000-0000-0000-0000-000000000000
 @participacaoId = 00000000-0000-0000-0000-000000000000
+@usuarioId = 00000000-0000-0000-0000-000000000000
 
 ### Cadastro
 POST {{base}}/auth/register
@@ -67,6 +68,10 @@ Content-Type: application/json
 
 ### Pedidos para eu aprovar (aprovar: POST /join-requests/{id}/approve; recusar: /reject)
 GET {{base}}/join-requests
+Authorization: Bearer {{token}}
+
+### Remover alguém do bolão (ou sair, com o próprio Id)
+DELETE {{base}}/pools/{{bolaoId}}/members/{{usuarioId}}
 Authorization: Bearer {{token}}
 
 ### Convites que recebi
