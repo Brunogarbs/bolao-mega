@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { api, useApi } from "@/lib/api";
-import { formatarDataHora, formatarMoeda, plural } from "@/lib/formatos";
+import { formatarDataHora, formatarMoeda, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
@@ -54,6 +54,30 @@ export function ResumoDoBolao() {
       )}
 
       <Cartao>
+        <TituloDoCartao
+          acao={
+            organiza ? (
+              <LinkBotao href={`/boloes/${id}/editar`} variante="fantasma" className="px-2 text-xs">
+                Editar
+              </LinkBotao>
+            ) : undefined
+          }
+        >
+          Dados do bolão
+        </TituloDoCartao>
+        <dl className="divide-y divide-borda">
+          <Linha rotulo="Loteria">{NOMES_DAS_LOTERIAS[bolao.loteria]}</Linha>
+          <Linha rotulo="Concurso" forte>
+            {bolao.concurso}
+          </Linha>
+          <Linha rotulo="Dezenas por jogo">{bolao.dezenasPorJogo}</Linha>
+          <Linha rotulo="Valor por pessoa">{formatarMoeda(bolao.valorPorPessoa)}</Linha>
+          <Linha rotulo="Prazo para pagar">{formatarDataHora(bolao.prazoParaPagamento)}</Linha>
+          <Linha rotulo="Prazo para jogos">{formatarDataHora(bolao.prazoParaJogos)}</Linha>
+        </dl>
+      </Cartao>
+
+      <Cartao>
         <TituloDoCartao>Arrecadação</TituloDoCartao>
         <div className="mb-3 grid grid-cols-2 gap-2">
           <Destaque rotulo="Arrecadado" valor={bolao.arrecadado} moeda detalhe={plural(bolao.pagantes, "pagante", "pagantes")} />
@@ -67,8 +91,6 @@ export function ResumoDoBolao() {
         <dl className="divide-y divide-borda">
           <Linha rotulo="Preço de cada jogo">{formatarMoeda(bolao.precoPorJogo)}</Linha>
           <Linha rotulo="Sobra após os jogos">{formatarMoeda(bolao.sobra)}</Linha>
-          <Linha rotulo="Prazo para pagar">{formatarDataHora(bolao.prazoParaPagamento)}</Linha>
-          <Linha rotulo="Prazo para jogos">{formatarDataHora(bolao.prazoParaJogos)}</Linha>
           {bolao.valorDoPremio !== null && <Linha rotulo="Prêmio recebido" forte>{formatarMoeda(bolao.valorDoPremio)}</Linha>}
         </dl>
         {minha && bolao.aceitaJogos && (

@@ -1,7 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { lerMensagemDeEmail } from "@/lib/mensagemDeEmail";
-import { respostaDeErro } from "@/lib/servidor";
+import { pedidoDaApi, respostaDeErro } from "@/lib/servidor";
 
 const TEMPO_LIMITE = 15_000;
 
@@ -10,9 +9,7 @@ const TEMPO_LIMITE = 15_000;
  * segredo. 4xx: não adianta tentar de novo; 5xx: a Api tenta outra vez. Nunca registre o corpo: tem o link com token.
  */
 export async function POST(request: Request) {
-  const segredo = process.env.SEGREDO_DO_FRONT ?? "";
-  if (segredo.length < 32 || !iguais(request.headers.get("x-segredo-do-front") ?? "", segredo))
-    return respostaDeErro(401, "nao_autorizado", "Não autorizado.");
+  if (!pedidoDaApi(request)) return respostaDeErro(401, "nao_autorizado", "Não autorizado.");
 
   const mensagem = lerMensagemDeEmail(await request.json().catch(() => null));
   if (!mensagem) return respostaDeErro(400, "mensagem_invalida", "Mensagem inválida.");
@@ -57,10 +54,4 @@ export async function POST(request: Request) {
       ? respostaDeErro(422, "email_recusado", "O servidor de e-mail recusou.")
       : respostaDeErro(502, "email_indisponivel", "O servidor de e-mail não respondeu.");
   }
-}
-
-/** Compara sem revelar, pelo tempo, quantos caracteres acertaram. */
-function iguais(a: string, b: string): boolean {
-  const resumo = (texto: string) => createHash("sha256").update(texto).digest();
-  return timingSafeEqual(resumo(a), resumo(b));
 }

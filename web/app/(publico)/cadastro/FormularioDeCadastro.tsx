@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { codigoDoConvite } from "@/lib/convite";
 import { useEnvio } from "@/lib/useEnvio";
+import { CamposDeSenha, SENHA_VAZIA, senhasConferem } from "@/components/CamposDeSenha";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { ReenviarConfirmacao } from "./ReenviarConfirmacao";
 
@@ -13,15 +14,19 @@ export function FormularioDeCadastro() {
   // Quem chegou por um convite volta para ele depois de confirmar o e-mail, mesmo em outro aparelho.
   const convite = codigoDoConvite(useSearchParams().get("voltar"));
   const entrar = convite ? `/entrar?voltar=${encodeURIComponent(`/convite/${convite}`)}` : "/entrar";
-  const [dados, setDados] = useState({ nome: "", usuario: "", email: "", senha: "" });
+  const [dados, setDados] = useState({ nome: "", usuario: "", email: "" });
+  const [senha, setSenha] = useState(SENHA_VAZIA);
+  const [tentouEnviar, setTentouEnviar] = useState(false);
   const [cadastrado, setCadastrado] = useState(false);
   const { carregando, erro, enviar } = useEnvio();
   const mudar = (campo: keyof typeof dados) => (e: React.ChangeEvent<HTMLInputElement>) => setDados({ ...dados, [campo]: e.target.value });
 
   async function aoEnviar(e: React.FormEvent) {
     e.preventDefault();
+    setTentouEnviar(true);
+    if (!senhasConferem(senha)) return;
     const ok = await enviar(async () => {
-      await api("auth/register", "POST", { ...dados, convite });
+      await api("auth/register", "POST", { ...dados, senha: senha.senha, convite });
       return true;
     });
     if (ok) setCadastrado(true);
@@ -60,17 +65,7 @@ export function FormularioDeCadastro() {
         ajuda="Como seus amigos vão te encontrar."
       />
       <Campo id="email" rotulo="E-mail" type="email" autoComplete="email" required value={dados.email} onChange={mudar("email")} erro={erro?.campo("email")} />
-      <Campo
-        id="senha"
-        rotulo="Senha"
-        type="password"
-        autoComplete="new-password"
-        required
-        value={dados.senha}
-        onChange={mudar("senha")}
-        erro={erro?.campo("senha")}
-        ajuda="Mínimo de 8 caracteres, com letra minúscula e número."
-      />
+      <CamposDeSenha rotulo="Senha" valor={senha} aoMudar={setSenha} erro={erro?.campo("senha")} tentouEnviar={tentouEnviar} />
       <Botao type="submit" carregando={carregando}>
         Criar conta
       </Botao>

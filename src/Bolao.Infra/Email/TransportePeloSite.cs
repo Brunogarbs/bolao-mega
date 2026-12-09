@@ -5,20 +5,11 @@ namespace Bolao.Infra.Email;
 
 /// <summary>
 /// Email:PeloSite = true. Hospedagens gratuitas bloqueiam SMTP: a Api pede ao site (que roda em outro lugar, por
-/// HTTPS) que envie. O site só obedece com o segredo combinado, App:SegredoDoFront.
+/// HTTPS) que envie.
 /// </summary>
-internal sealed class TransportePeloSite(HttpClient http, string segredo) : ITransporteDeEmail
+internal sealed class TransportePeloSite(HttpClient http) : ITransporteDeEmail
 {
     public const string Caminho = "api/interno/email";
-    public const int TamanhoMinimoDoSegredo = 32;
-
-    /// <summary>Não segue redirecionamento: levaria o segredo e o link com token para outro endereço.</summary>
-    public static HttpClient CriarCliente(Uri urlDoSite) =>
-        new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
-        {
-            BaseAddress = new Uri(urlDoSite.AbsoluteUri.TrimEnd('/') + "/"),
-            Timeout = TimeSpan.FromSeconds(60),
-        };
 
     public async Task EntregarAsync(MensagemDeEmail mensagem, CancellationToken cancellationToken)
     {
@@ -26,7 +17,6 @@ internal sealed class TransportePeloSite(HttpClient http, string segredo) : ITra
         {
             Content = JsonContent.Create(new { para = mensagem.Para, assunto = mensagem.Assunto, corpo = mensagem.Corpo, html = mensagem.Html }),
         };
-        pedido.Headers.Add("X-Segredo-Do-Front", segredo);
 
         using var resposta = await http.SendAsync(pedido, cancellationToken);
         if (resposta.IsSuccessStatusCode)

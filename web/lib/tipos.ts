@@ -163,6 +163,15 @@ export interface Conferencia {
   resultado: Resultado;
   jogos: JogoConferido[];
   totais: { senas: number; quinas: number; quadras: number };
+  /** Só quem digitou corrige ou limpa; o resultado oficial, ninguém. */
+  possoAlterar: boolean;
+  /** O sorteio foi antes do fim do prazo dos jogos: provável número de concurso errado. */
+  sorteadoAntesDoPrazo: boolean;
+}
+
+export interface BuscaDoResultado {
+  situacao: "Encontrado" | "NaoSorteado" | "Falhou" | "SorteadoAntesDoPrazo";
+  dataDoSorteio: string | null;
 }
 
 export interface Rateio {

@@ -35,12 +35,65 @@ public class BolaoDoGrupoTests
     }
 
     [Fact]
+    public void Sorteio_antes_do_dia_do_prazo_e_suspeito()
+    {
+        // 23h59 do dia 30 em Brasília já é dia 31 em UTC.
+        var bolao = Criar(prazoJogos: new DateTimeOffset(2026, 12, 31, 2, 59, 0, TimeSpan.Zero));
+
+        Assert.True(bolao.SorteadoAntesDoPrazo(new DateOnly(2026, 12, 29)));
+        Assert.False(bolao.SorteadoAntesDoPrazo(new DateOnly(2026, 12, 30)));
+    }
+
+    [Fact]
     public void So_quem_criou_pode_excluir()
     {
         var bolao = Criar();
 
         Assert.True(bolao.PodeSerExcluidoPor(bolao.CriadoPorId));
         Assert.False(bolao.PodeSerExcluidoPor(Guid.NewGuid()));
+    }
+
+    private static DadosDoBolao Dados(BolaoDoGrupo b) => new(
+        b.Nome, b.Loteria, b.Concurso, b.DezenasPorJogo, b.PrecoDaApostaSimples, b.ValorPorPessoa, b.PrazoParaJogos, b.PrazoParaPagamento);
+
+    [Fact]
+    public void Editar_sem_travas_muda_tudo()
+    {
+        var bolao = Criar();
+        var novos = new DadosDoBolao("Outro", Loteria.MegaSena, 3000, 6, 7m, 20m, Prazo.AddDays(1), Prazo.AddDays(2));
+
+        bolao.Editar(novos, temJogos: false, temPagantes: false, temResultado: false, Agora);
+
+        Assert.Equal(novos, Dados(bolao));
+    }
+
+    [Fact]
+    public void Com_jogos_pagamentos_e_prazos_vencidos_ainda_corrige_nome_e_concurso()
+    {
+        var bolao = Criar();
+
+        bolao.Editar(Dados(bolao) with { Nome = "Certo", Concurso = 3104 }, temJogos: true, temPagantes: true, temResultado: true, Prazo.AddDays(3));
+
+        Assert.Equal("Certo", bolao.Nome);
+        Assert.Equal(3104, bolao.Concurso);
+    }
+
+    [Fact]
+    public void Editar_respeita_o_que_ja_foi_combinado()
+    {
+        var bolao = Criar();
+        var antes = Dados(bolao);
+        void Recusa(DadosDoBolao dados, bool jogos = false, bool pagantes = false, bool resultado = false) =>
+            Assert.Throws<RegraDeNegocioException>(() => bolao.Editar(dados, jogos, pagantes, resultado, Agora));
+
+        Recusa(antes with { DezenasPorJogo = 9 }, jogos: true);
+        Recusa(antes with { ValorPorPessoa = 60m }, pagantes: true);
+        Recusa(antes with { PrazoParaJogos = Prazo.AddDays(1) }, resultado: true);
+        Recusa(antes with { PrazoParaJogos = Agora });
+        Recusa(antes with { PrazoParaPagamento = Agora.AddDays(-1) });
+        Recusa(antes with { Nome = "Não pode ficar pela metade", Concurso = 0 });
+
+        Assert.Equal(antes, Dados(bolao));
     }
 
     [Theory]

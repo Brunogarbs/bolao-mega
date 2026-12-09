@@ -57,6 +57,19 @@ public class ResultadoTests
     }
 
     [Fact]
+    public void So_quem_informou_limpa_e_nunca_o_oficial()
+    {
+        var digitado = DaAna();
+        digitado.GarantirQuePodeSerLimpoPor(Ana);
+        Assert.Throws<RegraDeNegocioException>(() => digitado.GarantirQuePodeSerLimpoPor(Beto));
+
+        digitado.AtualizarPelaApi([7, 8, 9, 10, 11, 12], Agora);
+
+        Assert.False(digitado.PodeSerAlteradoPor(Ana));
+        Assert.Throws<RegraDeNegocioException>(() => digitado.GarantirQuePodeSerLimpoPor(Ana));
+    }
+
+    [Fact]
     public void Outro_organizador_nao_pode_trocar_as_dezenas() =>
         Assert.Throws<RegraDeNegocioException>(() => DaAna().InformarManualmente([7, 8, 9, 10, 11, 12], Beto, Agora));
 

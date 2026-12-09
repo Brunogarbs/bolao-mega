@@ -8,6 +8,7 @@ import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Conferencia, type JogoConferido } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
+import { useResultadoOficial, type EstadoDaBusca } from "@/lib/useResultadoOficial";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { Dezenas } from "@/components/dezenas";
 import { Chuva } from "@/components/efeitos";
@@ -22,7 +23,18 @@ export function ConferenciaDoBolao() {
   const conferencia = useApi<Conferencia>(`pools/${id}/check`, { shouldRetryOnError: false });
   const eu = useApiUsuario();
   const [corrigindo, setCorrigindo] = useState(false);
+  const limpeza = useEnvio();
   const [pessoa, setPessoa] = useState<string | null>(null);
+
+  const { estado: busca, buscar } = useResultadoOficial(
+    id,
+    bolao.data?.concurso,
+    conferencia.data ? conferencia.data.resultado.fonte !== "Api" : conferencia.error?.codigo === "resultado_indisponivel",
+    () => {
+      setCorrigindo(false);
+      return conferencia.mutate();
+    },
+  );
 
   const semResultado = conferencia.error?.codigo === "resultado_indisponivel";
   const erro = bolao.error ?? (semResultado ? undefined : conferencia.error);
@@ -30,6 +42,14 @@ export function ConferenciaDoBolao() {
   if (!bolao.data || (!conferencia.data && !semResultado)) return <Carregando />;
 
   const organiza = podeOrganizar(bolao.data.meuPapel);
+  async function limpar() {
+    if (!window.confirm("Limpar o resultado informado? A conferência some de todos os bolões deste concurso. Os jogos continuam.")) return;
+    const ok = await limpeza.enviar(async () => {
+      await api(`pools/${id}/result`, "DELETE");
+      return true;
+    });
+    if (ok) await conferencia.mutate(undefined, { revalidate: true });
+  }
   const aoInformar = () => {
     setCorrigindo(false);
     return conferencia.mutate();
@@ -39,13 +59,16 @@ export function ConferenciaDoBolao() {
     return (
       <div className="flex flex-col gap-4">
         <Vazio titulo="O resultado ainda não saiu.">
-          {organiza ? "Assim que o sorteio acontecer, informe as dezenas sorteadas abaixo." : "Quando o organizador informar as dezenas sorteadas, a conferência aparece aqui."}
+          {organiza
+            ? "Depois do sorteio ele vem sozinho da Caixa. Se demorar, informe as dezenas abaixo."
+            : "Depois do sorteio ele vem sozinho da Caixa, e a conferência aparece aqui."}
         </Vazio>
+        <BuscaNaCaixa concurso={bolao.data.concurso} estado={busca} buscar={buscar} />
         {organiza && <InformarResultado bolaoId={id} aoInformar={aoInformar} />}
       </div>
     );
 
-  const { resultado, jogos, totais } = conferencia.data;
+  const { resultado, jogos, totais, possoAlterar, sorteadoAntesDoPrazo } = conferencia.data;
   const premiados = jogos.filter((j) => j.senas + j.quinas + j.quadras > 0);
   const visiveis = pessoa ? jogos.filter((j) => j.autorId === pessoa) : jogos;
 
@@ -55,10 +78,15 @@ export function ConferenciaDoBolao() {
       <Cartao>
         <TituloDoCartao
           acao={
-            organiza && resultado.fonte === "Manual" && !corrigindo ? (
-              <Botao variante="fantasma" className="min-h-9 px-2 text-xs" onClick={() => setCorrigindo(true)}>
-                Corrigir
-              </Botao>
+            possoAlterar && !corrigindo ? (
+              <span className="flex gap-1">
+                <Botao variante="fantasma" className="min-h-11 px-2 text-xs" onClick={() => setCorrigindo(true)}>
+                  Corrigir
+                </Botao>
+                <Botao variante="fantasma" className="min-h-11 px-2 text-xs text-red-700 dark:text-red-300" carregando={limpeza.carregando} onClick={limpar}>
+                  Limpar
+                </Botao>
+              </span>
             ) : undefined
           }
         >
@@ -69,7 +97,15 @@ export function ConferenciaDoBolao() {
           {resultado.fonte === "Api" ? "Resultado oficial da Caixa" : "Informado pelo organizador"}
           {resultado.dataDoSorteio && ` · sorteio em ${formatarData(resultado.dataDoSorteio)}`} · registrado em {formatarDataHora(resultado.registradoEm)}
         </p>
+        {limpeza.erro && <Aviso tom="erro" className="mt-3">{limpeza.erro.message}</Aviso>}
       </Cartao>
+
+      {sorteadoAntesDoPrazo && (
+        <Aviso tom="alerta">
+          Este sorteio foi antes do fim do prazo dos jogos. Confira se {resultado.concurso} é mesmo o concurso do bolão; o organizador pode corrigir em Resumo, Editar.
+        </Aviso>
+      )}
+      {resultado.fonte === "Manual" && !corrigindo && <BuscaNaCaixa concurso={resultado.concurso} estado={busca} buscar={buscar} />}
 
       {corrigindo && <InformarResultado bolaoId={id} inicial={resultado.dezenas} aoInformar={aoInformar} aoCancelar={() => setCorrigindo(false)} />}
 
@@ -106,6 +142,27 @@ export function ConferenciaDoBolao() {
           </ul>
         )}
       </Cartao>
+    </div>
+  );
+}
+
+const MENSAGENS_DA_BUSCA: Record<EstadoDaBusca, string> = {
+  buscando: "Procurando o resultado oficial na Caixa…",
+  Encontrado: "Resultado oficial encontrado.",
+  NaoSorteado: "A Caixa ainda não publicou este concurso.",
+  Falhou: "A Caixa não respondeu agora.",
+  SorteadoAntesDoPrazo: "Este concurso já tinha sido sorteado antes do fim do prazo dos jogos. O organizador pode corrigir o número em Resumo, Editar.",
+};
+
+function BuscaNaCaixa({ concurso, estado, buscar }: { concurso: number; estado: EstadoDaBusca; buscar: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm">
+      <p role="status" className="text-suave">
+        <strong className="text-texto">Concurso {concurso}.</strong> {MENSAGENS_DA_BUSCA[estado]}
+      </p>
+      <Botao variante="fantasma" className="shrink-0 px-2 text-xs" carregando={estado === "buscando"} onClick={buscar}>
+        Buscar de novo
+      </Botao>
     </div>
   );
 }

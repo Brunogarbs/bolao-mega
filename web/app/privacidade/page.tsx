@@ -37,7 +37,7 @@ export default function PaginaPrivacidade() {
 
       <Secao titulo="Por onde os dados passam">
         <p>
-          O site fica na Vercel, o servidor no Render e o banco de dados no Neon, todos nos Estados Unidos. Os e-mails passam pela Vercel e saem pelo
+          O site fica na Vercel, em São Paulo; o servidor, no Render, e o banco de dados, no Neon, ficam nos Estados Unidos. Os e-mails passam pela Vercel e saem pelo
           Gmail.
         </p>
       </Secao>

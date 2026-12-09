@@ -1,0 +1,48 @@
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useSWRConfig } from "swr";
+import { api, useApi } from "@/lib/api";
+import { podeOrganizar, type Bolao } from "@/lib/tipos";
+import { ErroAoCarregar } from "@/components/Erro";
+import { Aviso, Carregando, LinkBotao } from "@/components/ui";
+import { FormularioDeBolao } from "../../FormularioDeBolao";
+
+export function EditarBolao() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { mutate } = useSWRConfig();
+  const { data: bolao, error, mutate: recarregar } = useApi<Bolao>(`pools/${id}`);
+
+  if (error) return <ErroAoCarregar erro={error} tentarDeNovo={() => recarregar()} />;
+  if (!bolao) return <Carregando />;
+  if (!podeOrganizar(bolao.meuPapel)) return <Aviso tom="info">Só quem organiza o bolão pode editar os dados.</Aviso>;
+
+  // Os dados mudaram no servidor (salvos aqui ou por outro organizador): recomeça do que vale agora.
+  const versao = [bolao.nome, bolao.loteria, bolao.concurso, bolao.dezenasPorJogo, bolao.valorPorPessoa, bolao.prazoParaJogos, bolao.prazoParaPagamento].join("|");
+
+  return (
+    <FormularioDeBolao
+      key={versao}
+      titulo="Editar bolão"
+      acao="Salvar alterações"
+      bolao={bolao}
+      salvar={async (dados) => {
+        await api(`pools/${id}`, "PUT", dados);
+        // A conferência é descartada: pode ser a do concurso antigo.
+        await Promise.all([
+          recarregar(),
+          mutate(`pools/${id}/check`, undefined, { revalidate: true }),
+          mutate("pools"),
+          mutate("me/games"),
+        ]);
+        router.replace(`/boloes/${id}`);
+      }}
+      cancelar={
+        <LinkBotao href={`/boloes/${id}`} variante="secundario">
+          Cancelar
+        </LinkBotao>
+      }
+    />
+  );
+}

@@ -19,7 +19,7 @@ export function CabecalhoDoBolao() {
   const { id } = useParams<{ id: string }>();
   const caminhoAtual = usePathname();
   const { data: bolao } = useApi<Bolao>(`pools/${id}`);
-  const ativa = Math.max(0, ABAS.findIndex((aba) => caminhoAtual === `/boloes/${id}${aba.caminho}`));
+  const ativa = ABAS.findIndex((aba) => caminhoAtual === `/boloes/${id}${aba.caminho}`);
 
   return (
     <div className="mb-4">
@@ -49,8 +49,9 @@ export function CabecalhoDoBolao() {
         {/* Indicador que desliza até a aba ativa. */}
         <span
           aria-hidden
+          hidden={ativa < 0}
           className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-xl bg-superficie shadow-[0_1px_0_var(--borda),0_4px_12px_-4px_rgb(var(--sombra)/0.25)] transition-transform duration-400 ease-[var(--ease-mola)]"
-          style={{ transform: `translateX(${ativa * 100}%)` }}
+          style={{ transform: `translateX(${Math.max(0, ativa) * 100}%)` }}
         />
         {ABAS.map((aba, i) => (
           <Link

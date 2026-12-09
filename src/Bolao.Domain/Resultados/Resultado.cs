@@ -62,7 +62,7 @@ public sealed class Resultado : Entidade
 
         if (Fonte == FonteDoResultado.Api)
             throw new RegraDeNegocioException("O resultado oficial deste concurso já foi obtido e não pode ser alterado.");
-        if (RegistradoPorId != usuarioId)
+        if (!PodeSerAlteradoPor(usuarioId))
             throw new RegraDeNegocioException("O resultado deste concurso já foi informado por outro organizador com dezenas diferentes.");
 
         Definir(novas.Dezenas, FonteDoResultado.Manual, usuarioId, agora, dataDoSorteio);
@@ -71,6 +71,18 @@ public sealed class Resultado : Entidade
     /// <summary>O resultado oficial sempre prevalece sobre a digitação manual.</summary>
     public void AtualizarPelaApi(IEnumerable<int> dezenas, DateTimeOffset agora, DateOnly? dataDoSorteio = null) =>
         Definir(dezenas, FonteDoResultado.Api, null, agora, dataDoSorteio);
+
+    /// <summary>Só quem digitou troca ou limpa, e nunca o resultado oficial.</summary>
+    public bool PodeSerAlteradoPor(Guid usuarioId) => Fonte == FonteDoResultado.Manual && RegistradoPorId == usuarioId;
+
+    /// <summary>Limpar vale para todos os bolões do concurso, por isso segue a mesma regra da correção.</summary>
+    public void GarantirQuePodeSerLimpoPor(Guid usuarioId)
+    {
+        if (Fonte == FonteDoResultado.Api)
+            throw new RegraDeNegocioException("Este é o resultado oficial da Caixa e não pode ser limpo.");
+        if (!PodeSerAlteradoPor(usuarioId))
+            throw new RegraDeNegocioException("Só quem informou o resultado pode limpá-lo.");
+    }
 
     public DezenasSorteadas ParaConferencia() => new(Dezenas);
 

@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Bolao.Api.Comum;
 using Bolao.Infra.Identidade;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Bolao.Api.Autenticacao;
 
@@ -46,7 +48,18 @@ public static class AutenticacaoEndpoints
             return validacao.Resultado();
 
         var usuario = new Usuario { Nome = req.Nome!.Trim(), UserName = req.Usuario!.Trim(), Email = req.Email!.Trim() };
-        var criacao = await usuarios.CreateAsync(usuario, req.Senha!);
+        IdentityResult criacao;
+        try
+        {
+            criacao = await usuarios.CreateAsync(usuario, req.Senha!);
+        }
+        // Dois cadastros iguais no mesmo instante passam pela checagem do Identity; o índice único do banco barra o segundo.
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } repetido)
+        {
+            criacao = IdentityResult.Failed(repetido.ConstraintName == "ix_usuarios_normalized_user_name"
+                ? usuarios.ErrorDescriber.DuplicateUserName(usuario.UserName)
+                : usuarios.ErrorDescriber.DuplicateEmail(usuario.Email));
+        }
         if (!criacao.Succeeded)
             return ErrosDoIdentity(criacao);
 

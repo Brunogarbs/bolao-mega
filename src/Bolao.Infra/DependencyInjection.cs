@@ -1,11 +1,14 @@
 using Bolao.Infra.Email;
 using Bolao.Infra.Identidade;
 using Bolao.Infra.Persistencia;
+using Bolao.Infra.Resultados;
+using Bolao.Infra.Site;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Bolao.Infra;
 
@@ -41,6 +44,7 @@ public static class DependencyInjection
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddEmail(configuration);
+        services.AddConsultaDeResultados(configuration);
 
         return services;
     }
@@ -57,7 +61,7 @@ public static class DependencyInjection
         if (opcoes.SomenteLog)
             services.AddSingleton<ITransporteDeEmail, TransporteNoLog>();
         else if (opcoes.PeloSite)
-            services.AddSingleton<ITransporteDeEmail>(CriarTransportePeloSite(configuration));
+            services.AddSingleton<ITransporteDeEmail>(new TransportePeloSite(ConexaoComOSite.Criar(configuration, "Email:PeloSite")));
         else
             services.AddSingleton<ITransporteDeEmail, TransporteSmtp>();
 
@@ -66,13 +70,15 @@ public static class DependencyInjection
         services.TryAddSingleton<IEnviadorDeEmail>(s => s.GetRequiredService<FilaDeEmails>());
     }
 
-    private static TransportePeloSite CriarTransportePeloSite(IConfiguration configuration)
+    private static void AddConsultaDeResultados(this IServiceCollection services, IConfiguration configuration)
     {
-        var segredo = configuration["App:SegredoDoFront"] ?? "";
-        if (segredo.Length < TransportePeloSite.TamanhoMinimoDoSegredo)
-            throw new InvalidOperationException($"Email:PeloSite exige App:SegredoDoFront com pelo menos {TransportePeloSite.TamanhoMinimoDoSegredo} caracteres.");
-        if (!Uri.TryCreate(configuration["App:UrlDoFront"], UriKind.Absolute, out var site) || (site.Scheme != Uri.UriSchemeHttps && !site.IsLoopback))
-            throw new InvalidOperationException("Email:PeloSite exige App:UrlDoFront com https.");
-        return new TransportePeloSite(TransportePeloSite.CriarCliente(site), segredo);
+        // A Caixa pode recusar servidores de fora do Brasil: aí a consulta sai pelo site, que roda em São Paulo.
+        var peloSite = configuration.GetValue<bool>("Resultados:PeloSite");
+        var http = peloSite ? ConexaoComOSite.Criar(configuration, "Resultados:PeloSite") : ConsultaNaCaixa.CriarClienteDireto();
+        if (peloSite)
+            http.BaseAddress = new Uri(http.BaseAddress!, ConsultaNaCaixa.CaminhoNoSite);
+
+        services.AddSingleton<IConsultaDeResultados>(s => new ConsultaComMemoria(
+            new ConsultaNaCaixa(http, s.GetRequiredService<ILogger<ConsultaNaCaixa>>()), s.GetRequiredService<TimeProvider>()));
     }
 }

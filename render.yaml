@@ -5,7 +5,7 @@ services:
     name: bolao-api
     runtime: docker
     plan: free # dorme com 15 minutos sem uso e bloqueia SMTP
-    region: virginia # perto da Vercel (iad1) e do Neon (aws-us-east-1)
+    region: virginia # perto do Neon (aws-us-east-1)
     branch: main
     buildFilter:
       paths: [src/**, Dockerfile, .dockerignore, Directory.Build.props, render.yaml]
@@ -27,4 +27,7 @@ services:
         sync: false
       # Os e-mails saem pelo site, que na Vercel pode usar SMTP.
       - key: Email__PeloSite
+        value: "true"
+      # A consulta à Caixa sai pelo site, que roda em São Paulo: ela pode recusar servidores de fora do Brasil.
+      - key: Resultados__PeloSite
         value: "true"

@@ -1,15 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { api } from "@/lib/api";
+import { useState, type ReactNode } from "react";
 import { apostasSimples, MAIOR_JOGO, MENOR_JOGO } from "@/lib/combinatoria";
 import { deInputDataHora, paraInputDataHora } from "@/lib/formatos";
-import type { Loteria } from "@/lib/tipos";
+import type { Bolao, Loteria } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
-import { Voltar } from "@/components/Cabecalho";
 import { CampoMoeda } from "@/components/CampoMoeda";
-import { Aviso, Botao, Campo, Cartao } from "@/components/ui";
+import { Aviso, Botao, Campo, Cartao, TituloDoCartao } from "@/components/ui";
 
 const TAMANHOS = Array.from({ length: MAIOR_JOGO - MENOR_JOGO + 1 }, (_, i) => MENOR_JOGO + i);
 
@@ -20,44 +17,69 @@ function emDias(dias: number, hora: number) {
   return paraInputDataHora(data);
 }
 
-export function FormularioDeBolao() {
-  const router = useRouter();
-  const [nome, setNome] = useState("");
-  const [loteria, setLoteria] = useState<Loteria>("MegaSena");
-  const [concurso, setConcurso] = useState("");
-  const [dezenasPorJogo, setDezenasPorJogo] = useState(6);
-  const [valor, setValor] = useState<number | null>(50);
-  const [prazoParaPagamento, setPrazoParaPagamento] = useState(() => emDias(2, 12));
-  const [prazoParaJogos, setPrazoParaJogos] = useState(() => emDias(2, 18));
+/** O campo não mostra segundos: prazo que não foi mexido volta exatamente como veio, para a Api não ver mudança. */
+function prazoParaEnviar(digitado: string, original?: string) {
+  if (!digitado) return null;
+  if (original && digitado === paraInputDataHora(new Date(original))) return original;
+  return deInputDataHora(digitado);
+}
+
+export interface DadosDoBolao {
+  nome: string;
+  loteria: Loteria;
+  concurso: number | null;
+  dezenasPorJogo: number;
+  valorPorPessoa: number | null;
+  prazoParaJogos: string | null;
+  prazoParaPagamento: string | null;
+}
+
+/** Cria (sem `bolao`) ou edita. O que já foi combinado aparece travado; quem garante é a Api. */
+export function FormularioDeBolao({
+  titulo,
+  acao,
+  bolao,
+  salvar,
+  cancelar,
+}: {
+  titulo?: string;
+  acao: string;
+  bolao?: Bolao;
+  salvar: (dados: DadosDoBolao) => Promise<void>;
+  cancelar?: ReactNode;
+}) {
+  const [nome, setNome] = useState(bolao?.nome ?? "");
+  const [loteria, setLoteria] = useState<Loteria>(bolao?.loteria ?? "MegaSena");
+  const [concurso, setConcurso] = useState(bolao ? String(bolao.concurso) : "");
+  const [dezenasPorJogo, setDezenasPorJogo] = useState(bolao?.dezenasPorJogo ?? 6);
+  const [valor, setValor] = useState<number | null>(bolao?.valorPorPessoa ?? 50);
+  const [prazoParaPagamento, setPrazoParaPagamento] = useState(() => (bolao ? paraInputDataHora(new Date(bolao.prazoParaPagamento)) : emDias(2, 12)));
+  const [prazoParaJogos, setPrazoParaJogos] = useState(() => (bolao ? paraInputDataHora(new Date(bolao.prazoParaJogos)) : emDias(2, 18)));
+  const temJogos = (bolao?.jogosCadastrados ?? 0) > 0;
+  const temPagantes = (bolao?.pagantes ?? 0) > 0;
   const { carregando, erro, enviar } = useEnvio();
 
-  async function criar(e: React.FormEvent) {
+  async function aoEnviar(e: React.FormEvent) {
     e.preventDefault();
-    const criado = await enviar(() =>
-      api<{ id: string }>("pools", "POST", {
+    await enviar(() =>
+      salvar({
         nome,
         loteria,
         concurso: concurso ? Number(concurso) : null,
         dezenasPorJogo,
         valorPorPessoa: valor,
-        prazoParaJogos: prazoParaJogos ? deInputDataHora(prazoParaJogos) : null,
-        prazoParaPagamento: prazoParaPagamento ? deInputDataHora(prazoParaPagamento) : null,
+        prazoParaJogos: prazoParaEnviar(prazoParaJogos, bolao?.prazoParaJogos),
+        prazoParaPagamento: prazoParaEnviar(prazoParaPagamento, bolao?.prazoParaPagamento),
       }),
     );
-    if (criado) router.replace(`/boloes/${criado.id}`);
   }
 
   const semCampos = erro && Object.keys(erro.campos).length === 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <Voltar href="/">Meus bolões</Voltar>
-        <h1 className="text-3xl font-extrabold">Novo bolão</h1>
-      </div>
       <Cartao>
-        <form onSubmit={criar} className="flex flex-col gap-4" noValidate>
-          {semCampos && <Aviso tom="erro">{erro.message}</Aviso>}
+        {titulo && <TituloDoCartao>{titulo}</TituloDoCartao>}
+        <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
           <Campo id="nome" rotulo="Nome" placeholder="Ex.: Mega de sábado" value={nome} onChange={(e) => setNome(e.target.value)} erro={erro?.campo("nome")} />
 
           <fieldset className="flex flex-col gap-1.5">
@@ -83,6 +105,7 @@ export function FormularioDeBolao() {
             value={concurso}
             onChange={(e) => setConcurso(e.target.value.replace(/\D/g, ""))}
             erro={erro?.campo("concurso")}
+            ajuda="O número do sorteio que está no bilhete. É por ele que o resultado é buscado na Caixa."
           />
 
           <div className="flex flex-col gap-1.5">
@@ -92,8 +115,9 @@ export function FormularioDeBolao() {
             <select
               id="dezenasPorJogo"
               value={dezenasPorJogo}
+              disabled={temJogos}
               onChange={(e) => setDezenasPorJogo(Number(e.target.value))}
-              className="min-h-11 rounded-xl border border-borda bg-superficie px-3 text-base"
+              className="min-h-11 rounded-xl border border-borda bg-superficie px-3 text-base disabled:opacity-60"
             >
               {TAMANHOS.map((n) => (
                 <option key={n} value={n}>
@@ -101,7 +125,11 @@ export function FormularioDeBolao() {
                 </option>
               ))}
             </select>
-            <p className="text-sm text-suave">Todos os jogos do bolão terão esse tamanho. O preço do jogo é calculado pela tabela da Caixa.</p>
+            <p className="text-sm text-suave">
+              {temJogos
+                ? "Não dá para mudar: o bolão já tem jogos."
+                : "Todos os jogos do bolão terão esse tamanho. O preço do jogo é calculado pela tabela da Caixa."}
+            </p>
           </div>
 
           <CampoMoeda
@@ -110,7 +138,8 @@ export function FormularioDeBolao() {
             valor={valor}
             aoMudar={setValor}
             erro={erro?.campo("valorPorPessoa")}
-            ajuda="Todos pagam o mesmo valor."
+            disabled={temPagantes}
+            ajuda={temPagantes ? "Não dá para mudar: já tem gente que pagou." : "Todos pagam o mesmo valor."}
           />
           <Campo
             id="prazoParaPagamento"
@@ -129,11 +158,14 @@ export function FormularioDeBolao() {
             erro={erro?.campo("prazoParaJogos")}
             ajuda="Depois disso ninguém cadastra nem altera jogos. Deixe tempo para registrar as apostas na lotérica."
           />
-          <Botao type="submit" carregando={carregando}>
-            Criar bolão
-          </Botao>
+          {semCampos && <Aviso tom="erro">{erro.message}</Aviso>}
+          <div className="flex gap-2">
+            <Botao type="submit" className="flex-1" carregando={carregando}>
+              {acao}
+            </Botao>
+            {cancelar}
+          </div>
         </form>
       </Cartao>
-    </div>
   );
 }

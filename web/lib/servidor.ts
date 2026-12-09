@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 /** Nome do cookie httpOnly que guarda o JWT da Api. O JavaScript do navegador nunca vê o token. */
 export const COOKIE_DA_SESSAO = "bolao_sessao";
@@ -19,6 +20,18 @@ export function cabecalhosDoCliente(request: Request): Record<string, string> {
   const segredo = process.env.SEGREDO_DO_FRONT;
   const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim();
   return segredo && ip ? { "x-segredo-do-front": segredo, "x-cliente-ip": ip } : {};
+}
+
+/** Rotas /api/interno: só a Api chama, provando com o segredo combinado. Sem segredo configurado, ninguém entra. */
+export function pedidoDaApi(request: Request): boolean {
+  const segredo = process.env.SEGREDO_DO_FRONT ?? "";
+  return segredo.length >= 32 && iguais(request.headers.get("x-segredo-do-front") ?? "", segredo);
+}
+
+/** Compara sem revelar, pelo tempo, quantos caracteres acertaram. */
+function iguais(a: string, b: string): boolean {
+  const resumo = (texto: string) => createHash("sha256").update(texto).digest();
+  return timingSafeEqual(resumo(a), resumo(b));
 }
 
 export function opcoesDoCookie(expiraEm: Date) {

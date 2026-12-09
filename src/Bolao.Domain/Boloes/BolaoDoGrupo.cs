@@ -12,13 +12,13 @@ public sealed class BolaoDoGrupo : Entidade
 
     public Guid GrupoId { get; private init; }
     public string Nome { get; private set; } = null!;
-    public Loteria Loteria { get; private init; }
-    public int Concurso { get; private init; }
-    public int DezenasPorJogo { get; private init; }
-    public decimal PrecoDaApostaSimples { get; private init; }
-    public decimal ValorPorPessoa { get; private init; }
-    public DateTimeOffset PrazoParaJogos { get; private init; }
-    public DateTimeOffset PrazoParaPagamento { get; private init; }
+    public Loteria Loteria { get; private set; }
+    public int Concurso { get; private set; }
+    public int DezenasPorJogo { get; private set; }
+    public decimal PrecoDaApostaSimples { get; private set; }
+    public decimal ValorPorPessoa { get; private set; }
+    public DateTimeOffset PrazoParaJogos { get; private set; }
+    public DateTimeOffset PrazoParaPagamento { get; private set; }
     public Guid CriadoPorId { get; private init; }
     public DateTimeOffset CriadoEm { get; private init; }
 
@@ -43,36 +43,68 @@ public sealed class BolaoDoGrupo : Entidade
         Guid criadoPorId,
         DateTimeOffset agora)
     {
-        nome = nome?.Trim() ?? "";
-        if (nome.Length == 0 || nome.Length > TamanhoMaximoDoNome)
-            throw new RegraDeNegocioException($"O nome do bolão deve ter entre 1 e {TamanhoMaximoDoNome} caracteres.");
-        if (concurso <= 0)
-            throw new RegraDeNegocioException("Número do concurso inválido.");
-        if (!MegaSena.QuantidadeDeDezenasPorJogoValida(dezenasPorJogo))
-            throw new RegraDeNegocioException($"O bolão deve ter entre {MegaSena.MinimoDezenasPorJogo} e {MegaSena.MaximoDezenasPorJogo} dezenas por jogo.");
-        if (precoDaApostaSimples <= 0 || !Dinheiro.EstaEmCentavos(precoDaApostaSimples))
-            throw new RegraDeNegocioException("Preço da aposta simples inválido.");
-        Arrecadacao.GarantirValorPorPessoa(valorPorPessoa);
         if (prazoParaJogos <= agora || prazoParaPagamento <= agora)
             throw new RegraDeNegocioException("Os prazos devem ser no futuro.");
 
-        return new BolaoDoGrupo
-        {
-            GrupoId = grupoId,
-            Nome = nome,
-            Loteria = loteria,
-            Concurso = concurso,
-            DezenasPorJogo = dezenasPorJogo,
-            PrecoDaApostaSimples = precoDaApostaSimples,
-            ValorPorPessoa = valorPorPessoa,
-            PrazoParaJogos = prazoParaJogos,
-            PrazoParaPagamento = prazoParaPagamento,
-            CriadoPorId = criadoPorId,
-            CriadoEm = agora,
-        };
+        var bolao = new BolaoDoGrupo { GrupoId = grupoId, CriadoPorId = criadoPorId, CriadoEm = agora };
+        bolao.Definir(new DadosDoBolao(
+            nome, loteria, concurso, dezenasPorJogo, precoDaApostaSimples, valorPorPessoa, prazoParaJogos, prazoParaPagamento));
+        return bolao;
+    }
+
+    /// <summary>
+    /// Corrige os dados sem mudar o que já foi combinado: o tamanho dos jogos trava no primeiro jogo e o valor, no
+    /// primeiro pagamento. Com o resultado conhecido o prazo dos jogos não muda, senão daria para jogar sabendo as dezenas.
+    /// </summary>
+    /// <param name="temResultado">Se o concurso informado em <paramref name="dados"/> já tem resultado registrado.</param>
+    public void Editar(DadosDoBolao dados, bool temJogos, bool temPagantes, bool temResultado, DateTimeOffset agora)
+    {
+        if (temJogos && dados.DezenasPorJogo != DezenasPorJogo)
+            throw new RegraDeNegocioException("O bolão já tem jogos: a quantidade de dezenas não pode mais mudar.");
+        if (temPagantes && dados.ValorPorPessoa != ValorPorPessoa)
+            throw new RegraDeNegocioException("Já tem gente que pagou: o valor por pessoa não pode mais mudar.");
+
+        // Prazo que já passou pode continuar como está; o que muda tem que ir para o futuro.
+        if ((dados.PrazoParaJogos != PrazoParaJogos && dados.PrazoParaJogos <= agora)
+            || (dados.PrazoParaPagamento != PrazoParaPagamento && dados.PrazoParaPagamento <= agora))
+            throw new RegraDeNegocioException("Os prazos devem ser no futuro.");
+        if (temResultado && dados.PrazoParaJogos != PrazoParaJogos)
+            throw new RegraDeNegocioException("Este concurso já tem resultado: o prazo para jogos não pode mais mudar.");
+
+        Definir(dados);
+    }
+
+    private void Definir(DadosDoBolao dados)
+    {
+        var nome = dados.Nome?.Trim() ?? "";
+        if (nome.Length == 0 || nome.Length > TamanhoMaximoDoNome)
+            throw new RegraDeNegocioException($"O nome do bolão deve ter entre 1 e {TamanhoMaximoDoNome} caracteres.");
+        if (dados.Concurso <= 0)
+            throw new RegraDeNegocioException("Número do concurso inválido.");
+        if (!MegaSena.QuantidadeDeDezenasPorJogoValida(dados.DezenasPorJogo))
+            throw new RegraDeNegocioException($"O bolão deve ter entre {MegaSena.MinimoDezenasPorJogo} e {MegaSena.MaximoDezenasPorJogo} dezenas por jogo.");
+        if (dados.PrecoDaApostaSimples <= 0 || !Dinheiro.EstaEmCentavos(dados.PrecoDaApostaSimples))
+            throw new RegraDeNegocioException("Preço da aposta simples inválido.");
+        Arrecadacao.GarantirValorPorPessoa(dados.ValorPorPessoa);
+
+        Nome = nome;
+        Loteria = dados.Loteria;
+        Concurso = dados.Concurso;
+        DezenasPorJogo = dados.DezenasPorJogo;
+        PrecoDaApostaSimples = dados.PrecoDaApostaSimples;
+        ValorPorPessoa = dados.ValorPorPessoa;
+        PrazoParaJogos = dados.PrazoParaJogos;
+        PrazoParaPagamento = dados.PrazoParaPagamento;
     }
 
     public bool AceitaJogos(DateTimeOffset agora) => agora < PrazoParaJogos;
+
+    /// <summary>
+    /// O sorteio foi antes do dia em que os jogos fecham: quase sempre é número de concurso errado, e o bolão
+    /// aceitaria jogo com resultado conhecido. O dia é o de Brasília.
+    /// </summary>
+    public bool SorteadoAntesDoPrazo(DateOnly dataDoSorteio) =>
+        dataDoSorteio < DateOnly.FromDateTime(PrazoParaJogos.ToOffset(TimeSpan.FromHours(-3)).DateTime);
 
     /// <summary>Só quem criou o bolão pode excluí-lo; nem os admins podem.</summary>
     public bool PodeSerExcluidoPor(Guid usuarioId) => usuarioId == CriadoPorId;

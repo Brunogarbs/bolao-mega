@@ -84,6 +84,29 @@ public class AutenticacaoTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Nome_de_usuario_repetido_e_recusado_mesmo_com_outras_maiusculas()
+    {
+        var existente = await Usuarios.CriarAsync(api);
+
+        var resposta = await Usuarios.RegistrarAsync(api.NovoCliente(), "Outra", " " + existente.Login.ToUpperInvariant(), NovoLogin() + "@exemplo.com");
+
+        Assert.Contains("já está em uso", (await resposta.Json(HttpStatusCode.BadRequest)).GetProperty("errors").GetProperty("usuario")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Cadastros_simultaneos_com_o_mesmo_usuario_criam_um_so()
+    {
+        var login = NovoLogin();
+
+        var respostas = await Task.WhenAll(Enumerable.Range(0, 6).Select(i =>
+            Usuarios.RegistrarAsync(api.NovoCliente(), "Corrida", login, $"{login}{i}@exemplo.com")));
+
+        Assert.Single(respostas, r => r.StatusCode == HttpStatusCode.Created);
+        foreach (var recusada in respostas.Where(r => r.StatusCode != HttpStatusCode.Created))
+            Assert.True((await recusada.Json(HttpStatusCode.BadRequest)).GetProperty("errors").TryGetProperty("usuario", out _));
+    }
+
+    [Fact]
     public async Task Cadastro_com_campos_faltando_ou_senha_curta_e_400()
     {
         var http = api.NovoCliente();

@@ -96,6 +96,13 @@ Content-Type: application/json
 
 { "jogos": [{ "linha": 2, "participacaoId": "{{participacaoId}}", "dezenas": [1, 2, 3, 4, 5, 6] }] }
 
+### Editar os dados do bolão
+PUT {{base}}/pools/{{bolaoId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nome": "Virada 2026", "loteria": "MegaDaVirada", "concurso": 3104, "dezenasPorJogo": 6, "valorPorPessoa": 50, "prazoParaJogos": "2026-12-30T21:00:00-03:00", "prazoParaPagamento": "2026-12-30T12:00:00-03:00" }
+
 ### Resumo do bolão
 GET {{base}}/pools/{{bolaoId}}
 Authorization: Bearer {{token}}
@@ -106,6 +113,14 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "dezenas": [4, 8, 15, 16, 23, 42], "dataDoSorteio": "2026-12-31" }
+
+### Buscar o resultado oficial na Caixa (vale para todos os bolões do concurso)
+POST {{base}}/pools/{{bolaoId}}/result/official
+Authorization: Bearer {{token}}
+
+### Limpar o resultado digitado
+DELETE {{base}}/pools/{{bolaoId}}/result
+Authorization: Bearer {{token}}
 
 ### Conferência
 GET {{base}}/pools/{{bolaoId}}/check

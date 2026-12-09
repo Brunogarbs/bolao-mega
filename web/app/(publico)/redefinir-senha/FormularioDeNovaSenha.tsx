@@ -5,14 +5,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useEnvio } from "@/lib/useEnvio";
-import { Aviso, Botao, Campo } from "@/components/ui";
+import { CamposDeSenha, SENHA_VAZIA, senhasConferem } from "@/components/CamposDeSenha";
+import { Aviso, Botao } from "@/components/ui";
 
 export function FormularioDeNovaSenha() {
   const router = useRouter();
   const parametros = useSearchParams();
   const usuarioId = parametros.get("usuarioId");
   const token = parametros.get("token");
-  const [novaSenha, setNovaSenha] = useState("");
+  const [senha, setSenha] = useState(SENHA_VAZIA);
+  const [tentouEnviar, setTentouEnviar] = useState(false);
   const { carregando, erro, enviar } = useEnvio();
 
   if (!usuarioId || !token)
@@ -27,8 +29,10 @@ export function FormularioDeNovaSenha() {
 
   async function aoEnviar(e: React.FormEvent) {
     e.preventDefault();
+    setTentouEnviar(true);
+    if (!senhasConferem(senha)) return;
     const ok = await enviar(async () => {
-      await api("auth/reset-password", "POST", { usuarioId, token, novaSenha });
+      await api("auth/reset-password", "POST", { usuarioId, token, novaSenha: senha.senha });
       return true;
     });
     if (ok) router.replace("/entrar?redefinida=1");
@@ -48,17 +52,7 @@ export function FormularioDeNovaSenha() {
           )}
         </Aviso>
       )}
-      <Campo
-        id="novaSenha"
-        rotulo="Nova senha"
-        type="password"
-        autoComplete="new-password"
-        required
-        value={novaSenha}
-        onChange={(e) => setNovaSenha(e.target.value)}
-        erro={erroDoCampo}
-        ajuda="Mínimo de 8 caracteres, com letra minúscula e número."
-      />
+      <CamposDeSenha rotulo="Nova senha" valor={senha} aoMudar={setSenha} erro={erroDoCampo} tentouEnviar={tentouEnviar} />
       <Botao type="submit" carregando={carregando}>
         Salvar nova senha
       </Botao>

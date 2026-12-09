@@ -139,7 +139,7 @@ export function Campo({
         aria-invalid={erro ? true : undefined}
         aria-describedby={idDaDescricao}
         {...props}
-        className="min-h-11 rounded-xl border border-borda-forte bg-superficie px-3 text-base shadow-[inset_0_2px_0_var(--superficie-2)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-suave/60 hover:border-suave/60 focus:border-marca-500 focus:shadow-[0_0_0_4px_rgb(31_157_91/0.15)] aria-invalid:border-red-500 aria-invalid:focus:shadow-[0_0_0_4px_rgb(239_68_68/0.15)]"
+        className="min-h-11 rounded-xl border border-borda-forte bg-superficie px-3 text-base shadow-[inset_0_2px_0_var(--superficie-2)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-suave/60 hover:border-suave/60 disabled:opacity-60 focus:border-marca-500 focus:shadow-[0_0_0_4px_rgb(31_157_91/0.15)] aria-invalid:border-red-500 aria-invalid:focus:shadow-[0_0_0_4px_rgb(239_68_68/0.15)]"
       />
       {erro ? (
         <p id={`${id}-erro`} className="surgir text-sm text-red-600 dark:text-red-400">

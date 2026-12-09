@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Bolao.Infra.Email;
 using Bolao.Infra.Persistencia;
+using Bolao.Infra.Resultados;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -21,6 +22,7 @@ public sealed class ApiFixture : IAsyncLifetime
 
     /// <summary>Começa no "agora" real: os tokens JWT são validados com o relógio do sistema.</summary>
     public FakeTimeProvider Relogio { get; } = new(DateTimeOffset.UtcNow);
+    public CaixaFalsa Caixa { get; } = new();
     public EmailsCapturados Emails { get; } = new();
     public WebApplicationFactory<Program> Fabrica { get; private set; } = null!;
 
@@ -40,6 +42,7 @@ public sealed class ApiFixture : IAsyncLifetime
             {
                 services.AddSingleton<TimeProvider>(Relogio);
                 services.AddSingleton<IEnviadorDeEmail>(Emails);
+                services.AddSingleton<IConsultaDeResultados>(Caixa);
             });
         });
 
@@ -54,6 +57,18 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     public HttpClient NovoCliente() => Fabrica.CreateClient();
+}
+
+/// <summary>Sem resposta preparada, age como a Caixa fora do ar.</summary>
+public sealed class CaixaFalsa : IConsultaDeResultados
+{
+    public ConcurrentDictionary<int, ResultadoConsultado> Concursos { get; } = new();
+
+    public Task<ResultadoConsultado> ConsultarAsync(int concurso) =>
+        Task.FromResult(Concursos.GetValueOrDefault(concurso, ResultadoConsultado.Falhou));
+
+    public void Sortear(int concurso, params int[] dezenas) =>
+        Concursos[concurso] = new(SituacaoDaConsulta.Encontrado, dezenas, new DateOnly(2030, 1, 1));
 }
 
 public sealed class EmailsCapturados : IEnviadorDeEmail

@@ -15,7 +15,7 @@ namespace Bolao.Api.Boloes;
 
 public static class BoloesEndpoints
 {
-    public sealed record CriarBolaoRequest(
+    public sealed record DadosDoBolaoRequest(
         string? Nome,
         Loteria? Loteria,
         int? Concurso,
@@ -58,6 +58,7 @@ public static class BoloesEndpoints
 
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Bolões");
         bolao.MapGet("", Resumo);
+        bolao.MapPut("", Editar);
         bolao.MapDelete("", Excluir);
         bolao.MapPost("/shares", Entrar);
         bolao.MapPatch("/shares/{participacaoId:guid}", MarcarPagamento);
@@ -86,25 +87,17 @@ public static class BoloesEndpoints
 
     /// <summary>Cria o bolão e, junto, o grupo com as pessoas dele (o criador é o dono).</summary>
     private static async Task<IResult> Criar(
-        CriarBolaoRequest req, ClaimsPrincipal principal, BolaoDbContext db, TimeProvider relogio, CancellationToken ct)
+        DadosDoBolaoRequest req, ClaimsPrincipal principal, BolaoDbContext db, TimeProvider relogio, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        var validacao = new Validacao()
-            .Texto("nome", req.Nome, BolaoDoGrupo.TamanhoMaximoDoNome)
-            .Obrigatorio("loteria", req.Loteria)
-            .Obrigatorio("concurso", req.Concurso)
-            .Obrigatorio("dezenasPorJogo", req.DezenasPorJogo)
-            .Obrigatorio("valorPorPessoa", req.ValorPorPessoa)
-            .Obrigatorio("prazoParaJogos", req.PrazoParaJogos)
-            .Obrigatorio("prazoParaPagamento", req.PrazoParaPagamento);
+        var validacao = Validar(req);
         if (!validacao.Valida)
             return validacao.Resultado();
 
         // Sem valor informado, usa o preço vigente da tabela de configuração.
-        var precoDaApostaSimples = req.PrecoDaApostaSimples
-            ?? await db.PrecosDaAposta.Where(p => p.Loteria == req.Loteria).Select(p => (decimal?)p.PrecoDaApostaSimples).SingleOrDefaultAsync(ct);
+        var precoDaApostaSimples = req.PrecoDaApostaSimples ?? await PrecoVigenteAsync(db, req.Loteria!.Value, ct);
         if (precoDaApostaSimples is null)
-            return Problemas.Regra("preco_nao_configurado", "Não há preço de aposta configurado para esta loteria; informe precoDaApostaSimples.");
+            return PrecoNaoConfigurado();
 
         var agora = relogio.GetUtcNow();
         var grupo = Grupo.Criar(req.Nome!, usuarioId, agora);
@@ -118,6 +111,55 @@ public static class BoloesEndpoints
 
         return Results.Created($"/pools/{bolao.Id}", new { bolao.Id });
     }
+
+    /// <summary>Organizador corrige os dados do bolão (nome, concurso, prazos...). As travas estão em BolaoDoGrupo.Editar.</summary>
+    private static async Task<IResult> Editar(
+        Guid id, DadosDoBolaoRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
+    {
+        if (await acesso.BolaoAsync(id, principal.UsuarioId(), ct, rastrear: true) is not { } acessoAoBolao)
+            return Acesso.BolaoNaoEncontrado();
+        if (!acessoAoBolao.PodeOrganizar)
+            return Acesso.SomenteOrganizador();
+        var validacao = Validar(req);
+        if (!validacao.Valida)
+            return validacao.Resultado();
+
+        // Sem preço informado, mantém o do bolão; se trocou de loteria, usa o vigente dela.
+        var bolao = acessoAoBolao.Bolao;
+        var precoDaApostaSimples = req.PrecoDaApostaSimples
+            ?? (req.Loteria == bolao.Loteria ? bolao.PrecoDaApostaSimples : await PrecoVigenteAsync(db, req.Loteria!.Value, ct));
+        if (precoDaApostaSimples is null)
+            return PrecoNaoConfigurado();
+
+        var dados = new DadosDoBolao(
+            req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value, precoDaApostaSimples.Value,
+            req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value);
+        bolao.Editar(
+            dados,
+            temJogos: await db.Jogos.AnyAsync(j => j.BolaoId == id, ct),
+            temPagantes: await db.Participacoes.AnyAsync(p => p.BolaoId == id && p.PagoEm != null, ct),
+            temResultado: await db.Resultados.AnyAsync(r => r.Loteria == dados.Loteria && r.Concurso == dados.Concurso, ct),
+            relogio.GetUtcNow());
+        (await db.Grupos.SingleAsync(g => g.Id == bolao.GrupoId, ct)).Renomear(bolao.Nome);
+        await db.SaveChangesAsync(ct);
+
+        return Results.NoContent();
+    }
+
+    private static Validacao Validar(DadosDoBolaoRequest req) => new Validacao()
+        .Texto("nome", req.Nome, BolaoDoGrupo.TamanhoMaximoDoNome)
+        .Obrigatorio("loteria", req.Loteria)
+        .Obrigatorio("concurso", req.Concurso)
+        .Obrigatorio("dezenasPorJogo", req.DezenasPorJogo)
+        .Obrigatorio("valorPorPessoa", req.ValorPorPessoa)
+        .Obrigatorio("prazoParaJogos", req.PrazoParaJogos)
+        .Obrigatorio("prazoParaPagamento", req.PrazoParaPagamento);
+
+    private static Task<decimal?> PrecoVigenteAsync(BolaoDbContext db, Loteria loteria, CancellationToken ct) =>
+        db.PrecosDaAposta.Where(p => p.Loteria == loteria).Select(p => (decimal?)p.PrecoDaApostaSimples).SingleOrDefaultAsync(ct);
+
+    private static IResult PrecoNaoConfigurado() =>
+        Problemas.Regra("preco_nao_configurado", "Não há preço de aposta configurado para esta loteria; informe precoDaApostaSimples.");
 
     /// <summary>
     /// Exclui o bolão com tudo que é dele (pessoas, convites, participações, jogos e comprovantes). Só o criador.
