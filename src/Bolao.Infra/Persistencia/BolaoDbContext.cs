@@ -28,6 +28,7 @@ public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
     public DbSet<Jogo> Jogos => Set<Jogo>();
     public DbSet<Resultado> Resultados => Set<Resultado>();
     public DbSet<Comprovante> Comprovantes => Set<Comprovante>();
+    public DbSet<ArquivoDoComprovante> ArquivosDosComprovantes => Set<ArquivoDoComprovante>();
     public DbSet<PrecoDaAposta> PrecosDaAposta => Set<PrecoDaAposta>();
 
     /// <summary>Chaves do Data Protection (tokens de confirmação de e-mail e redefinição de senha).</summary>

@@ -34,6 +34,11 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("aparece_na_busca");
 
+                    b.Property<string>("ChavePix")
+                        .HasMaxLength(77)
+                        .HasColumnType("character varying(77)")
+                        .HasColumnName("chave_pix");
+
                     b.Property<string>("Codigo")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -99,6 +104,16 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("premio_informado_em");
 
+                    b.Property<string>("RecebedorDoPix")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("recebedor_do_pix");
+
+                    b.Property<string>("TipoDaChavePix")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_da_chave_pix");
+
                     b.Property<decimal?>("ValorDoPremio")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -147,12 +162,6 @@ namespace Bolao.Infra.Persistencia.Migrations
                     b.Property<Guid>("BolaoId")
                         .HasColumnType("uuid")
                         .HasColumnName("bolao_id");
-
-                    b.Property<string>("CaminhoNoStorage")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("caminho_no_storage");
 
                     b.Property<DateTimeOffset>("EnviadoEm")
                         .HasColumnType("timestamp with time zone")
@@ -667,6 +676,23 @@ namespace Bolao.Infra.Persistencia.Migrations
                     b.ToTable("usuarios", (string)null);
                 });
 
+            modelBuilder.Entity("Bolao.Infra.Persistencia.ArquivoDoComprovante", b =>
+                {
+                    b.Property<Guid>("ComprovanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comprovante_id");
+
+                    b.Property<byte[]>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("conteudo");
+
+                    b.HasKey("ComprovanteId")
+                        .HasName("pk_arquivos_dos_comprovantes");
+
+                    b.ToTable("arquivos_dos_comprovantes", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -1000,6 +1026,16 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasForeignKey("RegistradoPorId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_resultados_usuarios_registrado_por_id");
+                });
+
+            modelBuilder.Entity("Bolao.Infra.Persistencia.ArquivoDoComprovante", b =>
+                {
+                    b.HasOne("Bolao.Domain.Comprovantes.Comprovante", null)
+                        .WithOne()
+                        .HasForeignKey("Bolao.Infra.Persistencia.ArquivoDoComprovante", "ComprovanteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_arquivos_dos_comprovantes_comprovantes_comprovante_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

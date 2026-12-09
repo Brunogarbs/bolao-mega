@@ -60,8 +60,8 @@ export function ExcluirBolao({ bolao }: { bolao: Bolao }) {
           {rasgado ? "Bolão excluído" : `Excluir “${bolao.nome}”?`}
         </h2>
         <p className="mt-1 text-sm text-suave">
-          Vão embora {plural(bolao.jogosCadastrados, "jogo", "jogos")}, {plural(bolao.participantes.length, "participante", "participantes")} e os registros de
-          pagamento, para todo mundo. Não dá para desfazer.
+          Vão embora {plural(bolao.jogosCadastrados, "jogo", "jogos")}, {plural(bolao.participantes.length, "participante", "participantes")}, os bilhetes
+          anexados e os registros de pagamento, para todo mundo. Não dá para desfazer.
         </p>
         {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
         <div className="mt-4 flex gap-2">

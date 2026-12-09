@@ -74,6 +74,21 @@ Authorization: Bearer {{token}}
 DELETE {{base}}/pools/{{bolaoId}}/members/{{usuarioId}}
 Authorization: Bearer {{token}}
 
+### Informar a chave Pix (só quem criou o bolão)
+PUT {{base}}/pools/{{bolaoId}}/pix
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "tipo": "Email", "chave": "ana@exemplo.com", "recebedor": "Ana Souza" }
+
+### Pix copia e cola com o valor por pessoa
+GET {{base}}/pools/{{bolaoId}}/pix
+Authorization: Bearer {{token}}
+
+### Bilhetes anexados (anexar: POST multipart, campo "arquivo")
+GET {{base}}/pools/{{bolaoId}}/tickets
+Authorization: Bearer {{token}}
+
 ### Convites que recebi
 GET {{base}}/me/invites
 Authorization: Bearer {{token}}

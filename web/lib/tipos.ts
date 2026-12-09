@@ -110,6 +110,7 @@ export interface Bolao {
   aceitaJogos: boolean;
   meuPapel: Papel;
   possoExcluir: boolean;
+  temPix: boolean;
   minhaParticipacaoId: string | null;
   membros: Membro[];
   participantes: Participante[];
@@ -119,6 +120,28 @@ export interface Bolao {
   sobra: number;
   jogosCadastrados: number;
   valorDoPremio: number | null;
+}
+
+export type TipoDeChavePix = "Celular" | "Cpf" | "Cnpj" | "Email" | "Aleatoria";
+
+/** GET /pools/{id}/pix: a chave de quem recebe e o código já com o valor por pessoa. */
+export interface Pix {
+  tipo: TipoDeChavePix;
+  chave: string;
+  recebedor: string;
+  valor: number;
+  copiaECola: string;
+}
+
+/** Foto ou PDF de um bilhete apostado (GET /pools/{id}/tickets). */
+export interface Bilhete {
+  id: string;
+  nomeDoArquivo: string;
+  tipoDeConteudo: string;
+  tamanhoEmBytes: number;
+  enviadoPor: string;
+  enviadoEm: string;
+  possoExcluir: boolean;
 }
 
 export interface Jogo {

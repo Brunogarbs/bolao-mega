@@ -38,7 +38,7 @@ public static class BoloesEndpoints
         Guid Id, string Codigo, bool ApareceNaBusca, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo,
         decimal PrecoDaApostaSimples, decimal PrecoPorJogo, decimal ValorPorPessoa,
         DateTimeOffset PrazoParaJogos, DateTimeOffset PrazoParaPagamento, bool AceitaJogos,
-        Papel MeuPapel, bool PossoExcluir, Guid? MinhaParticipacaoId,
+        Papel MeuPapel, bool PossoExcluir, bool TemPix, Guid? MinhaParticipacaoId,
         IReadOnlyList<MembroResponse> Membros,
         IReadOnlyList<ParticipanteResponse> Participantes, int Pagantes, decimal Arrecadado,
         long JogosQueCabem, decimal Sobra, int JogosCadastrados, decimal? ValorDoPremio);
@@ -213,7 +213,7 @@ public static class BoloesEndpoints
             bolao.Id, bolao.Codigo, bolao.ApareceNaBusca, bolao.Nome, bolao.Loteria, bolao.Concurso, bolao.DezenasPorJogo,
             bolao.PrecoDaApostaSimples, bolao.PrecoPorJogo, bolao.ValorPorPessoa,
             bolao.PrazoParaJogos, bolao.PrazoParaPagamento, bolao.AceitaJogos(relogio.GetUtcNow()),
-            acessoAoBolao.Papel, bolao.PodeSerExcluidoPor(usuarioId), participantes.FirstOrDefault(p => p.UsuarioId == usuarioId)?.Id,
+            acessoAoBolao.Papel, bolao.PodeSerExcluidoPor(usuarioId), bolao.ChavePix is not null, participantes.FirstOrDefault(p => p.UsuarioId == usuarioId)?.Id,
             membros,
             participantes.Select(p => new ParticipanteResponse(p.Id, p.UsuarioId, p.Nome, p.PagoEm is not null, p.PagoEm)).ToList(),
             pagantes, arrecadado, capacidade.Jogos, capacidade.Sobra,

@@ -1,6 +1,7 @@
 using Bolao.Domain.Boloes;
 using Bolao.Domain.Grupos;
 using Bolao.Domain.Jogos;
+using Bolao.Domain.Pagamentos;
 using Bolao.Infra.Identidade;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -25,6 +26,10 @@ internal sealed class BolaoConfig : IEntityTypeConfiguration<BolaoDoGrupo>
         builder.Property(b => b.Loteria).ComoTexto();
         builder.Property(b => b.PrecoDaApostaSimples).HasPrecision(10, 2);
         builder.Ignore(b => b.PrecoPorJogo);
+
+        builder.Property(b => b.TipoDaChavePix).HasConversion<string>().HasMaxLength(20);
+        builder.Property(b => b.ChavePix).HasMaxLength(ChavePix.TamanhoMaximo);
+        builder.Property(b => b.RecebedorDoPix).HasMaxLength(BolaoDoGrupo.TamanhoMaximoDoNome);
 
         // Padrões no banco: dão código aos bolões antigos e deixam a versão anterior da Api criar bolão durante a troca.
         builder.Property(b => b.Codigo).HasMaxLength(8).IsRequired()

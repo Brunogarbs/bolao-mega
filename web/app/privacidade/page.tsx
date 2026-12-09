@@ -22,7 +22,11 @@ export default function PaginaPrivacidade() {
           <li>Dos pedidos para entrar em um bolão: quem pediu, quando e qual foi a resposta.</li>
           <li>Dos bolões: quem participa, os jogos, se cada pessoa pagou e quando, e a divisão do prêmio.</li>
         </ul>
-        <p>O app não guarda dinheiro nem dados de cartão ou banco. As planilhas que você importa são lidas e descartadas.</p>
+        <p>
+          Se quem criou o bolão informar, guardamos também a chave Pix e o nome de quem recebe. Guardamos ainda as fotos e os PDFs dos bilhetes que os organizadores anexam;
+          as fotos são refeitas no seu aparelho antes do envio e chegam sem a localização da câmera. Tudo isso é apagado junto com o bolão.
+        </p>
+        <p>O app não guarda dinheiro nem dados de cartão ou conta bancária. As planilhas que você importa são lidas e descartadas.</p>
       </Secao>
 
       <Secao titulo="Para que usamos">
@@ -31,7 +35,7 @@ export default function PaginaPrivacidade() {
 
       <Secao titulo="Quem vê">
         <p>
-          Quem você convida vê seu nome. As pessoas do mesmo bolão veem seu nome, seu usuário, seus jogos e se você já pagou. Seu e-mail não aparece para elas. Quem administra o site
+          Quem você convida vê seu nome. As pessoas do mesmo bolão veem seu nome, seu usuário, seus jogos e se você já pagou, e também a chave Pix e os bilhetes do bolão. Seu e-mail não aparece para elas. Quem administra o site
           tem acesso técnico ao banco de dados.
         </p>
         <p>
@@ -55,7 +59,7 @@ export default function PaginaPrivacidade() {
       <Secao titulo="Seus direitos">
         <p>
           Você pode ver seus dados e excluir a conta a qualquer momento em “Minha conta”. Seu nome, usuário e e-mail são apagados na hora; seus jogos em
-          bolões de outras pessoas continuam lá sem o seu nome. Cópias de segurança são apagadas depois, no ciclo normal do provedor.
+          bolões de outras pessoas, e os bilhetes que você anexou neles, continuam lá sem o seu nome. Cópias de segurança são apagadas depois, no ciclo normal do provedor.
         </p>
         <p>
           Para corrigir um dado ou tirar dúvidas, {contato ? <>escreva para <a href={`mailto:${contato}`} className="font-semibold text-marca-700 underline dark:text-marca-300">{contato}</a>.</> : "fale com quem convidou você para o bolão."}

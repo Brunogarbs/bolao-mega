@@ -25,6 +25,8 @@ Leia o escopo antes de implementar qualquer regra de negócio; em caso de confli
 - **Excluir conta (dez/2026, LGPD):** `POST /me/delete` com a senha. A linha do usuário fica, anonimizada (`Usuario.Anonimizar`, `ExcluidaEm`), porque os jogos e pagamentos em bolões dos outros continuam como "Conta excluída". Bolão em que a pessoa está sozinha vai junto; se ela criou bolão com mais gente, precisa excluí-lo antes (`conta_com_boloes`). Token de conta excluída é recusado em toda requisição.
 - **Editar bolão (dez/2026):** `PUT /pools/{id}` (dono ou admin) corrige nome, loteria, concurso, dezenas, valor e prazos. Travas em `BolaoDoGrupo.Editar`: dezenas por jogo só sem jogos, valor só sem pagantes, prazo de jogos não muda se o concurso já tem resultado. O concurso pode ser corrigido a qualquer momento.
 - **Sair do bolão e remover pessoas (dez/2026):** `DELETE /pools/{id}/members/{usuarioId}` serve para os dois. Organizador remove membro comum, só o dono remove admin, e o dono não sai (exclui o bolão); ver `Grupo.PodeRemover`. Apaga a participação e os jogos, então `BolaoDoGrupo.GarantirQuePodeSair` impede quem está como pago (o organizador devolve e desfaz antes) e quem tem jogos depois do prazo (podem ter sido apostados). Remover alguém revoga os links de convite abertos, senão a pessoa voltaria por eles; sair por conta própria não revoga. Ninguém é avisado por e-mail.
+- **Pix do bolão (dez/2026):** `GET/PUT/DELETE /pools/{id}/pix`. A chave (`ChavePix`, com o tipo informado pela pessoa, porque 11 dígitos podem ser CPF ou celular) fica no bolão e **só quem criou muda**, nem admin, para ninguém desviar os pagamentos. `PixCopiaECola` monta o BR Code estático com o valor por pessoa. Pagar não marca como pago: o organizador confere e marca. O QR Code do escopo ainda não existe no front.
+- **Bilhetes (dez/2026):** `/pools/{id}/tickets`: organizador anexa foto ou PDF, todos do bolão abrem, exclui quem enviou ou quem criou o bolão. O conteúdo fica no Postgres (`ArquivoDoComprovante`, tabela separada), não em Blob/S3 como no escopo, porque a hospedagem gratuita não tem disco. Limites em `Comprovante`: 4 MB por arquivo (a Vercel corta em 4,5 MB), 20 arquivos e 20 MB por bolão, 40 MB por pessoa. O tipo vem dos bytes (`TipoDoArquivo`), nunca do que o navegador diz. O front refaz a foto antes de enviar (`lib/foto.ts`), o que reduz o tamanho e tira a localização.
 - **Excluir bolão (dez/2026):** só quem criou (`PodeSerExcluidoPor`), nem admin. Apaga pessoas, convites, participações, jogos e comprovantes; o `Resultado` do concurso fica, porque é compartilhado.
 
 ## Estrutura
@@ -44,7 +46,7 @@ docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta
 
 Dependências: `Api → Infra → Domain`; `Api → Domain`. **Domain não referencia nada.** O front (`web/`) só conhece a Api por HTTP.
 
-Ainda não implementado (fora desta fase): Pix (`GET /pools/{id}/pix`), comprovantes (`POST /pools/{id}/tickets`) e refresh token.
+Ainda não implementado (fora desta fase): QR Code do Pix e refresh token.
 
 ## Comandos
 

@@ -33,6 +33,8 @@ export function EditarBolao() {
         await Promise.all([
           recarregar(),
           mutate(`pools/${id}/check`, undefined, { revalidate: true }),
+          // O código Pix leva o valor por pessoa.
+          mutate(`pools/${id}/pix`, undefined, { revalidate: true }),
           mutate("pools"),
           mutate("me/games"),
         ]);

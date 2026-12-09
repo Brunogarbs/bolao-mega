@@ -62,6 +62,8 @@ app.MapPessoas();
 app.MapConvitesPorEmail();
 app.MapBusca();
 app.MapBoloes();
+app.MapPix();
+app.MapComprovantes();
 app.MapJogos();
 app.MapPlanilhaDeJogos();
 app.MapResultados();

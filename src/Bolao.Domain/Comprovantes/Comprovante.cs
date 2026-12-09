@@ -2,41 +2,55 @@ using Bolao.Domain.Comum;
 
 namespace Bolao.Domain.Comprovantes;
 
-/// <summary>Foto ou PDF de um bilhete apostado. O arquivo fica no storage; aqui só os metadados.</summary>
+/// <summary>Foto ou PDF de um bilhete apostado. Aqui só os dados; o conteúdo é guardado à parte.</summary>
 public sealed class Comprovante : Entidade
 {
-    public const long TamanhoMaximoEmBytes = 10 * 1024 * 1024;
-    public static readonly IReadOnlySet<string> TiposPermitidos =
-        new HashSet<string> { "image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf" };
+    /// <summary>O site, por onde o arquivo passa, não aceita mais de 4,5 MB por requisição.</summary>
+    public const int TamanhoMaximoEmBytes = 4 * 1024 * 1024;
+    public const int MaximoPorBolao = 20;
+    public const long MaximoDeBytesPorBolao = 20 * 1024 * 1024;
+
+    /// <summary>Somando todos os bolões: o banco gratuito é pequeno e criar bolão é livre.</summary>
+    public const long MaximoDeBytesPorPessoa = 40 * 1024 * 1024;
+
+    public const int TamanhoMaximoDoNome = 255;
 
     public Guid BolaoId { get; private init; }
     public string NomeDoArquivo { get; private init; } = null!;
     public string TipoDeConteudo { get; private init; } = null!;
     public long TamanhoEmBytes { get; private init; }
-
-    /// <summary>Chave do objeto no storage (Blob/S3).</summary>
-    public string CaminhoNoStorage { get; private init; } = null!;
     public Guid EnviadoPorId { get; private init; }
     public DateTimeOffset EnviadoEm { get; private init; }
 
     private Comprovante() { }
 
-    public Comprovante(Guid bolaoId, string nomeDoArquivo, string tipoDeConteudo, long tamanhoEmBytes, string caminhoNoStorage, Guid enviadoPorId, DateTimeOffset agora)
+    /// <param name="tipoDeConteudo">O que o conteúdo é de fato (<see cref="TipoDoArquivo.Detectar"/>), não o que o navegador disse.</param>
+    public Comprovante(Guid bolaoId, string nomeDoArquivo, string? tipoDeConteudo, long tamanhoEmBytes, Guid enviadoPorId, DateTimeOffset agora)
     {
-        if (string.IsNullOrWhiteSpace(nomeDoArquivo) || nomeDoArquivo.Length > 255)
+        if (string.IsNullOrWhiteSpace(nomeDoArquivo) || nomeDoArquivo.Length > TamanhoMaximoDoNome)
             throw new RegraDeNegocioException("Nome de arquivo inválido.");
-        if (!TiposPermitidos.Contains(tipoDeConteudo))
-            throw new RegraDeNegocioException("O comprovante deve ser imagem (JPEG, PNG, WebP, HEIC) ou PDF.");
+        if (tipoDeConteudo is null || !TipoDoArquivo.Permitidos.Contains(tipoDeConteudo))
+            throw new RegraDeNegocioException("O bilhete deve ser uma foto (JPEG, PNG ou WebP) ou um PDF.");
         if (tamanhoEmBytes <= 0 || tamanhoEmBytes > TamanhoMaximoEmBytes)
-            throw new RegraDeNegocioException("O comprovante deve ter até 10 MB.");
-        ArgumentException.ThrowIfNullOrWhiteSpace(caminhoNoStorage);
+            throw new RegraDeNegocioException("O arquivo deve ter até 4 MB.");
 
         BolaoId = bolaoId;
         NomeDoArquivo = nomeDoArquivo;
         TipoDeConteudo = tipoDeConteudo;
         TamanhoEmBytes = tamanhoEmBytes;
-        CaminhoNoStorage = caminhoNoStorage;
         EnviadoPorId = enviadoPorId;
         EnviadoEm = agora;
+    }
+
+    /// <summary>Quem enviou ou quem criou o bolão; outro admin não apaga a prova dos outros.</summary>
+    public bool PodeSerExcluidoPor(Guid usuarioId, Guid criadorDoBolaoId) => usuarioId == EnviadoPorId || usuarioId == criadorDoBolaoId;
+
+    /// <param name="bytesNoBolao">Já guardados, sem contar o novo.</param>
+    public static void GarantirEspaco(int quantidadeNoBolao, long bytesNoBolao, long bytesDaPessoa, long tamanhoDoNovo)
+    {
+        if (quantidadeNoBolao >= MaximoPorBolao || bytesNoBolao + tamanhoDoNovo > MaximoDeBytesPorBolao)
+            throw new RegraDeNegocioException($"Cada bolão guarda até {MaximoPorBolao} bilhetes, com 20 MB no total. Exclua algum para anexar outro.");
+        if (bytesDaPessoa + tamanhoDoNovo > MaximoDeBytesPorPessoa)
+            throw new RegraDeNegocioException("Você já guarda 40 MB de bilhetes nos seus bolões. Exclua os antigos para anexar outro.");
     }
 }

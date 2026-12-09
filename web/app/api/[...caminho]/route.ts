@@ -35,10 +35,11 @@ async function encaminhar(request: Request, ctx: RouteContext<"/api/[...caminho]
   if (resposta.status === 401 && token && !rota.startsWith("auth/")) (await cookies()).delete(COOKIE_DA_SESSAO);
 
   const vazio = resposta.status === 204 || resposta.status === 304;
-  return new Response(vazio ? null : await resposta.arrayBuffer(), {
-    status: resposta.status,
-    headers: { "content-type": resposta.headers.get("content-type") ?? "application/json" },
-  });
+  const devolvidos = new Headers({ "content-type": resposta.headers.get("content-type") ?? "application/json" });
+  // Nome do arquivo, para quem salvar o bilhete.
+  const disposicao = resposta.headers.get("content-disposition");
+  if (disposicao) devolvidos.set("content-disposition", disposicao);
+  return new Response(vazio ? null : await resposta.arrayBuffer(), { status: resposta.status, headers: devolvidos });
 }
 
 export const GET = encaminhar;

@@ -11,9 +11,11 @@ import { ContagemRegressiva } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
 import { PedidosParaAprovar } from "@/components/PedidosParaAprovar";
 import { Aviso, Botao, Carregando, Cartao, Linha, LinkBotao, TituloDoCartao } from "@/components/ui";
+import { Bilhetes } from "./Bilhetes";
 import { Convidar } from "./Convidar";
 import { ExcluirBolao } from "./ExcluirBolao";
 import { Pessoas } from "./Pessoas";
+import { PixDoBolao } from "./PixDoBolao";
 import { SaidaDoBolao } from "./SaidaDoBolao";
 
 export function ResumoDoBolao() {
@@ -59,6 +61,8 @@ export function ResumoDoBolao() {
           Pague {formatarMoeda(bolao.valorPorPessoa)} ao organizador até {formatarDataHora(bolao.prazoParaPagamento)}. Ele marca aqui quando receber.
         </Aviso>
       )}
+
+      <PixDoBolao bolao={bolao} faltaPagar={!!minha && !minha.pagou} aoMudar={() => mutate()} />
 
       <Cartao>
         <TituloDoCartao
@@ -110,6 +114,7 @@ export function ResumoDoBolao() {
         )}
       </Cartao>
 
+      <Bilhetes bolao={bolao} />
       <Pessoas bolao={bolao} aoMudar={() => mutate()} />
       {organiza && <Convidar bolao={bolao} />}
       {euNoBolao && bolao.meuPapel !== "Dono" && <SaidaDoBolao bolao={bolao} membro={euNoBolao} souEu />}

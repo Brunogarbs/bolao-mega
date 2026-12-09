@@ -38,6 +38,11 @@ public sealed class BolaoDoGrupo : Entidade
     public decimal? ValorDoPremio { get; private set; }
     public DateTimeOffset? PremioInformadoEm { get; private set; }
 
+    /// <summary>Para onde cada um manda a sua parte. O app só mostra a chave; o dinheiro não passa por ele.</summary>
+    public TipoDeChavePix? TipoDaChavePix { get; private set; }
+    public string? ChavePix { get; private set; }
+    public string? RecebedorDoPix { get; private set; }
+
     public decimal PrecoPorJogo => PrecoDoJogo.Calcular(DezenasPorJogo, PrecoDaApostaSimples);
 
     private BolaoDoGrupo() { }
@@ -135,6 +140,19 @@ public sealed class BolaoDoGrupo : Entidade
 
     /// <summary>Só quem criou o bolão pode excluí-lo; nem os admins podem.</summary>
     public bool PodeSerExcluidoPor(Guid usuarioId) => usuarioId == CriadoPorId;
+
+    /// <summary>Só quem criou: um admin não pode desviar os pagamentos para a própria chave.</summary>
+    public bool PodeDefinirPix(Guid usuarioId) => usuarioId == CriadoPorId;
+
+    public void DefinirPix(ChavePix chave, string recebedor)
+    {
+        recebedor = recebedor?.Trim() ?? "";
+        if (recebedor.Length > TamanhoMaximoDoNome || PixCopiaECola.NomeDoRecebedor(recebedor).Length == 0)
+            throw new RegraDeNegocioException("Informe o nome de quem recebe o Pix.");
+        (TipoDaChavePix, ChavePix, RecebedorDoPix) = (chave.Tipo, chave.Valor, recebedor);
+    }
+
+    public void RemoverPix() => (TipoDaChavePix, ChavePix, RecebedorDoPix) = (null, null, null);
 
     public void InformarPremio(decimal valorTotalRecebido, DateTimeOffset agora)
     {
