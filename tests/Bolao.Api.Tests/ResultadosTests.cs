@@ -88,7 +88,7 @@ public class ResultadosTests(ApiFixture api)
             var conferencia = await (await quem.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
             Assert.Equal([10, 20, 30, 40, 50, 60], conferencia.GetProperty("resultado").GetProperty("dezenas").Inteiros());
             Assert.Equal("Api", conferencia.GetProperty("resultado").GetProperty("fonte").GetString());
-            Assert.False(conferencia.GetProperty("possoAlterar").GetBoolean());
+            Assert.False(conferencia.GetProperty("possoCorrigir").GetBoolean());
         }
 
         // O oficial não se limpa, e buscar de novo não muda nada.
@@ -125,6 +125,34 @@ public class ResultadosTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Resultado_da_reserva_pode_ser_corrigido_ate_a_caixa_responder()
+    {
+        var (turmaA, turmaB) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
+        const int concurso = 88_005;
+        var (bolaoA, bolaoB) = (await BolaoDoConcursoAsync(turmaA, concurso), await BolaoDoConcursoAsync(turmaB, concurso));
+        async Task<System.Text.Json.JsonElement> ConferirAsync(UsuarioDeTeste quem, Guid bolaoId) =>
+            await (await quem.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
+
+        api.Caixa.Concursos[concurso] = new(
+            Bolao.Infra.Resultados.SituacaoDaConsulta.Encontrado, [1, 2, 3, 4, 5, 6], new DateOnly(2030, 1, 1), Bolao.Domain.Resultados.FonteDoResultado.Reserva);
+        Assert.Equal("Encontrado", await BuscarAsync(turmaA.Dono, bolaoA));
+
+        var daReserva = await ConferirAsync(turmaB.Dono, bolaoB);
+        Assert.Equal("Reserva", daReserva.GetProperty("resultado").GetProperty("fonte").GetString());
+        Assert.True(daReserva.GetProperty("possoCorrigir").GetBoolean());
+        Assert.False(daReserva.GetProperty("possoLimpar").GetBoolean());
+
+        await (await turmaB.Dono.Http.PutAsJsonAsync($"/pools/{bolaoB}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 7 } })).Json(HttpStatusCode.OK);
+        Assert.Equal("CorrecaoMantida", await BuscarAsync(turmaA.Dono, bolaoA));
+        var corrigido = await ConferirAsync(turmaA.Dono, bolaoA);
+        Assert.Equal([1, 2, 3, 4, 5, 7], corrigido.GetProperty("resultado").GetProperty("dezenas").Inteiros());
+
+        api.Caixa.Sortear(concurso, 1, 2, 3, 4, 5, 8);
+        Assert.Equal("Encontrado", await BuscarAsync(turmaA.Dono, bolaoA));
+        Assert.Equal("Api", (await ConferirAsync(turmaB.Dono, bolaoB)).GetProperty("resultado").GetProperty("fonte").GetString());
+    }
+
+    [Fact]
     public async Task So_quem_digitou_limpa_o_resultado()
     {
         var (turmaA, turmaB) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
@@ -133,8 +161,8 @@ public class ResultadosTests(ApiFixture api)
         await Cenarios.ConvidarAsync(turmaA.Dono, bolaoA, turmaA.Membro);
         await (await turmaA.Dono.Http.PutAsJsonAsync($"/pools/{bolaoA}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
 
-        Assert.True((await (await turmaA.Dono.Http.GetAsync($"/pools/{bolaoA}/check")).Json(HttpStatusCode.OK)).GetProperty("possoAlterar").GetBoolean());
-        Assert.False((await (await turmaB.Dono.Http.GetAsync($"/pools/{bolaoB}/check")).Json(HttpStatusCode.OK)).GetProperty("possoAlterar").GetBoolean());
+        Assert.True((await (await turmaA.Dono.Http.GetAsync($"/pools/{bolaoA}/check")).Json(HttpStatusCode.OK)).GetProperty("possoLimpar").GetBoolean());
+        Assert.False((await (await turmaB.Dono.Http.GetAsync($"/pools/{bolaoB}/check")).Json(HttpStatusCode.OK)).GetProperty("possoLimpar").GetBoolean());
         Assert.Equal("sem_permissao", await (await turmaA.Membro.Http.DeleteAsync($"/pools/{bolaoA}/result")).Codigo(HttpStatusCode.Forbidden));
         Assert.Equal("regra_de_negocio", await (await turmaB.Dono.Http.DeleteAsync($"/pools/{bolaoB}/result")).Codigo(HttpStatusCode.UnprocessableEntity));
 

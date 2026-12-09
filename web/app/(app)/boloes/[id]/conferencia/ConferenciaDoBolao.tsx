@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { formatarData, formatarDataHora, plural } from "@/lib/formatos";
 import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
-import { podeOrganizar, type Bolao, type Conferencia, type JogoConferido } from "@/lib/tipos";
+import { podeOrganizar, type Bolao, type Conferencia, type FonteDoResultado, type JogoConferido } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { useResultadoOficial, type EstadoDaBusca } from "@/lib/useResultadoOficial";
@@ -30,10 +30,7 @@ export function ConferenciaDoBolao() {
     id,
     bolao.data?.concurso,
     conferencia.data ? conferencia.data.resultado.fonte !== "Api" : conferencia.error?.codigo === "resultado_indisponivel",
-    () => {
-      setCorrigindo(false);
-      return conferencia.mutate();
-    },
+    () => conferencia.mutate(),
   );
 
   const semResultado = conferencia.error?.codigo === "resultado_indisponivel";
@@ -60,15 +57,15 @@ export function ConferenciaDoBolao() {
       <div className="flex flex-col gap-4">
         <Vazio titulo="O resultado ainda não saiu.">
           {organiza
-            ? "Depois do sorteio ele vem sozinho da Caixa. Se demorar, informe as dezenas abaixo."
-            : "Depois do sorteio ele vem sozinho da Caixa, e a conferência aparece aqui."}
+            ? "Depois do sorteio o app busca sozinho. Se demorar, informe as dezenas abaixo."
+            : "Depois do sorteio o app busca sozinho, e a conferência aparece aqui."}
         </Vazio>
-        <BuscaNaCaixa concurso={bolao.data.concurso} estado={busca} buscar={buscar} />
+        <BuscaDoResultadoDoConcurso concurso={bolao.data.concurso} estado={busca} buscar={buscar} />
         {organiza && <InformarResultado bolaoId={id} aoInformar={aoInformar} />}
       </div>
     );
 
-  const { resultado, jogos, totais, possoAlterar, sorteadoAntesDoPrazo } = conferencia.data;
+  const { resultado, jogos, totais, possoCorrigir, possoLimpar, sorteadoAntesDoPrazo } = conferencia.data;
   const premiados = jogos.filter((j) => j.senas + j.quinas + j.quadras > 0);
   const visiveis = pessoa ? jogos.filter((j) => j.autorId === pessoa) : jogos;
 
@@ -78,14 +75,16 @@ export function ConferenciaDoBolao() {
       <Cartao>
         <TituloDoCartao
           acao={
-            possoAlterar && !corrigindo ? (
+            possoCorrigir && !corrigindo ? (
               <span className="flex gap-1">
                 <Botao variante="fantasma" className="min-h-11 px-2 text-xs" onClick={() => setCorrigindo(true)}>
                   Corrigir
                 </Botao>
-                <Botao variante="fantasma" className="min-h-11 px-2 text-xs text-red-700 dark:text-red-300" carregando={limpeza.carregando} onClick={limpar}>
-                  Limpar
-                </Botao>
+                {possoLimpar && (
+                  <Botao variante="fantasma" className="min-h-11 px-2 text-xs text-red-700 dark:text-red-300" carregando={limpeza.carregando} onClick={limpar}>
+                    Limpar
+                  </Botao>
+                )}
               </span>
             ) : undefined
           }
@@ -94,20 +93,29 @@ export function ConferenciaDoBolao() {
         </TituloDoCartao>
         <Dezenas dezenas={resultado.dezenas} estilo="ouro" animacao="sorteio" />
         <p className="mt-2 text-xs text-suave">
-          {resultado.fonte === "Api" ? "Resultado oficial da Caixa" : "Informado pelo organizador"}
+          {ORIGENS[resultado.fonte]}
           {resultado.dataDoSorteio && ` · sorteio em ${formatarData(resultado.dataDoSorteio)}`} · registrado em {formatarDataHora(resultado.registradoEm)}
         </p>
         {limpeza.erro && <Aviso tom="erro" className="mt-3">{limpeza.erro.message}</Aviso>}
       </Cartao>
 
+      {resultado.fonte === "Reserva" && (
+        <Aviso tom="alerta">
+          A Caixa não respondeu ao app, então este resultado veio da Loterias API, que não é oficial.{" "}
+          <a href="https://loterias.caixa.gov.br/Paginas/Mega-Sena.aspx" target="_blank" rel="noreferrer" className="font-semibold underline">
+            Confira no site da Caixa
+          </a>{" "}
+          antes de dividir o prêmio.{possoCorrigir && " Se estiver errado, use Corrigir."}
+        </Aviso>
+      )}
       {sorteadoAntesDoPrazo && (
         <Aviso tom="alerta">
           Este sorteio foi antes do fim do prazo dos jogos. Confira se {resultado.concurso} é mesmo o concurso do bolão; o organizador pode corrigir em Resumo, Editar.
         </Aviso>
       )}
-      {resultado.fonte === "Manual" && !corrigindo && <BuscaNaCaixa concurso={resultado.concurso} estado={busca} buscar={buscar} />}
+      {resultado.fonte === "Manual" && !corrigindo && <BuscaDoResultadoDoConcurso concurso={resultado.concurso} estado={busca} buscar={buscar} />}
 
-      {corrigindo && <InformarResultado bolaoId={id} inicial={resultado.dezenas} aoInformar={aoInformar} aoCancelar={() => setCorrigindo(false)} />}
+      {corrigindo && possoCorrigir && <InformarResultado bolaoId={id} inicial={resultado.dezenas} aoInformar={aoInformar} aoCancelar={() => setCorrigindo(false)} />}
 
       <div className="grid grid-cols-3 gap-2">
         <Total nome="Senas" valor={totais.senas} indice={7} />
@@ -146,15 +154,22 @@ export function ConferenciaDoBolao() {
   );
 }
 
+const ORIGENS: Record<FonteDoResultado, string> = {
+  Api: "Resultado oficial da Caixa",
+  Reserva: "Resultado obtido pela Loterias API",
+  Manual: "Informado pelo organizador",
+};
+
 const MENSAGENS_DA_BUSCA: Record<EstadoDaBusca, string> = {
-  buscando: "Procurando o resultado oficial na Caixa…",
-  Encontrado: "Resultado oficial encontrado.",
-  NaoSorteado: "A Caixa ainda não publicou este concurso.",
-  Falhou: "A Caixa não respondeu agora.",
+  buscando: "Procurando o resultado…",
+  Encontrado: "Resultado encontrado.",
+  NaoSorteado: "O resultado ainda não foi publicado.",
+  Falhou: "Não foi possível buscar o resultado agora.",
+  CorrecaoMantida: "A busca trouxe outras dezenas. Vale a correção feita por um organizador; confira no site da Caixa.",
   SorteadoAntesDoPrazo: "Este concurso já tinha sido sorteado antes do fim do prazo dos jogos. O organizador pode corrigir o número em Resumo, Editar.",
 };
 
-function BuscaNaCaixa({ concurso, estado, buscar }: { concurso: number; estado: EstadoDaBusca; buscar: () => void }) {
+function BuscaDoResultadoDoConcurso({ concurso, estado, buscar }: { concurso: number; estado: EstadoDaBusca; buscar: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie px-4 py-2 text-sm">
       <p role="status" className="text-suave">

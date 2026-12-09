@@ -2,9 +2,9 @@ namespace Bolao.Infra.Resultados;
 
 /// <summary>
 /// Guarda cada resposta por alguns minutos e junta os pedidos simultâneos: depois do sorteio a turma toda abre a
-/// conferência ao mesmo tempo, e a Caixa recebe uma consulta só.
+/// conferência ao mesmo tempo, e a fonte recebe uma consulta só.
 /// </summary>
-internal sealed class ConsultaComMemoria(IConsultaDeResultados caixa, TimeProvider relogio) : IConsultaDeResultados
+internal sealed class ConsultaComMemoria(IConsultaDeResultados fonte, TimeProvider relogio) : IConsultaDeResultados
 {
     public static readonly TimeSpan Validade = TimeSpan.FromMinutes(5);
     private const int MaximoAntesDeLimpar = 500;
@@ -24,7 +24,7 @@ internal sealed class ConsultaComMemoria(IConsultaDeResultados caixa, TimeProvid
                     if (agora - antiga.Quando >= Validade)
                         _consultas.Remove(chave);
 
-            var consulta = caixa.ConsultarAsync(concurso);
+            var consulta = fonte.ConsultarAsync(concurso);
             _consultas[concurso] = (agora, consulta);
             return consulta;
         }

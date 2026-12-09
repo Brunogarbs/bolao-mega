@@ -2,7 +2,7 @@
 
 export type Papel = "Dono" | "Admin" | "Membro";
 export type Loteria = "MegaSena" | "MegaDaVirada";
-export type FonteDoResultado = "Api" | "Manual";
+export type FonteDoResultado = "Api" | "Reserva" | "Manual";
 
 export interface Usuario {
   id: string;
@@ -163,14 +163,15 @@ export interface Conferencia {
   resultado: Resultado;
   jogos: JogoConferido[];
   totais: { senas: number; quinas: number; quadras: number };
-  /** Só quem digitou corrige ou limpa; o resultado oficial, ninguém. */
-  possoAlterar: boolean;
+  /** O digitado, só quem digitou; o da reserva, qualquer organizador; o oficial, ninguém. */
+  possoCorrigir: boolean;
+  possoLimpar: boolean;
   /** O sorteio foi antes do fim do prazo dos jogos: provável número de concurso errado. */
   sorteadoAntesDoPrazo: boolean;
 }
 
 export interface BuscaDoResultado {
-  situacao: "Encontrado" | "NaoSorteado" | "Falhou" | "SorteadoAntesDoPrazo";
+  situacao: "Encontrado" | "NaoSorteado" | "Falhou" | "SorteadoAntesDoPrazo" | "CorrecaoMantida";
   dataDoSorteio: string | null;
 }
 

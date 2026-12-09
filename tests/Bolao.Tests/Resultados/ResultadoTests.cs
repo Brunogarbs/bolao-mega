@@ -65,8 +65,44 @@ public class ResultadoTests
 
         digitado.AtualizarPelaApi([7, 8, 9, 10, 11, 12], Agora);
 
-        Assert.False(digitado.PodeSerAlteradoPor(Ana));
+        Assert.False(digitado.PodeSerCorrigidoPor(Ana));
         Assert.Throws<RegraDeNegocioException>(() => digitado.GarantirQuePodeSerLimpoPor(Ana));
+    }
+
+    [Fact]
+    public void Reserva_substitui_o_digitado_e_qualquer_organizador_corrige()
+    {
+        var resultado = DaAna();
+
+        Assert.True(resultado.AtualizarPelaReserva([7, 8, 9, 10, 11, 12], Agora));
+        Assert.Equal(FonteDoResultado.Reserva, resultado.Fonte);
+        Assert.Null(resultado.RegistradoPorId);
+        Assert.Throws<RegraDeNegocioException>(() => resultado.GarantirQuePodeSerLimpoPor(Ana));
+
+        resultado.InformarManualmente([7, 8, 9, 10, 11, 13], Beto, Agora);
+
+        Assert.Equal(FonteDoResultado.Manual, resultado.Fonte);
+        Assert.True(resultado.PodeSerLimpoPor(Beto));
+        Assert.False(resultado.PodeSerCorrigidoPor(Ana));
+    }
+
+    [Fact]
+    public void Reserva_nao_desfaz_a_correcao_nem_o_oficial()
+    {
+        var resultado = Resultado.ObtidoDaReserva(Loteria.MegaSena, 3000, [7, 8, 9, 10, 11, 12], Agora);
+        resultado.InformarManualmente([7, 8, 9, 10, 11, 13], Beto, Agora);
+        resultado.InformarManualmente([7, 8, 9, 10, 11, 14], Beto, Agora);
+
+        Assert.False(resultado.AtualizarPelaReserva([7, 8, 9, 10, 11, 12], Agora));
+        Assert.Equal([7, 8, 9, 10, 11, 14], resultado.Dezenas);
+        // A reserva se corrigiu: deixa de haver divergência.
+        Assert.True(resultado.AtualizarPelaReserva([7, 8, 9, 10, 11, 14], Agora));
+        Assert.Equal(FonteDoResultado.Reserva, resultado.Fonte);
+
+        resultado.AtualizarPelaApi([1, 2, 3, 4, 5, 6], Agora);
+
+        Assert.False(resultado.AtualizarPelaReserva([7, 8, 9, 10, 11, 12], Agora));
+        Assert.Equal([1, 2, 3, 4, 5, 6], resultado.Dezenas);
     }
 
     [Fact]

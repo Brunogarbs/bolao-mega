@@ -19,6 +19,8 @@ internal sealed class ResultadoConfig : IEntityTypeConfiguration<Resultado>
 
         builder.Property(r => r.Loteria).ComoTexto();
         builder.Property(r => r.Fonte).ComoTexto();
+        // Padrão no banco porque a versão anterior da Api ainda grava durante a troca, sem conhecer a coluna.
+        builder.Property(r => r.CorrigeAReserva).HasDefaultValue(false);
         builder.Property(r => r.Dezenas).HasColumnType("integer[]").IsRequired();
 
         // Excluir a conta (LGPD) não apaga o resultado, só quem o digitou.

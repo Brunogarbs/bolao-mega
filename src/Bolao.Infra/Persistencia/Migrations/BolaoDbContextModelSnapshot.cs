@@ -446,6 +446,12 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("concurso");
 
+                    b.Property<bool>("CorrigeAReserva")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("corrige_a_reserva");
+
                     b.Property<DateOnly?>("DataDoSorteio")
                         .HasColumnType("date")
                         .HasColumnName("data_do_sorteio");

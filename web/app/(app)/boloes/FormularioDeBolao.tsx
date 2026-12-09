@@ -105,7 +105,7 @@ export function FormularioDeBolao({
             value={concurso}
             onChange={(e) => setConcurso(e.target.value.replace(/\D/g, ""))}
             erro={erro?.campo("concurso")}
-            ajuda="O número do sorteio que está no bilhete. É por ele que o resultado é buscado na Caixa."
+            ajuda="O número do sorteio que está no bilhete. É por ele que o resultado é buscado."
           />
 
           <div className="flex flex-col gap-1.5">

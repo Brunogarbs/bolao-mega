@@ -23,12 +23,14 @@ public static class ResultadosEndpoints
     public sealed record TotaisResponse(long Senas, long Quinas, long Quadras);
     public sealed record ConferenciaResponse(
         ResultadoResponse Resultado, IReadOnlyList<JogoConferidoResponse> Jogos, TotaisResponse Totais,
-        bool PossoAlterar, bool SorteadoAntesDoPrazo);
+        bool PossoCorrigir, bool PossoLimpar, bool SorteadoAntesDoPrazo);
     public enum SituacaoDaBusca
     {
         Encontrado, NaoSorteado, Falhou,
         /// <summary>O concurso já tinha sido sorteado quando o prazo dos jogos ainda corria: número errado, nada é gravado.</summary>
         SorteadoAntesDoPrazo,
+        /// <summary>A reserva traz outras dezenas, mas vale a correção que um organizador fez.</summary>
+        CorrecaoMantida,
     }
     public sealed record BuscaResponse(SituacaoDaBusca Situacao, DateOnly? DataDoSorteio = null);
 
@@ -104,7 +106,7 @@ public static class ResultadosEndpoints
     }
 
     /// <summary>
-    /// Procura o resultado oficial na Caixa e grava por concurso: vale para todos os bolões dele e substitui o
+    /// Procura o resultado na Caixa (ou na reserva, se ela não responder) e grava por concurso: vale para todos os bolões dele e substitui o
     /// digitado. Qualquer pessoa do bolão pode pedir; a consulta é guardada por alguns minutos.
     /// </summary>
     private static async Task<IResult> BuscarOficial(
@@ -120,15 +122,21 @@ public static class ResultadosEndpoints
         var consultado = await caixa.ConsultarAsync(bolao.Concurso);
         if (consultado.Situacao != SituacaoDaConsulta.Encontrado)
             return Results.Ok(new BuscaResponse(consultado.Situacao == SituacaoDaConsulta.NaoSorteado ? SituacaoDaBusca.NaoSorteado : SituacaoDaBusca.Falhou));
-        // O oficial não pode ser limpo, então não grava o de um concurso que claramente não é o deste bolão.
+        // O que foi buscado não pode ser limpo, então não grava o de um concurso que claramente não é o deste bolão.
         if (consultado.DataDoSorteio is { } sorteio && bolao.SorteadoAntesDoPrazo(sorteio))
             return Results.Ok(new BuscaResponse(SituacaoDaBusca.SorteadoAntesDoPrazo, sorteio));
 
         var agora = relogio.GetUtcNow();
-        if (await DoConcurso(db, bolao).SingleOrDefaultAsync(ct) is { } digitado)
-            digitado.AtualizarPelaApi(consultado.Dezenas, agora, consultado.DataDoSorteio);
-        else
-            db.Resultados.Add(Resultado.ObtidoDaApi(bolao.Loteria, bolao.Concurso, consultado.Dezenas, agora, consultado.DataDoSorteio));
+        var oficial = consultado.Fonte == FonteDoResultado.Api;
+        var registrado = await DoConcurso(db, bolao).SingleOrDefaultAsync(ct);
+        if (registrado is null)
+            db.Resultados.Add(oficial
+                ? Resultado.ObtidoDaApi(bolao.Loteria, bolao.Concurso, consultado.Dezenas, agora, consultado.DataDoSorteio)
+                : Resultado.ObtidoDaReserva(bolao.Loteria, bolao.Concurso, consultado.Dezenas, agora, consultado.DataDoSorteio));
+        else if (oficial)
+            registrado.AtualizarPelaApi(consultado.Dezenas, agora, consultado.DataDoSorteio);
+        else if (!registrado.AtualizarPelaReserva(consultado.Dezenas, agora, consultado.DataDoSorteio))
+            return Results.Ok(new BuscaResponse(SituacaoDaBusca.CorrecaoMantida, consultado.DataDoSorteio));
         try
         {
             await db.SaveChangesAsync(ct);
@@ -175,7 +183,8 @@ public static class ResultadosEndpoints
             ParaResponse(resultado),
             resposta,
             new TotaisResponse(resposta.Sum(j => j.Senas), resposta.Sum(j => j.Quinas), resposta.Sum(j => j.Quadras)),
-            PossoAlterar: acessoAoBolao.PodeOrganizar && resultado.PodeSerAlteradoPor(usuarioId),
+            PossoCorrigir: acessoAoBolao.PodeOrganizar && resultado.PodeSerCorrigidoPor(usuarioId),
+            PossoLimpar: acessoAoBolao.PodeOrganizar && resultado.PodeSerLimpoPor(usuarioId),
             SorteadoAntesDoPrazo: resultado.DataDoSorteio is { } data && bolao.SorteadoAntesDoPrazo(data)));
     }
 

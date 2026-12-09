@@ -38,7 +38,7 @@ export default function PaginaPrivacidade() {
       <Secao titulo="Por onde os dados passam">
         <p>
           O site fica na Vercel, em São Paulo; o servidor, no Render, e o banco de dados, no Neon, ficam nos Estados Unidos. Os e-mails passam pela Vercel e saem pelo
-          Gmail.
+          Gmail. Os resultados vêm da Caixa ou da Loterias API, e só o número do concurso é enviado para elas.
         </p>
       </Secao>
 

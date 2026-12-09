@@ -79,6 +79,10 @@ public static class DependencyInjection
             http.BaseAddress = new Uri(http.BaseAddress!, ConsultaNaCaixa.CaminhoNoSite);
 
         services.AddSingleton<IConsultaDeResultados>(s => new ConsultaComMemoria(
-            new ConsultaNaCaixa(http, s.GetRequiredService<ILogger<ConsultaNaCaixa>>()), s.GetRequiredService<TimeProvider>()));
+            new ConsultaComReserva(
+                new ConsultaNaCaixa(http, s.GetRequiredService<ILogger<ConsultaNaCaixa>>()),
+                new ConsultaNaLoteriasApi(
+                    ConsultaNaCaixa.CriarClienteDireto(ConsultaNaLoteriasApi.Endereco), s.GetRequiredService<ILogger<ConsultaNaLoteriasApi>>())),
+            s.GetRequiredService<TimeProvider>()));
     }
 }

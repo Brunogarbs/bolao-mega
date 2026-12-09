@@ -7,8 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Bolao.Infra.Resultados;
 
 /// <summary>
-/// Portal de loterias da Caixa. O endereço é público, mas não documentado: pode mudar ou recusar, e aí o organizador
-/// digita o resultado. Não disfarça quem é nem insiste se for recusado.
+/// Portal de loterias da Caixa. O endereço é público, mas não documentado: pode mudar ou recusar (recusa
+/// servidores de hospedagem), e aí vale a reserva ou o que o organizador digitar. Não disfarça quem é nem insiste se for recusado.
 /// </summary>
 /// <param name="http">Já aponta para onde basta acrescentar o número do concurso: a Caixa ou o site, que repassa.</param>
 internal sealed class ConsultaNaCaixa(HttpClient http, ILogger<ConsultaNaCaixa> logger) : IConsultaDeResultados
@@ -17,11 +17,12 @@ internal sealed class ConsultaNaCaixa(HttpClient http, ILogger<ConsultaNaCaixa> 
     /// <summary>No site: repassa a resposta da Caixa como veio.</summary>
     public const string CaminhoNoSite = "api/interno/resultado/";
 
-    public static HttpClient CriarClienteDireto()
+    /// <param name="endereco">Termina em barra: basta acrescentar o concurso.</param>
+    public static HttpClient CriarClienteDireto(string endereco = Endereco)
     {
         var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
         {
-            BaseAddress = new Uri(Endereco),
+            BaseAddress = new Uri(endereco),
             Timeout = TimeSpan.FromSeconds(20),
             MaxResponseContentBufferSize = 1_000_000,
         };
