@@ -17,6 +17,21 @@ public class ConexaoPostgresTests
     }
 
     [Fact]
+    public void Url_do_neon_mantem_a_conexao_protegida()
+    {
+        var conexao = new NpgsqlConnectionStringBuilder(
+            ConexaoPostgres.Normalizar("postgresql://u:s@ep-x.aws.neon.tech/neondb?sslmode=require&channel_binding=require"));
+
+        Assert.Equal(("neondb", SslMode.VerifyFull, ChannelBinding.Require), (conexao.Database, conexao.SslMode, conexao.ChannelBinding));
+    }
+
+    [Theory]
+    [InlineData("sslmode=disable")]
+    [InlineData("outro=1")]
+    public void Parametro_desconhecido_na_url_e_erro(string parametro) =>
+        Assert.Throws<InvalidOperationException>(() => ConexaoPostgres.Normalizar($"postgres://u:s@h/b?{parametro}"));
+
+    [Fact]
     public void Formato_do_dotnet_passa_direto() => Assert.Equal("Host=x;Password=y", ConexaoPostgres.Normalizar("Host=x;Password=y"));
 
     [Fact]

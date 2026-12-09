@@ -32,13 +32,16 @@ public sealed class OpcoesDeEmail
     public string Remetente { get; set; } = "";
     public string NomeDoRemetente { get; set; } = "Bolão Mega";
 
+    /// <summary>Entrega através do site em vez de SMTP, para hospedagem que bloqueia SMTP. Ver <see cref="TransportePeloSite"/>.</summary>
+    public bool PeloSite { get; set; }
+
     /// <summary>Não envia: escreve a mensagem no log, inclusive o link com token. Nunca em produção.</summary>
     public bool SomenteLog { get; set; }
 
     /// <summary>Problema de configuração, ou nulo se estiver tudo certo.</summary>
     internal string? Problema()
     {
-        if (SomenteLog)
+        if (SomenteLog || PeloSite)
             return null;
         if (string.IsNullOrWhiteSpace(Servidor))
             return "Email:Servidor não configurado (em produção, use Email__Servidor, Email__Usuario, Email__Senha e Email__Remetente).";

@@ -16,6 +16,8 @@ if (args.Contains("--migrar"))
     await MigracaoDoBanco.ExecutarAsync(builder.Configuration);
     return;
 }
+if (builder.Configuration.GetValue<bool>(MigracaoDoBanco.MigrarAoIniciar))
+    await MigracaoDoBanco.ExecutarAsync(builder.Configuration);
 
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<EsquemaBearerNoOpenApi>());
 builder.Services.AddProblemDetails();
@@ -52,6 +54,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthChecks("/health").AllowAnonymous();
+// Só diz que o processo está de pé, sem tocar no banco: a hospedagem pergunta a toda hora e o impediria de descansar.
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
 app.MapAutenticacao();
 app.MapConta();
 app.MapPessoas();

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { cabecalhosDoCliente, COOKIE_DA_SESSAO, origemPermitida, respostaDeErro, urlDaApi } from "@/lib/servidor";
+import { cabecalhosDoCliente, chamarApi, COOKIE_DA_SESSAO, origemPermitida, respostaDeErro } from "@/lib/servidor";
 
 /**
  * Proxy para a Api .NET (Backend for Frontend): /api/<rota> → API_URL/<rota>, com o token do cookie
@@ -25,18 +25,14 @@ async function encaminhar(request: Request, ctx: RouteContext<"/api/[...caminho]
   const corpo = metodo === "GET" || metodo === "HEAD" ? undefined : await request.arrayBuffer();
   const { search } = new URL(request.url);
 
-  let resposta: Response;
-  try {
-    resposta = await fetch(`${urlDaApi()}/${rota}${search}`, {
-      method: metodo,
-      headers: cabecalhos,
-      body: corpo && corpo.byteLength > 0 ? corpo : undefined,
-      cache: "no-store",
-      redirect: "manual",
-    });
-  } catch {
-    return respostaDeErro(502, "api_indisponivel", "Não foi possível falar com o servidor. Tente de novo em instantes.");
-  }
+  const resposta = await chamarApi(rota + search, {
+    method: metodo,
+    headers: cabecalhos,
+    body: corpo && corpo.byteLength > 0 ? corpo : undefined,
+  });
+
+  // Sessão recusada (vencida, conta excluída): sem apagar o cookie, o proxy.ts mandaria o login de volta para o início, sem fim.
+  if (resposta.status === 401 && token && !rota.startsWith("auth/")) (await cookies()).delete(COOKIE_DA_SESSAO);
 
   const vazio = resposta.status === 204 || resposta.status === 304;
   return new Response(vazio ? null : await resposta.arrayBuffer(), {

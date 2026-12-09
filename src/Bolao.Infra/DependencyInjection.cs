@@ -56,11 +56,23 @@ public static class DependencyInjection
         services.Configure<OpcoesDeEmail>(secao);
         if (opcoes.SomenteLog)
             services.AddSingleton<ITransporteDeEmail, TransporteNoLog>();
+        else if (opcoes.PeloSite)
+            services.AddSingleton<ITransporteDeEmail>(CriarTransportePeloSite(configuration));
         else
             services.AddSingleton<ITransporteDeEmail, TransporteSmtp>();
 
         services.AddSingleton<FilaDeEmails>();
         services.AddHostedService(s => s.GetRequiredService<FilaDeEmails>());
         services.TryAddSingleton<IEnviadorDeEmail>(s => s.GetRequiredService<FilaDeEmails>());
+    }
+
+    private static TransportePeloSite CriarTransportePeloSite(IConfiguration configuration)
+    {
+        var segredo = configuration["App:SegredoDoFront"] ?? "";
+        if (segredo.Length < TransportePeloSite.TamanhoMinimoDoSegredo)
+            throw new InvalidOperationException($"Email:PeloSite exige App:SegredoDoFront com pelo menos {TransportePeloSite.TamanhoMinimoDoSegredo} caracteres.");
+        if (!Uri.TryCreate(configuration["App:UrlDoFront"], UriKind.Absolute, out var site) || (site.Scheme != Uri.UriSchemeHttps && !site.IsLoopback))
+            throw new InvalidOperationException("Email:PeloSite exige App:UrlDoFront com https.");
+        return new TransportePeloSite(TransportePeloSite.CriarCliente(site), segredo);
     }
 }

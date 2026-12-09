@@ -1,15 +1,14 @@
 import { cookies } from "next/headers";
-import { cabecalhosDoCliente, COOKIE_DA_SESSAO, opcoesDoCookie, origemPermitida, respostaDeErro, urlDaApi } from "@/lib/servidor";
+import { cabecalhosDoCliente, chamarApi, COOKIE_DA_SESSAO, opcoesDoCookie, origemPermitida, respostaDeErro } from "@/lib/servidor";
 
 /** Login: chama a Api, guarda o token num cookie httpOnly e devolve só os dados do usuário. */
 export async function POST(request: Request) {
   if (!origemPermitida(request)) return respostaDeErro(403, "origem_invalida", "Origem não permitida.");
 
-  const resposta = await fetch(`${urlDaApi()}/auth/login`, {
+  const resposta = await chamarApi("auth/login", {
     method: "POST",
-    headers: { "content-type": "application/json", ...cabecalhosDoCliente(request) },
+    headers: { accept: "application/json", "content-type": "application/json", ...cabecalhosDoCliente(request) },
     body: await request.text(),
-    cache: "no-store",
   });
 
   if (!resposta.ok) {

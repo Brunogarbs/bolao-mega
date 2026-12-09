@@ -74,6 +74,10 @@ public class ContaTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Verificacao_de_vida_e_publica() =>
+        Assert.Equal(HttpStatusCode.OK, (await api.NovoCliente().GetAsync("/health/live")).StatusCode);
+
+    [Fact]
     public async Task Limite_por_ip_separa_os_usuarios_do_site_e_ignora_ip_inventado()
     {
         await using var fabrica = api.Fabrica.WithWebHostBuilder(host =>

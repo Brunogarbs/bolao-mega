@@ -35,7 +35,10 @@ export default function PaginaPrivacidade() {
       </Secao>
 
       <Secao titulo="Por onde os dados passam">
-        <p>O site usa a Vercel, o servidor e o banco de dados ficam no Render e os e-mails saem pelo Google. Esses serviços ficam nos Estados Unidos.</p>
+        <p>
+          O site fica na Vercel, o servidor no Render e o banco de dados no Neon, todos nos Estados Unidos. Os e-mails passam pela Vercel e saem pelo
+          Gmail.
+        </p>
       </Secao>
 
       <Secao titulo="Cookies">

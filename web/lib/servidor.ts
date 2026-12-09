@@ -45,6 +45,22 @@ export function origemPermitida(request: Request): boolean {
   }
 }
 
+/**
+ * Chama a Api. Se ela não responder, ou se quem responder for a hospedagem (página HTML de "iniciando" ou de erro),
+ * devolve um erro no formato da Api em vez de deixar a tela quebrar ao ler o JSON.
+ */
+export async function chamarApi(rota: string, opcoes: RequestInit): Promise<Response> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${urlDaApi()}/${rota}`, { ...opcoes, cache: "no-store", redirect: "manual" });
+  } catch {
+    return respostaDeErro(502, "api_indisponivel", "Não foi possível falar com o servidor. Tente de novo em instantes.");
+  }
+  return resposta.headers.get("content-type")?.startsWith("text/html")
+    ? respostaDeErro(503, "api_acordando", "O servidor está acordando. Tente de novo em 1 minuto.")
+    : resposta;
+}
+
 export function respostaDeErro(status: number, codigo: string, detalhe: string): Response {
   return Response.json({ status, codigo, detail: detalhe }, { status, headers: { "content-type": "application/problem+json" } });
 }

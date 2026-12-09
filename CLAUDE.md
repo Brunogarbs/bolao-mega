@@ -32,7 +32,7 @@ tests/Bolao.Tests        xUnit do domínio (rápidos, sem I/O)
 tests/Bolao.Infra.Tests  integração com Postgres real via Testcontainers (precisa do Docker rodando)
 tests/Bolao.Api.Tests    ponta a ponta: Api real (WebApplicationFactory) + Postgres via Testcontainers
 web/               front Next.js 16 (PWA, mobile first), fala com a Api por um proxy (BFF)
-Dockerfile, render.yaml  produção: Api e Postgres no Render, site na Vercel (passo a passo em docs/publicar.md)
+Dockerfile, render.yaml  produção gratuita: Api no Render, Postgres no Neon, site na Vercel (passo a passo em docs/publicar.md)
 docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta 5432) e Mailpit (SMTP 1025, tela 8025)
 ```
 
@@ -140,8 +140,11 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 
 ## Produção
 
-- Push na `main` publica a Api (Render, `render.yaml`) e o site (Vercel, raiz `web`). Antes de trocar a versão, o Render roda `dotnet Bolao.Api.dll --migrar`; a Api nunca migra sozinha ao subir. Migration precisa funcionar com a versão anterior da Api, que segue no ar durante a troca.
-- A connection string aceita o formato `postgresql://` do Render (`ConexaoPostgres.Normalizar`).
+- Push na `main` publica a Api (Render, `render.yaml`) e o site (Vercel, raiz `web`). O banco é o Neon. A Api só migra ao subir com `Banco:MigrarAoIniciar=true`, ligado no `render.yaml` porque o plano gratuito não roda comando antes de publicar; onde der, prefira `dotnet Bolao.Api.dll --migrar`. Migration precisa funcionar com a versão anterior da Api, que segue no ar durante a troca.
+- A Api dorme com 15 minutos sem uso (memória, fila de e-mails e limite por IP zeram) e acorda em até 1 minuto. No front, chamada à Api passa por `comEspera` (`lib/espera.ts`), que mostra o aviso; nos route handlers, use `chamarApi`.
+- `/health/live` não toca no banco e é o que a hospedagem consulta: mantenha assim, senão o Neon nunca descansa e a cota acaba. `/health` checa o Postgres.
+- E-mail em produção: o Render gratuito bloqueia SMTP, então com `Email:PeloSite=true` a Api chama `POST /api/interno/email` do site (`TransportePeloSite`), protegido por `SEGREDO_DO_FRONT`, e o site envia pelo Gmail. Nunca registre o corpo nem afrouxe a checagem do segredo.
+- A connection string aceita o formato `postgresql://` (`ConexaoPostgres.Normalizar`); `sslmode=require` vira `VerifyFull`.
 - Configuração obrigatória nova da Api entra também no `render.yaml`; do front, em `web/.env.example` e `docs/publicar.md`.
 - Mudou o que o app guarda ou por onde os dados passam? Atualize `web/app/privacidade/page.tsx` e a data.
 

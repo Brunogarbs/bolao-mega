@@ -1,33 +1,23 @@
-# Blueprint do Render: Api e Postgres. O site (web/) fica na Vercel. Passo a passo em docs/publicar.md.
-databases:
-  - name: bolao-db
-    plan: 0.1c-256mb
-    region: virginia # perto das funções da Vercel (iad1)
-    postgresMajorVersion: "17"
-    diskSizeGB: 1 # só dá para aumentar
-    databaseName: bolao
-    user: bolao
-    ipAllowList: [] # só a Api acessa, pela rede interna
-
+# Blueprint do Render: a Api, no plano gratuito. O banco fica no Neon e o site (web/) na Vercel.
+# Passo a passo, e como passar para o plano pago, em docs/publicar.md.
 services:
   - type: web
     name: bolao-api
     runtime: docker
-    plan: 0.5c-512mb # o gratuito bloqueia SMTP e dorme
-    region: virginia
+    plan: free # dorme com 15 minutos sem uso e bloqueia SMTP
+    region: virginia # perto da Vercel (iad1) e do Neon (aws-us-east-1)
     branch: main
     buildFilter:
       paths: [src/**, Dockerfile, .dockerignore, Directory.Build.props, render.yaml]
-    # Roda antes de trocar a versão; se falhar, a versão antiga continua no ar.
-    preDeployCommand: dotnet Bolao.Api.dll --migrar
-    healthCheckPath: /health
+    healthCheckPath: /health/live # sem tocar no banco, para o Neon poder descansar
     envVars:
       - key: PORT
         value: "8080"
       - key: ConnectionStrings__Bolao
-        fromDatabase:
-          name: bolao-db
-          property: connectionString
+        sync: false
+      # O plano gratuito não tem preDeployCommand: a Api atualiza o banco ao subir.
+      - key: Banco__MigrarAoIniciar
+        value: "true"
       - key: Jwt__Chave
         generateValue: true
       # Copie o valor gerado para SEGREDO_DO_FRONT na Vercel.
@@ -35,11 +25,6 @@ services:
         generateValue: true
       - key: App__UrlDoFront
         sync: false
-      - key: Email__Servidor
-        value: smtp.gmail.com
-      - key: Email__Usuario
-        sync: false
-      - key: Email__Senha
-        sync: false
-      - key: Email__Remetente
-        sync: false
+      # Os e-mails saem pelo site, que na Vercel pode usar SMTP.
+      - key: Email__PeloSite
+        value: "true"

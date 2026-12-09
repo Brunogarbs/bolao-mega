@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import { AlternarTema } from "@/components/AlternarTema";
+import { AcordarServidor } from "@/components/AvisoDeEspera";
 import { Marca } from "@/components/Marca";
 import { Carregando } from "@/components/ui";
 
@@ -39,6 +40,7 @@ export default function LayoutPublico({ children }: LayoutProps<"/">) {
           </span>
         ))}
       </div>
+      <AcordarServidor />
       <AlternarTema className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 z-10" />
       <main className="relative mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-12">
         <div className="surgir mb-8 flex flex-col items-center gap-2 text-center">

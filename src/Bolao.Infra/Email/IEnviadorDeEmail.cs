@@ -10,7 +10,7 @@ public interface IEnviadorDeEmail
     Task EnviarAsync(MensagemDeEmail mensagem, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Quem de fato entrega a mensagem (SMTP ou log).</summary>
+/// <summary>Quem de fato entrega a mensagem (SMTP, o site ou log).</summary>
 internal interface ITransporteDeEmail
 {
     Task EntregarAsync(MensagemDeEmail mensagem, CancellationToken cancellationToken);
