@@ -43,6 +43,7 @@ public static class ConfiguracaoDeAutenticacao
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         services.AddSingleton<GeradorDeToken>();
+        services.AddSingleton<IntervaloEntreEmails>();
         services.AddScoped<EmailsDeConta>();
 
         services.AddRateLimiter(options =>

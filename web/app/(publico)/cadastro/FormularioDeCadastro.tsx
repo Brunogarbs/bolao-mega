@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useEnvio } from "@/lib/useEnvio";
 import { Aviso, Botao, Campo } from "@/components/ui";
+import { ReenviarConfirmacao } from "./ReenviarConfirmacao";
 
 export function FormularioDeCadastro() {
   const [dados, setDados] = useState({ nome: "", usuario: "", email: "", senha: "" });
@@ -28,6 +29,7 @@ export function FormularioDeCadastro() {
         <p className="text-sm text-suave">
           Enviamos um link de confirmação para <strong className="text-texto">{dados.email}</strong>. Depois de confirmar, é só entrar.
         </p>
+        <ReenviarConfirmacao email={dados.email} />
         <Link href="/entrar" className="text-sm font-semibold text-marca-700 dark:text-marca-200">
           Ir para o login
         </Link>

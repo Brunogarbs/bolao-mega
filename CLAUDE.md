@@ -31,17 +31,17 @@ tests/Bolao.Tests        xUnit do domínio (rápidos, sem I/O)
 tests/Bolao.Infra.Tests  integração com Postgres real via Testcontainers (precisa do Docker rodando)
 tests/Bolao.Api.Tests    ponta a ponta: Api real (WebApplicationFactory) + Postgres via Testcontainers
 web/               front Next.js 16 (PWA, mobile first), fala com a Api por um proxy (BFF)
-docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta 5432)
+docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta 5432) e Mailpit (SMTP 1025, tela 8025)
 ```
 
 Dependências: `Api → Infra → Domain`; `Api → Domain`. **Domain não referencia nada.** O front (`web/`) só conhece a Api por HTTP.
 
-Ainda não implementado (fora desta fase): Pix (`GET /pools/{id}/pix`), comprovantes (`POST /pools/{id}/tickets`), busca automática do resultado no portal da Caixa (worker; hoje `GET /draws` só lê o cache), envio real de e-mail e refresh token.
+Ainda não implementado (fora desta fase): Pix (`GET /pools/{id}/pix`), comprovantes (`POST /pools/{id}/tickets`), busca automática do resultado no portal da Caixa (worker; hoje `GET /draws` só lê o cache) e refresh token.
 
 ## Comandos
 
 ```powershell
-docker compose up -d --wait   # Postgres
+docker compose up -d --wait   # Postgres e Mailpit (e-mails em http://localhost:8025)
 dotnet tool restore            # dotnet-ef local (dotnet-tools.json)
 dotnet ef database update --project src/Bolao.Infra
 dotnet build
@@ -60,7 +60,7 @@ npm run lint
 npm run build      # também checa os tipos
 ```
 
-Exemplos de chamadas em `src/Bolao.Api/Bolao.Api.http`. Em desenvolvimento os e-mails não são enviados: o link de confirmação/redefinição (com `usuarioId` e `token`) aparece no log da Api.
+Exemplos de chamadas em `src/Bolao.Api/Bolao.Api.http`. Em desenvolvimento os e-mails caem no Mailpit (http://localhost:8025); nada sai da máquina. Para enviar de verdade, sobrescreva a seção `Email` com `dotnet user-secrets` (ver "E-mail").
 
 Nova migration (o `dotnet ef` usa `BolaoDbContextFactory`, sem subir a Api):
 
@@ -110,6 +110,9 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
   - Validade padrão de 7 dias (ainda não há refresh token). O token é emitido com o relógio do sistema, não com o `TimeProvider`, porque o JwtBearer valida com o relógio do sistema.
   - Login por usuário ou e-mail; exige e-mail confirmado; bloqueio após 5 senhas erradas (5 min). `/auth/*` tem limite de requisições por IP (`LimiteDeRequisicoes:AutenticacaoPorMinuto`).
   - Respostas que não revelam contas: usuário inexistente e senha errada dão o mesmo 401; `forgot-password` e `resend-confirmation` sempre 202; "e-mail não confirmado" só aparece depois da senha certa.
+- **E-mail:** SMTP genérico com MailKit (`Bolao.Infra/Email`, seção `Email`: `Servidor`, `Porta` 587, `Seguranca` `StartTls`/`Ssl`/`Nenhuma`, `Usuario`, `Senha`, `Remetente`). Sem configuração a Api não sobe; `Email:SomenteLog=true` só para testes. Senha nunca no repositório: `dotnet user-secrets` em desenvolvimento, `Email__Senha` em produção.
+  - `IEnviadorDeEmail` só enfileira (`FilaDeEmails`, em memória): entrega em segundo plano com até 3 tentativas, para o cadastro não depender do servidor e o tempo de resposta não revelar contas. Nunca logue o corpo: tem o token.
+  - No máximo um e-mail de cada tipo por minuto por conta (`IntervaloEntreEmails`); a resposta continua 202. O nome do usuário só entra no e-mail se parecer nome (`PrimeiroNome`), porque o destinatário pode ser terceiro. Mensagem sempre com texto puro e HTML.
 - **Acesso:** use `Acesso` (`PapelNoGrupoAsync`, `BolaoAsync`). Quem não é do bolão recebe **404** (não revela que ele existe); membro sem papel suficiente recebe **403**. Criar bolão é livre para quem está logado; organizar (convidar, marcar pagamento, informar resultado/prêmio) é Dono ou Admin; só o Dono define admins.
 - **Erros:** sempre ProblemDetails com campo `codigo` estável em snake_case (`jogo_invalido`, `prazo_encerrado`, `premio_nao_informado`...). Formato de requisição → 400 `ValidationProblem` por campo (`Validacao`); regra de negócio → 422 (`RegraDeNegocioException` vira `regra_de_negocio` no `TratadorDeExcecoes`); jogo inválido → 422 `jogo_invalido` com `erros` = nomes do enum `ErroDeJogo`; violação de índice único → 409 (exceto `(bolao_id, chave)`, que vira `JogoRepetidoNoBolao`).
 - **Planilhas:** leitura do arquivo em `Bolao.Infra/Planilhas` (ExcelDataReader para .xlsx, leitor próprio para .csv); interpretação em `Bolao.Domain/Importacao`. `InvariantGlobalization` está ligado: `string.Normalize` não separa acentos, use `BuscaDeNome`.

@@ -16,5 +16,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # Caixa de entrada de mentira: recebe tudo o que a Api envia e mostra em http://localhost:8025. Nada sai da máquina.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: bolao-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # tela
+
 volumes:
   bolao-pgdata:

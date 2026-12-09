@@ -163,6 +163,25 @@ public class AutenticacaoTests(ApiFixture api)
         Assert.Equal("token_invalido", await resposta.Codigo(HttpStatusCode.BadRequest));
     }
 
+    [Theory]
+    [InlineData("Maria <b>Silva", "Olá, Maria!")]
+    [InlineData("Ganhe-em-www.golpe.com agora", "Olá!")]
+    public async Task Email_de_confirmacao_tem_botao_e_so_usa_o_que_parece_nome(string nome, string saudacao)
+    {
+        var login = NovoLogin();
+        var email = login + "@exemplo.com";
+        await (await Usuarios.RegistrarAsync(api.NovoCliente(), nome, login, email)).Json(HttpStatusCode.Created);
+
+        var mensagem = Assert.Single(api.Emails.Para(email));
+        var (usuarioId, token) = Usuarios.LerLink(mensagem.Corpo);
+
+        Assert.StartsWith(saudacao, mensagem.Corpo);
+        Assert.Contains("24 horas", mensagem.Corpo);
+        Assert.Contains($"href=\"https://app.teste/confirmar-email?usuarioId={usuarioId}&amp;token={token}\"", mensagem.Html);
+        Assert.DoesNotContain("golpe", mensagem.Corpo + mensagem.Html);
+        Assert.DoesNotContain("<b>", mensagem.Html);
+    }
+
     [Fact]
     public async Task Reenviar_confirmacao_manda_novo_link_que_funciona()
     {
@@ -171,6 +190,11 @@ public class AutenticacaoTests(ApiFixture api)
         var email = login + "@exemplo.com";
         await (await Usuarios.RegistrarAsync(http, "Teste", login, email)).Json(HttpStatusCode.Created);
 
+        // Logo depois do cadastro responde igual, mas não manda outro.
+        await (await http.PostAsJsonAsync("/auth/resend-confirmation", new { email })).Json(HttpStatusCode.Accepted);
+        Assert.Single(api.Emails.Para(email));
+
+        api.Relogio.Advance(TimeSpan.FromMinutes(1));
         await (await http.PostAsJsonAsync("/auth/resend-confirmation", new { email })).Json(HttpStatusCode.Accepted);
 
         Assert.Equal(2, api.Emails.Para(email).Count);

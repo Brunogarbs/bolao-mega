@@ -12,7 +12,11 @@ public class DependencyInjectionTests(PostgresFixture banco)
     private ServiceProvider CriarServicos()
     {
         var configuracao = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Bolao"] = banco.ConnectionString })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Bolao"] = banco.ConnectionString,
+                ["Email:SomenteLog"] = "true",
+            })
             .Build();
 
         return new ServiceCollection().AddLogging().AddInfra(configuracao).BuildServiceProvider();

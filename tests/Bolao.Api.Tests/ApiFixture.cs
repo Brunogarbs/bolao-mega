@@ -34,6 +34,7 @@ public sealed class ApiFixture : IAsyncLifetime
             host.UseSetting("ConnectionStrings:Bolao", _postgres.GetConnectionString());
             host.UseSetting("Jwt:Chave", "chave-de-teste-com-mais-de-32-bytes-0123456789");
             host.UseSetting("LimiteDeRequisicoes:AutenticacaoPorMinuto", "100000");
+            host.UseSetting("Email:SomenteLog", "true");
             host.UseSetting("App:UrlDoFront", "https://app.teste");
             host.ConfigureTestServices(services =>
             {

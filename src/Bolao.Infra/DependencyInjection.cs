@@ -40,8 +40,27 @@ public static class DependencyInjection
             .AddErrorDescriber<ErrosDoIdentityEmPortugues>();
 
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<IEnviadorDeEmail, EnviadorDeEmailNoLog>();
+        services.AddEmail(configuration);
 
         return services;
+    }
+
+    private static void AddEmail(this IServiceCollection services, IConfiguration configuration)
+    {
+        var secao = configuration.GetSection(OpcoesDeEmail.Secao);
+        var opcoes = secao.Get<OpcoesDeEmail>() ?? new OpcoesDeEmail();
+        // Sem e-mail ninguém confirma a conta: melhor a Api nem subir do que descobrir isso pelo usuário.
+        if (opcoes.Problema() is { } problema)
+            throw new InvalidOperationException(problema);
+
+        services.Configure<OpcoesDeEmail>(secao);
+        if (opcoes.SomenteLog)
+            services.AddSingleton<ITransporteDeEmail, TransporteNoLog>();
+        else
+            services.AddSingleton<ITransporteDeEmail, TransporteSmtp>();
+
+        services.AddSingleton<FilaDeEmails>();
+        services.AddHostedService(s => s.GetRequiredService<FilaDeEmails>());
+        services.TryAddSingleton<IEnviadorDeEmail>(s => s.GetRequiredService<FilaDeEmails>());
     }
 }
