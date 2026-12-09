@@ -5,7 +5,7 @@ type Variante = "primario" | "secundario" | "perigo" | "fantasma";
 
 const VARIANTES: Record<Variante, string> = {
   primario:
-    "bg-marca-600 text-white shadow-[inset_0_-3px_0_rgb(0_0_0/0.18),0_1px_2px_rgb(0_0_0/0.1)] hover:bg-marca-500 hover:shadow-[inset_0_-3px_0_rgb(0_0_0/0.18),0_6px_16px_-4px_rgb(17_131_74/0.55)] active:translate-y-px active:shadow-[inset_0_-1px_0_rgb(0_0_0/0.18)] disabled:bg-marca-600/50 disabled:shadow-none",
+    "lustro bg-marca-600 text-white shadow-[inset_0_-3px_0_rgb(0_0_0/0.18),0_1px_2px_rgb(0_0_0/0.1)] hover:bg-marca-500 hover:shadow-[inset_0_-3px_0_rgb(0_0_0/0.18),0_6px_16px_-4px_rgb(17_131_74/0.55)] active:translate-y-px active:shadow-[inset_0_-1px_0_rgb(0_0_0/0.18)] disabled:bg-marca-600/50 disabled:shadow-none",
   secundario:
     "border border-borda-forte bg-superficie text-texto shadow-[inset_0_-2px_0_var(--borda)] hover:-translate-y-px hover:border-marca-500 hover:text-marca-700 dark:hover:text-marca-200 active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0",
   perigo: "bg-red-600 text-white shadow-[inset_0_-3px_0_rgb(0_0_0/0.2)] hover:bg-red-500 active:translate-y-px disabled:bg-red-600/50",

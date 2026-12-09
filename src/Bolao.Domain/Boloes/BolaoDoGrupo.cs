@@ -5,7 +5,7 @@ using Bolao.Domain.Pagamentos;
 
 namespace Bolao.Domain.Boloes;
 
-/// <summary>O bolão: um concurso que o grupo joga ("Bolao" colide com o namespace raiz, daí o nome). Todos os jogos têm a mesma quantidade de dezenas e todos pagam o mesmo valor.</summary>
+/// <summary>O bolão: um concurso jogado pelas pessoas do seu grupo, que é só dele ("Bolao" colide com o namespace raiz, daí o nome). Todos os jogos têm a mesma quantidade de dezenas e todos pagam o mesmo valor.</summary>
 public sealed class BolaoDoGrupo : Entidade
 {
     public const int TamanhoMaximoDoNome = 100;
@@ -73,6 +73,9 @@ public sealed class BolaoDoGrupo : Entidade
     }
 
     public bool AceitaJogos(DateTimeOffset agora) => agora < PrazoParaJogos;
+
+    /// <summary>Só quem criou o bolão pode excluí-lo; nem os admins podem.</summary>
+    public bool PodeSerExcluidoPor(Guid usuarioId) => usuarioId == CriadoPorId;
 
     public void InformarPremio(decimal valorTotalRecebido, DateTimeOffset agora)
     {

@@ -9,9 +9,9 @@ export function ErroAoCarregar({ erro, tentarDeNovo }: { erro: ErroDaApi; tentar
     return (
       <div className="flex flex-col items-center gap-4 py-12 text-center">
         <p className="font-medium">Não encontramos o que você procura.</p>
-        <p className="text-sm text-suave">Pode ser que o link esteja errado ou que você não faça parte deste grupo.</p>
+        <p className="text-sm text-suave">Pode ser que o link esteja errado ou que você não faça parte deste bolão.</p>
         <LinkBotao href="/" variante="secundario">
-          Ir para meus grupos
+          Ir para meus bolões
         </LinkBotao>
       </div>
     );

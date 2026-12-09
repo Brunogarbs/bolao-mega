@@ -4,11 +4,15 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { formatarData, formatarDataHora, plural } from "@/lib/formatos";
+import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Conferencia, type JogoConferido } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
+import { useApiUsuario } from "@/lib/useUsuario";
 import { Dezenas } from "@/components/dezenas";
+import { Chuva } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
+import { FiltroPorPessoa } from "@/components/FiltroPorPessoa";
 import { SeletorDeDezenas } from "@/components/SeletorDeDezenas";
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, TituloDoCartao, Vazio } from "@/components/ui";
 
@@ -16,7 +20,9 @@ export function ConferenciaDoBolao() {
   const { id } = useParams<{ id: string }>();
   const bolao = useApi<Bolao>(`pools/${id}`);
   const conferencia = useApi<Conferencia>(`pools/${id}/check`, { shouldRetryOnError: false });
+  const eu = useApiUsuario();
   const [corrigindo, setCorrigindo] = useState(false);
+  const [pessoa, setPessoa] = useState<string | null>(null);
 
   const semResultado = conferencia.error?.codigo === "resultado_indisponivel";
   const erro = bolao.error ?? (semResultado ? undefined : conferencia.error);
@@ -39,11 +45,13 @@ export function ConferenciaDoBolao() {
       </div>
     );
 
-  const { resultado, jogos, totais, jogosParaAjusteNaoConferidos } = conferencia.data;
+  const { resultado, jogos, totais } = conferencia.data;
   const premiados = jogos.filter((j) => j.senas + j.quinas + j.quadras > 0);
+  const visiveis = pessoa ? jogos.filter((j) => j.autorId === pessoa) : jogos;
 
   return (
     <div className="flex flex-col gap-4">
+      {premiados.length > 0 && <Chuva key={resultado.dezenas.join()} />}
       <Cartao>
         <TituloDoCartao
           acao={
@@ -78,17 +86,21 @@ export function ConferenciaDoBolao() {
       ) : (
         jogos.length > 0 && <Aviso tom="info">Nenhum jogo premiado desta vez.</Aviso>
       )}
-      {jogosParaAjusteNaoConferidos > 0 && (
-        <Aviso tom="alerta">{plural(jogosParaAjusteNaoConferidos, "jogo precisava", "jogos precisavam")} de ajuste e não foi conferido.</Aviso>
-      )}
 
       <Cartao>
-        <TituloDoCartao>Jogos conferidos ({jogos.length})</TituloDoCartao>
-        {jogos.length === 0 ? (
-          <Vazio titulo="Nenhum jogo para conferir." />
+        <TituloDoCartao>Jogos conferidos ({visiveis.length})</TituloDoCartao>
+        <FiltroPorPessoa
+          pessoas={contarJogosPorPessoa(bolao.data.participantes, jogos, eu?.id)}
+          total={jogos.length}
+          selecionada={pessoa}
+          aoSelecionar={setPessoa}
+          euId={eu?.id}
+        />
+        {visiveis.length === 0 ? (
+          <Vazio titulo={pessoa ? "Essa pessoa não fez jogos." : "Nenhum jogo para conferir."} />
         ) : (
-          <ul className="divide-y divide-borda">
-            {jogos.map((j, i) => (
+          <ul key={pessoa} className="divide-y divide-borda">
+            {visiveis.map((j, i) => (
               <LinhaConferida key={j.jogoId} jogo={j} indice={i} />
             ))}
           </ul>

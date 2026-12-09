@@ -26,10 +26,11 @@ internal sealed class BolaoConfig : IEntityTypeConfiguration<BolaoDoGrupo>
         builder.Property(b => b.PrecoDaApostaSimples).HasPrecision(10, 2);
         builder.Ignore(b => b.PrecoPorJogo);
 
-        builder.HasOne<Grupo>().WithMany().HasForeignKey(b => b.GrupoId).OnDelete(DeleteBehavior.Restrict);
+        // Um para um: cada bolão tem as próprias pessoas.
+        builder.HasOne<Grupo>().WithOne().HasForeignKey<BolaoDoGrupo>(b => b.GrupoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Usuario>().WithMany().HasForeignKey(b => b.CriadoPorId).OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(b => b.GrupoId);
+        builder.HasIndex(b => b.GrupoId).IsUnique();
         builder.HasIndex(b => new { b.Loteria, b.Concurso });
     }
 }

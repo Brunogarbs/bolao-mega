@@ -10,10 +10,12 @@ type Metodo = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
  * Em 401 (sessão ausente ou expirada) volta para o login guardando a página atual.
  */
 export async function api<T = unknown>(caminho: string, metodo: Metodo = "GET", corpo?: unknown): Promise<T> {
+  // FormData (arquivo) vai como está: o navegador põe o content-type com o boundary.
+  const ehJson = corpo !== undefined && !(corpo instanceof FormData);
   const resposta = await fetch(`/api/${caminho.replace(/^\//, "")}`, {
     method: metodo,
-    headers: corpo === undefined ? undefined : { "content-type": "application/json" },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    headers: ehJson ? { "content-type": "application/json" } : undefined,
+    body: ehJson ? JSON.stringify(corpo) : (corpo as FormData | undefined),
   });
 
   const texto = await resposta.text();

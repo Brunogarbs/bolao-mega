@@ -3,18 +3,22 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
-import { formatarDataHora, formatarMoeda, lerMoeda, plural } from "@/lib/formatos";
+import { formatarDataHora, formatarMoeda, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao, type Rateio } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
+import { CampoMoeda } from "@/components/CampoMoeda";
+import { Chuva } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
-import { Aviso, Botao, Campo, Carregando, Cartao, Etiqueta, Linha, TituloDoCartao, Vazio } from "@/components/ui";
+import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, TituloDoCartao, Vazio } from "@/components/ui";
 
 export function RateioDoBolao() {
   const { id } = useParams<{ id: string }>();
   const bolao = useApi<Bolao>(`pools/${id}`);
   const rateio = useApi<Rateio>(`pools/${id}/split`, { shouldRetryOnError: false });
   const [alterando, setAlterando] = useState(false);
+  // Conta quantas vezes o prêmio foi salvo nesta visita: cada uma solta uma chuva de papel picado.
+  const [festas, setFestas] = useState(0);
 
   const semPremio = rateio.error?.codigo === "premio_nao_informado";
   const erro = bolao.error ?? (semPremio ? undefined : rateio.error);
@@ -24,6 +28,7 @@ export function RateioDoBolao() {
   const organiza = podeOrganizar(bolao.data.meuPapel);
   const aoInformar = async () => {
     setAlterando(false);
+    setFestas((f) => f + 1);
     await Promise.all([rateio.mutate(), bolao.mutate()]);
   };
 
@@ -40,6 +45,7 @@ export function RateioDoBolao() {
   const r = rateio.data;
   return (
     <div className="flex flex-col gap-4">
+      {festas > 0 && r.valorTotalRecebido > 0 && <Chuva key={festas} />}
       <Cartao>
         <TituloDoCartao
           acao={
@@ -147,13 +153,13 @@ function InformarPremio({
   aoInformar: () => Promise<unknown>;
   aoCancelar?: () => void;
 }) {
-  const [valor, setValor] = useState(inicial !== undefined ? inicial.toFixed(2).replace(".", ",") : "");
+  const [valor, setValor] = useState<number | null>(inicial ?? null);
   const { carregando, erro, enviar } = useEnvio();
 
   async function informar(e: React.FormEvent) {
     e.preventDefault();
     const ok = await enviar(async () => {
-      await api(`pools/${bolaoId}/prize`, "PUT", { valor: lerMoeda(valor) });
+      await api(`pools/${bolaoId}/prize`, "PUT", { valor: valor });
       return true;
     });
     if (ok) await aoInformar();
@@ -162,13 +168,11 @@ function InformarPremio({
   return (
     <Cartao>
       <form onSubmit={informar} className="flex flex-col gap-3" noValidate>
-        <Campo
+        <CampoMoeda
           id="valor"
-          rotulo="Valor total recebido (R$)"
-          inputMode="decimal"
-          placeholder="Ex.: 1.234,56"
-          value={valor}
-          onChange={(e) => setValor(e.target.value)}
+          rotulo="Valor total recebido"
+          valor={valor}
+          aoMudar={setValor}
           erro={erro?.campo("valor")}
           ajuda="Valor líquido que caiu na conta, já descontado o imposto retido pela Caixa."
         />

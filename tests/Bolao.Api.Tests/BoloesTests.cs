@@ -9,20 +9,20 @@ public class BoloesTests(ApiFixture api)
     [Fact]
     public async Task Bolao_do_inicio_ao_rateio()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
-        var bolaoId = await Cenarios.BolaoAsync(api, grupo, dezenasPorJogo: 6, valorPorPessoa: 50m);
-        var participacaoAna = await Cenarios.EntrarAsync(grupo.Dono, bolaoId);
-        var participacaoBeto = await Cenarios.EntrarAsync(grupo.Membro, bolaoId);
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma, dezenasPorJogo: 6, valorPorPessoa: 50m);
+        var participacaoAna = await Cenarios.EntrarAsync(turma.Dono, bolaoId);
+        var participacaoBeto = await Cenarios.EntrarAsync(turma.Membro, bolaoId);
 
-        await Cenarios.JogarAsync(grupo.Dono, bolaoId, 4, 8, 15, 16, 23, 42);   // sena
-        await Cenarios.JogarAsync(grupo.Membro, bolaoId, 4, 8, 15, 16, 1, 2);   // quadra
-        await Cenarios.JogarAsync(grupo.Membro, bolaoId, 10, 11, 12, 13, 14, 17);
+        await Cenarios.JogarAsync(turma.Dono, bolaoId, 4, 8, 15, 16, 23, 42);   // sena
+        await Cenarios.JogarAsync(turma.Membro, bolaoId, 4, 8, 15, 16, 1, 2);   // quadra
+        await Cenarios.JogarAsync(turma.Membro, bolaoId, 10, 11, 12, 13, 14, 17);
 
         // Pagamentos: só o organizador marca.
         foreach (var participacao in new[] { participacaoAna, participacaoBeto })
-            await (await grupo.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacao}", new { pago = true })).Json(HttpStatusCode.OK);
+            await (await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacao}", new { pago = true })).Json(HttpStatusCode.OK);
 
-        var resumo = await (await grupo.Membro.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
+        var resumo = await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
         Assert.Equal(6m, resumo.GetProperty("precoPorJogo").GetDecimal());
         Assert.Equal(2, resumo.GetProperty("pagantes").GetInt32());
         Assert.Equal(100m, resumo.GetProperty("arrecadado").GetDecimal());
@@ -33,27 +33,28 @@ public class BoloesTests(ApiFixture api)
         Assert.Equal("Membro", resumo.GetProperty("meuPapel").GetString());
 
         // Resultado e conferência.
-        await (await grupo.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 42, 23, 16, 15, 8, 4 } })).Json(HttpStatusCode.OK);
-        var conferencia = await (await grupo.Membro.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
+        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 42, 23, 16, 15, 8, 4 } })).Json(HttpStatusCode.OK);
+        var conferencia = await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
         var jogos = conferencia.GetProperty("jogos").EnumerateArray().ToList();
         Assert.Equal([6, 4, 0], jogos.Select(j => j.GetProperty("acertos").GetInt32()));
         Assert.Equal("Dona Ana", jogos[0].GetProperty("autorNome").GetString());
+        Assert.Equal(turma.Dono.Id, jogos[0].Id("autorId"));
         Assert.Equal([4, 8, 15, 16], jogos[1].GetProperty("dezenasAcertadas").Inteiros());
         Assert.Equal(1, conferencia.GetProperty("totais").GetProperty("senas").GetInt64());
         Assert.Equal(1, conferencia.GetProperty("totais").GetProperty("quadras").GetInt64());
 
         // Prêmio e rateio.
-        Assert.Equal("premio_nao_informado", await (await grupo.Membro.Http.GetAsync($"/pools/{bolaoId}/split")).Codigo(HttpStatusCode.Conflict));
-        await (await grupo.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 1000.01m })).Json(HttpStatusCode.NoContent);
+        Assert.Equal("premio_nao_informado", await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/split")).Codigo(HttpStatusCode.Conflict));
+        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 1000.01m })).Json(HttpStatusCode.NoContent);
 
-        var rateio = await (await grupo.Membro.Http.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
+        var rateio = await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
         Assert.Equal(500m, rateio.GetProperty("valorPorPessoa").GetDecimal());
         Assert.Equal(0.01m, rateio.GetProperty("sobra").GetDecimal());
         Assert.Equal(2, rateio.GetProperty("partes").GetArrayLength());
         Assert.Contains("contador", rateio.GetProperty("aviso").GetString());
 
-        await (await grupo.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/split/{participacaoBeto}", new { recebeu = true })).Json(HttpStatusCode.NoContent);
-        rateio = await (await grupo.Membro.Http.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
+        await (await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/split/{participacaoBeto}", new { recebeu = true })).Json(HttpStatusCode.NoContent);
+        rateio = await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
         var parteBeto = rateio.GetProperty("partes").EnumerateArray().Single(p => p.Id("participacaoId") == participacaoBeto);
         Assert.Equal(JsonValueKindString, parteBeto.GetProperty("recebidoEm").ValueKind);
     }
@@ -63,41 +64,41 @@ public class BoloesTests(ApiFixture api)
     [Fact]
     public async Task Quem_nao_pagou_fica_fora_do_rateio()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
-        var bolaoId = await Cenarios.BolaoAsync(api, grupo);
-        var participacaoAna = await Cenarios.EntrarAsync(grupo.Dono, bolaoId);
-        var participacaoBeto = await Cenarios.EntrarAsync(grupo.Membro, bolaoId);
-        await (await grupo.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacaoAna}", new { pago = true })).Json(HttpStatusCode.OK);
-        await (await grupo.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 300m })).Json(HttpStatusCode.NoContent);
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        var participacaoAna = await Cenarios.EntrarAsync(turma.Dono, bolaoId);
+        var participacaoBeto = await Cenarios.EntrarAsync(turma.Membro, bolaoId);
+        await (await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacaoAna}", new { pago = true })).Json(HttpStatusCode.OK);
+        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 300m })).Json(HttpStatusCode.NoContent);
 
-        var rateio = await (await grupo.Dono.Http.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
+        var rateio = await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
 
         Assert.Equal(300m, rateio.GetProperty("valorPorPessoa").GetDecimal());
         Assert.Equal(participacaoAna, Assert.Single(rateio.GetProperty("partes").EnumerateArray()).Id("participacaoId"));
         Assert.Equal(participacaoBeto, Assert.Single(rateio.GetProperty("naoPagantes").EnumerateArray()).Id("participacaoId"));
 
         // E quem não pagou não pode ser marcado como "recebeu".
-        var recebeu = await grupo.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/split/{participacaoBeto}", new { recebeu = true });
+        var recebeu = await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/split/{participacaoBeto}", new { recebeu = true });
         Assert.Equal("regra_de_negocio", await recebeu.Codigo(HttpStatusCode.UnprocessableEntity));
     }
 
     [Fact]
     public async Task Membro_comum_nao_marca_pagamento_nem_informa_premio()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
-        var bolaoId = await Cenarios.BolaoAsync(api, grupo);
-        var participacaoBeto = await Cenarios.EntrarAsync(grupo.Membro, bolaoId);
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        var participacaoBeto = await Cenarios.EntrarAsync(turma.Membro, bolaoId);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await grupo.Membro.Http.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacaoBeto}", new { pago = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await grupo.Membro.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 10m })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await grupo.Membro.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await turma.Membro.Http.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacaoBeto}", new { pago = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await turma.Membro.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 10m })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await turma.Membro.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).StatusCode);
     }
 
     [Fact]
-    public async Task Quem_nao_e_do_grupo_nao_ve_nem_entra_no_bolao()
+    public async Task Quem_nao_e_do_bolao_nao_ve_nem_entra_no_bolao()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
-        var bolaoId = await Cenarios.BolaoAsync(api, grupo);
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
         var estranho = await Usuarios.CriarAsync(api);
 
         Assert.Equal(HttpStatusCode.NotFound, (await estranho.Http.GetAsync($"/pools/{bolaoId}")).StatusCode);
@@ -109,47 +110,94 @@ public class BoloesTests(ApiFixture api)
     [Fact]
     public async Task Entrar_no_bolao_e_idempotente_e_fecha_no_prazo_de_pagamento()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
-        var bolaoId = await Cenarios.BolaoAsync(api, grupo);
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
 
-        var primeira = await grupo.Membro.Http.PostAsync($"/pools/{bolaoId}/shares", null);
-        var segunda = await grupo.Membro.Http.PostAsync($"/pools/{bolaoId}/shares", null);
+        var primeira = await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/shares", null);
+        var segunda = await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/shares", null);
         Assert.Equal((await primeira.Json(HttpStatusCode.Created)).Id(), (await segunda.Json(HttpStatusCode.OK)).Id());
 
+        var semEntrar = await Cenarios.BolaoAsync(api, turma);
         api.Relogio.Advance(TimeSpan.FromDays(9));
 
-        Assert.Equal("prazo_encerrado", await (await grupo.Dono.Http.PostAsync($"/pools/{bolaoId}/shares", null)).Codigo(HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("prazo_encerrado", await (await turma.Dono.Http.PostAsync($"/pools/{semEntrar}/shares", null)).Codigo(HttpStatusCode.UnprocessableEntity));
+    }
+
+    [Fact]
+    public async Task Lista_so_os_boloes_de_quem_esta_logado()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6);
+        var estranho = await Usuarios.CriarAsync(api);
+
+        var bolao = Assert.Single((await (await turma.Membro.Http.GetAsync("/pools")).Json(HttpStatusCode.OK)).EnumerateArray());
+
+        Assert.Equal(bolaoId, bolao.Id());
+        Assert.Equal("Membro", bolao.GetProperty("meuPapel").GetString());
+        Assert.Equal(1, bolao.GetProperty("participantes").GetInt32());   // o dono ainda não entrou
+        Assert.Equal(1, bolao.GetProperty("jogosCadastrados").GetInt32());
+        Assert.Empty((await (await estranho.Http.GetAsync("/pools")).Json(HttpStatusCode.OK)).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task So_quem_criou_exclui_o_bolao_e_o_resultado_do_concurso_fica()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        var outro = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.EntrarAsync(turma.Dono, bolaoId);
+        var original = (await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6)).Id();
+        await (await turma.Membro.Http.PostAsJsonAsync($"/pools/{outro}/games/import", new { jogoIds = new[] { original } })).Json(HttpStatusCode.OK);
+        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
+        await (await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/members/{turma.Membro.Id}", new { papel = "Admin" })).Json(HttpStatusCode.NoContent);
+        var resumo = await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
+        var estranho = await Usuarios.CriarAsync(api);
+
+        // Nem admin nem quem é de fora.
+        Assert.True(resumo.GetProperty("possoExcluir").GetBoolean());
+        Assert.False((await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK)).GetProperty("possoExcluir").GetBoolean());
+        Assert.Equal("sem_permissao", await (await turma.Membro.Http.DeleteAsync($"/pools/{bolaoId}")).Codigo(HttpStatusCode.Forbidden));
+        Assert.Equal(HttpStatusCode.NotFound, (await estranho.Http.DeleteAsync($"/pools/{bolaoId}")).StatusCode);
+
+        await (await turma.Dono.Http.DeleteAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.NoContent);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}")).StatusCode);
+        Assert.Equal(outro, Assert.Single((await (await turma.Membro.Http.GetAsync("/pools")).Json(HttpStatusCode.OK)).EnumerateArray()).Id());
+        // O jogo copiado para o outro bolão e o resultado compartilhado continuam.
+        Assert.Single((await (await turma.Membro.Http.GetAsync($"/pools/{outro}/games")).Json(HttpStatusCode.OK)).EnumerateArray());
+        Assert.Equal(HttpStatusCode.OK, (await api.NovoCliente().GetAsync($"/draws/megasena/{resumo.GetProperty("concurso").GetInt32()}")).StatusCode);
     }
 
     [Fact]
     public async Task Bolao_usa_o_preco_configurado_ou_o_informado()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
-        var padrao = await Cenarios.BolaoAsync(api, grupo, dezenasPorJogo: 8);
+        var turma = await Cenarios.TurmaAsync(api);
+        var padrao = await Cenarios.BolaoAsync(api, turma, dezenasPorJogo: 8);
         var agora = api.Relogio.GetUtcNow();
-        var sobrescrito = await (await grupo.Dono.Http.PostAsJsonAsync($"/groups/{grupo.Id}/pools", new
+        var sobrescrito = await (await turma.Dono.Http.PostAsJsonAsync($"/pools", new
         {
             nome = "Preço antigo", loteria = "MegaDaVirada", concurso = 2955, dezenasPorJogo = 7, valorPorPessoa = 100m,
             precoDaApostaSimples = 5m, prazoParaJogos = agora.AddDays(5), prazoParaPagamento = agora.AddDays(5),
         })).Json(HttpStatusCode.Created);
 
-        Assert.Equal(168m, (await (await grupo.Dono.Http.GetAsync($"/pools/{padrao}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
-        Assert.Equal(35m, (await (await grupo.Dono.Http.GetAsync($"/pools/{sobrescrito.Id()}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
+        Assert.Equal(168m, (await (await turma.Dono.Http.GetAsync($"/pools/{padrao}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
+        Assert.Equal(35m, (await (await turma.Dono.Http.GetAsync($"/pools/{sobrescrito.Id()}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
     }
 
     [Fact]
     public async Task Bolao_invalido_e_recusado()
     {
-        var grupo = await Cenarios.GrupoAsync(api);
+        var turma = await Cenarios.TurmaAsync(api);
         var agora = api.Relogio.GetUtcNow();
 
-        var faltando = await grupo.Dono.Http.PostAsJsonAsync($"/groups/{grupo.Id}/pools", new { nome = "Sem nada" });
-        var modalidade = await grupo.Dono.Http.PostAsJsonAsync($"/groups/{grupo.Id}/pools", new
+        var faltando = await turma.Dono.Http.PostAsJsonAsync($"/pools", new { nome = "Sem nada" });
+        var modalidade = await turma.Dono.Http.PostAsJsonAsync($"/pools", new
         {
             nome = "21 dezenas", loteria = "MegaSena", concurso = 1, dezenasPorJogo = 21, valorPorPessoa = 50m,
             prazoParaJogos = agora.AddDays(1), prazoParaPagamento = agora.AddDays(1),
         });
-        var prazoPassado = await grupo.Dono.Http.PostAsJsonAsync($"/groups/{grupo.Id}/pools", new
+        var prazoPassado = await turma.Dono.Http.PostAsJsonAsync($"/pools", new
         {
             nome = "Atrasado", loteria = "MegaSena", concurso = 1, dezenasPorJogo = 6, valorPorPessoa = 50m,
             prazoParaJogos = agora.AddDays(-1), prazoParaPagamento = agora.AddDays(1),

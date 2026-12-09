@@ -3,11 +3,15 @@
 import { useParams } from "next/navigation";
 import { api, useApi } from "@/lib/api";
 import { formatarDataHora, formatarMoeda, plural } from "@/lib/formatos";
-import { podeOrganizar, type Bolao, type Participante } from "@/lib/tipos";
+import { podeOrganizar, type Bolao } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
+import { ContagemRegressiva } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
-import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, LinkBotao, TituloDoCartao } from "@/components/ui";
+import { Aviso, Botao, Carregando, Cartao, Linha, LinkBotao, TituloDoCartao } from "@/components/ui";
+import { Convidar } from "./Convidar";
+import { ExcluirBolao } from "./ExcluirBolao";
+import { Pessoas } from "./Pessoas";
 
 export function ResumoDoBolao() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +32,8 @@ export function ResumoDoBolao() {
 
   return (
     <div className="flex flex-col gap-4">
+      {bolao.aceitaJogos && <ContagemRegressiva ate={bolao.prazoParaJogos} rotulo="Jogos fecham em" />}
+
       {!minha ? (
         <Cartao className="flex flex-col gap-3">
           <p className="font-medium">Você ainda não participa deste bolão.</p>
@@ -65,11 +71,6 @@ export function ResumoDoBolao() {
           <Linha rotulo="Prazo para jogos">{formatarDataHora(bolao.prazoParaJogos)}</Linha>
           {bolao.valorDoPremio !== null && <Linha rotulo="Prêmio recebido" forte>{formatarMoeda(bolao.valorDoPremio)}</Linha>}
         </dl>
-        {bolao.jogosParaAjuste > 0 && (
-          <Aviso tom="alerta" className="mt-3">
-            {plural(bolao.jogosParaAjuste, "jogo importado precisa", "jogos importados precisam")} de ajuste e não entra na conferência.
-          </Aviso>
-        )}
         {minha && bolao.aceitaJogos && (
           <LinkBotao href={`/boloes/${id}/jogos`} className="mt-3 w-full">
             Cadastrar jogos
@@ -77,20 +78,9 @@ export function ResumoDoBolao() {
         )}
       </Cartao>
 
-      <Cartao>
-        <TituloDoCartao>
-          Participantes ({bolao.pagantes}/{bolao.participantes.length} pagos)
-        </TituloDoCartao>
-        {bolao.participantes.length === 0 ? (
-          <p className="text-sm text-suave">Ninguém entrou ainda.</p>
-        ) : (
-          <ul className="divide-y divide-borda">
-            {bolao.participantes.map((p) => (
-              <LinhaDoParticipante key={p.participacaoId} bolaoId={id} participante={p} organiza={organiza} aoMudar={() => mutate()} />
-            ))}
-          </ul>
-        )}
-      </Cartao>
+      <Pessoas bolao={bolao} aoMudar={() => mutate()} />
+      {organiza && <Convidar bolao={bolao} />}
+      {bolao.possoExcluir && <ExcluirBolao bolao={bolao} />}
     </div>
   );
 }
@@ -115,48 +105,5 @@ function Destaque({ rotulo, valor, detalhe, moeda = false, de }: { rotulo: strin
       )}
       <p className="text-xs text-suave">{detalhe}</p>
     </div>
-  );
-}
-
-function LinhaDoParticipante({
-  bolaoId,
-  participante: p,
-  organiza,
-  aoMudar,
-}: {
-  bolaoId: string;
-  participante: Participante;
-  organiza: boolean;
-  aoMudar: () => void;
-}) {
-  const { carregando, erro, enviar } = useEnvio();
-
-  async function alternarPagamento() {
-    await enviar(() => api(`pools/${bolaoId}/shares/${p.participacaoId}`, "PATCH", { pago: !p.pagou }));
-    aoMudar();
-  }
-
-  return (
-    <li className="py-2.5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden className={`bola size-9 shrink-0 text-sm transition-all duration-300 ${p.pagou ? "bola-verde" : "bola-apagada"}`}>
-            {p.nome.trim().charAt(0).toUpperCase()}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{p.nome}</p>
-            <p className="text-xs text-suave">{p.pagoEm ? `pagou em ${formatarDataHora(p.pagoEm)}` : "pagamento pendente"}</p>
-          </div>
-        </div>
-        {organiza ? (
-          <Botao variante={p.pagou ? "secundario" : "primario"} className="min-h-9 px-3 text-xs" carregando={carregando} onClick={alternarPagamento}>
-            {p.pagou ? "Desmarcar" : "Marcar pago"}
-          </Botao>
-        ) : (
-          <Etiqueta tom={p.pagou ? "verde" : "amarelo"}>{p.pagou ? "Pago" : "Pendente"}</Etiqueta>
-        )}
-      </div>
-      {erro && <Aviso tom="erro" className="mt-2">{erro.message}</Aviso>}
-    </li>
   );
 }

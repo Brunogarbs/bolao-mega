@@ -94,6 +94,7 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasDatabaseName("ix_boloes_criado_por_id");
 
                     b.HasIndex("GrupoId")
+                        .IsUnique()
                         .HasDatabaseName("ix_boloes_grupo_id");
 
                     b.HasIndex("Loteria", "Concurso")
@@ -317,10 +318,6 @@ namespace Bolao.Infra.Persistencia.Migrations
                     b.Property<Guid>("ParticipacaoId")
                         .HasColumnType("uuid")
                         .HasColumnName("participacao_id");
-
-                    b.Property<bool>("PrecisaDeAjuste")
-                        .HasColumnType("boolean")
-                        .HasColumnName("precisa_de_ajuste");
 
                     b.HasKey("Id")
                         .HasName("pk_jogos");
@@ -768,8 +765,8 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasConstraintName("fk_boloes_usuarios_criado_por_id");
 
                     b.HasOne("Bolao.Domain.Grupos.Grupo", null)
-                        .WithMany()
-                        .HasForeignKey("GrupoId")
+                        .WithOne()
+                        .HasForeignKey("Bolao.Domain.Boloes.BolaoDoGrupo", "GrupoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_boloes_grupos_grupo_id");

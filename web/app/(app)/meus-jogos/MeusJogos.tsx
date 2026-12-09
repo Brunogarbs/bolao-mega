@@ -21,7 +21,7 @@ export function MeusJogos() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Voltar href="/">Meus grupos</Voltar>
+        <Voltar href="/">Meus bolões</Voltar>
         <h1 className="text-xl font-bold">Meus jogos</h1>
       </div>
       {jogos.length === 0 ? (
@@ -34,7 +34,7 @@ export function MeusJogos() {
               <Link href={`/boloes/${b.bolaoId}`} className="mb-3 block">
                 <p className="font-semibold">{b.bolaoNome}</p>
                 <p className="text-sm text-suave">
-                  {b.grupoNome} · {NOMES_DAS_LOTERIAS[b.loteria]} {b.concurso}
+                  {NOMES_DAS_LOTERIAS[b.loteria]} {b.concurso}
                 </p>
               </Link>
               <ul className="flex flex-col gap-3">

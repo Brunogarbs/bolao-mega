@@ -1,13 +1,14 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { apostasSimples, MAIOR_JOGO, MENOR_JOGO } from "@/lib/combinatoria";
-import { deInputDataHora, lerMoeda, paraInputDataHora } from "@/lib/formatos";
+import { deInputDataHora, paraInputDataHora } from "@/lib/formatos";
 import type { Loteria } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Voltar } from "@/components/Cabecalho";
+import { CampoMoeda } from "@/components/CampoMoeda";
 import { Aviso, Botao, Campo, Cartao } from "@/components/ui";
 
 const TAMANHOS = Array.from({ length: MAIOR_JOGO - MENOR_JOGO + 1 }, (_, i) => MENOR_JOGO + i);
@@ -20,13 +21,12 @@ function emDias(dias: number, hora: number) {
 }
 
 export function FormularioDeBolao() {
-  const { id: grupoId } = useParams<{ id: string }>();
   const router = useRouter();
   const [nome, setNome] = useState("");
   const [loteria, setLoteria] = useState<Loteria>("MegaSena");
   const [concurso, setConcurso] = useState("");
   const [dezenasPorJogo, setDezenasPorJogo] = useState(6);
-  const [valor, setValor] = useState("50,00");
+  const [valor, setValor] = useState<number | null>(50);
   const [prazoParaPagamento, setPrazoParaPagamento] = useState(() => emDias(2, 12));
   const [prazoParaJogos, setPrazoParaJogos] = useState(() => emDias(2, 18));
   const { carregando, erro, enviar } = useEnvio();
@@ -34,12 +34,12 @@ export function FormularioDeBolao() {
   async function criar(e: React.FormEvent) {
     e.preventDefault();
     const criado = await enviar(() =>
-      api<{ id: string }>(`groups/${grupoId}/pools`, "POST", {
+      api<{ id: string }>("pools", "POST", {
         nome,
         loteria,
         concurso: concurso ? Number(concurso) : null,
         dezenasPorJogo,
-        valorPorPessoa: lerMoeda(valor),
+        valorPorPessoa: valor,
         prazoParaJogos: prazoParaJogos ? deInputDataHora(prazoParaJogos) : null,
         prazoParaPagamento: prazoParaPagamento ? deInputDataHora(prazoParaPagamento) : null,
       }),
@@ -52,8 +52,8 @@ export function FormularioDeBolao() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Voltar href={`/grupos/${grupoId}`}>Grupo</Voltar>
-        <h1 className="text-xl font-bold">Novo bolão</h1>
+        <Voltar href="/">Meus bolões</Voltar>
+        <h1 className="text-3xl font-extrabold">Novo bolão</h1>
       </div>
       <Cartao>
         <form onSubmit={criar} className="flex flex-col gap-4" noValidate>
@@ -104,12 +104,11 @@ export function FormularioDeBolao() {
             <p className="text-sm text-suave">Todos os jogos do bolão terão esse tamanho. O preço do jogo é calculado pela tabela da Caixa.</p>
           </div>
 
-          <Campo
+          <CampoMoeda
             id="valorPorPessoa"
-            rotulo="Valor por pessoa (R$)"
-            inputMode="decimal"
-            value={valor}
-            onChange={(e) => setValor(e.target.value)}
+            rotulo="Valor por pessoa"
+            valor={valor}
+            aoMudar={setValor}
             erro={erro?.campo("valorPorPessoa")}
             ajuda="Todos pagam o mesmo valor."
           />

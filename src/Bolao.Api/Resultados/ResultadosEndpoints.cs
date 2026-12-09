@@ -15,11 +15,11 @@ public static class ResultadosEndpoints
 
     public sealed record ResultadoResponse(Loteria Loteria, int Concurso, int[] Dezenas, FonteDoResultado Fonte, DateOnly? DataDoSorteio, DateTimeOffset RegistradoEm);
     public sealed record JogoConferidoResponse(
-        Guid JogoId, int Numero, string AutorNome, IReadOnlyList<int> Dezenas, IReadOnlyList<int> DezenasAcertadas,
+        Guid JogoId, int Numero, Guid AutorId, string AutorNome, IReadOnlyList<int> Dezenas, IReadOnlyList<int> DezenasAcertadas,
         int Acertos, long Senas, long Quinas, long Quadras);
     public sealed record TotaisResponse(long Senas, long Quinas, long Quadras);
     public sealed record ConferenciaResponse(
-        ResultadoResponse Resultado, IReadOnlyList<JogoConferidoResponse> Jogos, TotaisResponse Totais, int JogosParaAjusteNaoConferidos);
+        ResultadoResponse Resultado, IReadOnlyList<JogoConferidoResponse> Jogos, TotaisResponse Totais);
 
     public static void MapResultados(this IEndpointRouteBuilder app)
     {
@@ -88,23 +88,20 @@ public static class ResultadosEndpoints
         var jogos = await db.Jogos
             .Where(j => j.BolaoId == id)
             .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { Jogo = j, p.UsuarioId })
-            .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new { x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.PrecisaDeAjuste, u.Nome })
+            .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new { x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, u.Nome, AutorId = u.Id })
             .ToListAsync(ct);
 
-        // Jogos marcados para ajuste não foram apostados como válidos: ficam fora da conferência.
-        var validos = jogos.Where(j => !j.PrecisaDeAjuste).ToList();
-        var porNumero = validos.ToDictionary(j => j.Numero);
-        var conferidos = Conferidor.Conferir(validos.Select(j => new JogoParaConferir(j.Numero, j.Dezenas)), resultado.ParaConferencia());
+        var porNumero = jogos.ToDictionary(j => j.Numero);
+        var conferidos = Conferidor.Conferir(jogos.Select(j => new JogoParaConferir(j.Numero, j.Dezenas)), resultado.ParaConferencia());
 
         var resposta = conferidos.Select(c => new JogoConferidoResponse(
-            porNumero[c.Numero].Id, c.Numero, porNumero[c.Numero].Nome, c.Dezenas, c.DezenasAcertadas,
+            porNumero[c.Numero].Id, c.Numero, porNumero[c.Numero].AutorId, porNumero[c.Numero].Nome, c.Dezenas, c.DezenasAcertadas,
             c.Acertos, c.Faixas.Senas, c.Faixas.Quinas, c.Faixas.Quadras)).ToList();
 
         return Results.Ok(new ConferenciaResponse(
             ParaResponse(resultado),
             resposta,
-            new TotaisResponse(resposta.Sum(j => j.Senas), resposta.Sum(j => j.Quinas), resposta.Sum(j => j.Quadras)),
-            JogosParaAjusteNaoConferidos: jogos.Count - validos.Count));
+            new TotaisResponse(resposta.Sum(j => j.Senas), resposta.Sum(j => j.Quinas), resposta.Sum(j => j.Quadras))));
     }
 
     private static ResultadoResponse ParaResponse(Resultado r) =>

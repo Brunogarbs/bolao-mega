@@ -1,20 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { apostasSimples, combinacoes } from "@/lib/combinatoria";
-import { formatarDezena, formatarMoeda, lerMoeda } from "@/lib/formatos";
+import { digitarMoeda, formatarDezena, formatarMoeda, tempoRestante } from "@/lib/formatos";
 
-describe("lerMoeda", () => {
+describe("digitarMoeda", () => {
   it.each([
-    ["50", 50],
-    ["50,00", 50],
-    ["R$ 1.234,56", 1234.56],
-    ["50.5", 50.5],
-    ["0,1", 0.1],
-  ])("Le_%s", (texto, esperado) => {
-    expect(lerMoeda(texto)).toBe(esperado);
+    ["5", 0.05],
+    ["R$ 0,050", 0.5],
+    ["R$ 123,456", 1234.56],
+    ["1.234,56", 1234.56],
+    ["0", 0],
+  ])("Digita_%s", (texto, esperado) => {
+    expect(digitarMoeda(texto, null)).toBe(esperado);
   });
-  it("Vazio_ou_invalido_e_null", () => {
-    expect(lerMoeda("")).toBeNull();
-    expect(lerMoeda("abc")).toBeNull();
+  it("Tecla_a_tecla_forma_o_valor", () => {
+    let valor: number | null = null;
+    for (const tecla of "123456") valor = digitarMoeda((valor === null ? "" : formatarMoeda(valor)) + tecla, valor);
+    expect(valor).toBe(1234.56);
+  });
+  it("Apagar_tudo_esvazia_o_campo", () => {
+    let valor: number | null = 1.5;
+    for (let i = 0; i < 4 && valor !== null; i++) valor = digitarMoeda(formatarMoeda(valor).slice(0, -1), valor);
+    expect(valor).toBeNull();
+  });
+  it("Letras_sao_ignoradas", () => {
+    expect(digitarMoeda("abc", null)).toBeNull();
+  });
+  it("Nao_passa_do_limite_do_banco", () => {
+    expect(digitarMoeda("9".repeat(20), null)).toBe(9_999_999_999.99);
+  });
+});
+
+describe("tempoRestante", () => {
+  it("Separa_dias_horas_minutos_e_segundos", () => {
+    const agora = Date.parse("2026-12-09T12:00:00Z");
+    expect(tempoRestante("2026-12-11T15:04:05Z", agora)).toEqual({ dias: 2, horas: 3, minutos: 4, segundos: 5 });
+  });
+  it("Prazo_vencido_e_null", () => {
+    expect(tempoRestante("2026-12-09T12:00:00Z", Date.parse("2026-12-09T12:00:00Z"))).toBeNull();
   });
 });
 

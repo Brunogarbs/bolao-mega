@@ -29,13 +29,18 @@ public static class BoloesEndpoints
     public sealed record MarcarRecebimentoRequest(bool? Recebeu);
 
     public sealed record ParticipanteResponse(Guid ParticipacaoId, Guid UsuarioId, string Nome, bool Pagou, DateTimeOffset? PagoEm);
+    public sealed record MembroResponse(Guid UsuarioId, string Nome, string Usuario, Papel Papel, DateTimeOffset EntrouEm);
+    public sealed record BolaoResumoResponse(
+        Guid Id, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo, decimal ValorPorPessoa,
+        DateTimeOffset PrazoParaJogos, Papel MeuPapel, int Participantes, int JogosCadastrados);
     public sealed record BolaoResponse(
-        Guid Id, Guid GrupoId, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo,
+        Guid Id, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo,
         decimal PrecoDaApostaSimples, decimal PrecoPorJogo, decimal ValorPorPessoa,
         DateTimeOffset PrazoParaJogos, DateTimeOffset PrazoParaPagamento, bool AceitaJogos,
-        Papel MeuPapel, Guid? MinhaParticipacaoId,
+        Papel MeuPapel, bool PossoExcluir, Guid? MinhaParticipacaoId,
+        IReadOnlyList<MembroResponse> Membros,
         IReadOnlyList<ParticipanteResponse> Participantes, int Pagantes, decimal Arrecadado,
-        long JogosQueCabem, decimal Sobra, int JogosCadastrados, int JogosParaAjuste, decimal? ValorDoPremio);
+        long JogosQueCabem, decimal Sobra, int JogosCadastrados, decimal? ValorDoPremio);
     public sealed record ParticipacaoResponse(Guid Id, Guid BolaoId, Guid UsuarioId, bool Pagou);
     public sealed record ParteResponse(Guid ParticipacaoId, string Nome, decimal Valor, DateTimeOffset? RecebidoEm);
     public sealed record NaoPaganteResponse(Guid ParticipacaoId, string Nome);
@@ -48,10 +53,12 @@ public static class BoloesEndpoints
 
     public static void MapBoloes(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/groups/{grupoId:guid}/pools", Criar).WithTags("Bolões");
+        app.MapGet("/pools", Listar).WithTags("Bolões");
+        app.MapPost("/pools", Criar).WithTags("Bolões");
 
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Bolões");
         bolao.MapGet("", Resumo);
+        bolao.MapDelete("", Excluir);
         bolao.MapPost("/shares", Entrar);
         bolao.MapPatch("/shares/{participacaoId:guid}", MarcarPagamento);
         bolao.MapPut("/prize", InformarPremio);
@@ -59,17 +66,29 @@ public static class BoloesEndpoints
         bolao.MapPatch("/split/{participacaoId:guid}", MarcarRecebimento);
     }
 
-    private static async Task<IResult> Criar(
-        Guid grupoId, CriarBolaoRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
-        TimeProvider relogio, CancellationToken ct)
+    /// <summary>Bolões em que o usuário está, do prazo mais distante para o mais antigo.</summary>
+    private static async Task<IResult> Listar(ClaimsPrincipal principal, BolaoDbContext db, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        var papel = await acesso.PapelNoGrupoAsync(grupoId, usuarioId, ct);
-        if (papel is null)
-            return Problemas.NaoEncontrado("Grupo não encontrado.");
-        if (papel is not (Papel.Dono or Papel.Admin))
-            return Acesso.SomenteOrganizador();
+        var boloes = await db.MembrosDoGrupo
+            .Where(m => m.UsuarioId == usuarioId)
+            .Join(db.Boloes, m => m.GrupoId, b => b.GrupoId, (m, b) => new { Bolao = b, m.Papel })
+            .OrderByDescending(x => x.Bolao.PrazoParaJogos)
+            .Select(x => new BolaoResumoResponse(
+                x.Bolao.Id, x.Bolao.Nome, x.Bolao.Loteria, x.Bolao.Concurso, x.Bolao.DezenasPorJogo, x.Bolao.ValorPorPessoa,
+                x.Bolao.PrazoParaJogos, x.Papel,
+                db.Participacoes.Count(p => p.BolaoId == x.Bolao.Id),
+                db.Jogos.Count(j => j.BolaoId == x.Bolao.Id)))
+            .ToListAsync(ct);
 
+        return Results.Ok(boloes);
+    }
+
+    /// <summary>Cria o bolão e, junto, o grupo com as pessoas dele (o criador é o dono).</summary>
+    private static async Task<IResult> Criar(
+        CriarBolaoRequest req, ClaimsPrincipal principal, BolaoDbContext db, TimeProvider relogio, CancellationToken ct)
+    {
+        var usuarioId = principal.UsuarioId();
         var validacao = new Validacao()
             .Texto("nome", req.Nome, BolaoDoGrupo.TamanhoMaximoDoNome)
             .Obrigatorio("loteria", req.Loteria)
@@ -87,17 +106,40 @@ public static class BoloesEndpoints
         if (precoDaApostaSimples is null)
             return Problemas.Regra("preco_nao_configurado", "Não há preço de aposta configurado para esta loteria; informe precoDaApostaSimples.");
 
+        var agora = relogio.GetUtcNow();
+        var grupo = Grupo.Criar(req.Nome!, usuarioId, agora);
         var bolao = BolaoDoGrupo.Criar(
-            grupoId, req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value,
+            grupo.Id, req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value,
             precoDaApostaSimples.Value, req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
-            usuarioId, relogio.GetUtcNow());
+            usuarioId, agora);
+        db.Grupos.Add(grupo);
         db.Boloes.Add(bolao);
         await db.SaveChangesAsync(ct);
 
         return Results.Created($"/pools/{bolao.Id}", new { bolao.Id });
     }
 
-    /// <summary>Bolão com resumo: participantes, pagos, arrecadado, jogos que cabem e sobra.</summary>
+    /// <summary>
+    /// Exclui o bolão com tudo que é dele (pessoas, convites, participações, jogos e comprovantes). Só o criador.
+    /// O resultado do concurso fica, porque é compartilhado com outros bolões.
+    /// </summary>
+    private static async Task<IResult> Excluir(
+        Guid id, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, CancellationToken ct)
+    {
+        var usuarioId = principal.UsuarioId();
+        if (await acesso.BolaoAsync(id, usuarioId, ct, rastrear: true) is not { } acessoAoBolao)
+            return Acesso.BolaoNaoEncontrado();
+        if (!acessoAoBolao.Bolao.PodeSerExcluidoPor(usuarioId))
+            return Problemas.SemPermissao("Só quem criou o bolão pode excluí-lo.");
+
+        db.Boloes.Remove(acessoAoBolao.Bolao);
+        db.Grupos.Remove(await db.Grupos.SingleAsync(g => g.Id == acessoAoBolao.Bolao.GrupoId, ct));
+        await db.SaveChangesAsync(ct);
+
+        return Results.NoContent();
+    }
+
+    /// <summary>Bolão com resumo: pessoas, participantes, pagos, arrecadado, jogos que cabem e sobra.</summary>
     private static async Task<IResult> Resumo(
         Guid id, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
     {
@@ -111,25 +153,27 @@ public static class BoloesEndpoints
             .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new { p.Id, p.UsuarioId, u.Nome, p.PagoEm })
             .OrderBy(p => p.Nome)
             .ToListAsync(ct);
-        var jogos = await db.Jogos
-            .Where(j => j.BolaoId == id)
-            .GroupBy(j => j.PrecisaDeAjuste)
-            .Select(g => new { PrecisaDeAjuste = g.Key, Total = g.Count() })
+        var membros = await db.MembrosDoGrupo
+            .Where(m => m.GrupoId == bolao.GrupoId)
+            .Join(db.Users, m => m.UsuarioId, u => u.Id, (m, u) => new { u.Id, u.Nome, u.UserName, m.Papel, m.EntrouEm })
+            .OrderBy(m => m.Nome)
+            .Select(m => new MembroResponse(m.Id, m.Nome, m.UserName!, m.Papel, m.EntrouEm))
             .ToListAsync(ct);
+        var jogos = await db.Jogos.CountAsync(j => j.BolaoId == id, ct);
 
         var pagantes = participantes.Count(p => p.PagoEm is not null);
         var arrecadado = Arrecadacao.Total(bolao.ValorPorPessoa, pagantes);
         var capacidade = CapacidadeDoBolao.Calcular(arrecadado, bolao.PrecoPorJogo);
 
         return Results.Ok(new BolaoResponse(
-            bolao.Id, bolao.GrupoId, bolao.Nome, bolao.Loteria, bolao.Concurso, bolao.DezenasPorJogo,
+            bolao.Id, bolao.Nome, bolao.Loteria, bolao.Concurso, bolao.DezenasPorJogo,
             bolao.PrecoDaApostaSimples, bolao.PrecoPorJogo, bolao.ValorPorPessoa,
             bolao.PrazoParaJogos, bolao.PrazoParaPagamento, bolao.AceitaJogos(relogio.GetUtcNow()),
-            acessoAoBolao.Papel, participantes.FirstOrDefault(p => p.UsuarioId == usuarioId)?.Id,
+            acessoAoBolao.Papel, bolao.PodeSerExcluidoPor(usuarioId), participantes.FirstOrDefault(p => p.UsuarioId == usuarioId)?.Id,
+            membros,
             participantes.Select(p => new ParticipanteResponse(p.Id, p.UsuarioId, p.Nome, p.PagoEm is not null, p.PagoEm)).ToList(),
             pagantes, arrecadado, capacidade.Jogos, capacidade.Sobra,
-            JogosCadastrados: jogos.Where(j => !j.PrecisaDeAjuste).Sum(j => j.Total),
-            JogosParaAjuste: jogos.Where(j => j.PrecisaDeAjuste).Sum(j => j.Total),
+            JogosCadastrados: jogos,
             bolao.ValorDoPremio));
     }
 

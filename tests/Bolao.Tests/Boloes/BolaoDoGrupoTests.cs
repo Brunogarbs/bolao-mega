@@ -34,6 +34,15 @@ public class BolaoDoGrupoTests
         Assert.False(bolao.AceitaJogos(Prazo));
     }
 
+    [Fact]
+    public void So_quem_criou_pode_excluir()
+    {
+        var bolao = Criar();
+
+        Assert.True(bolao.PodeSerExcluidoPor(bolao.CriadoPorId));
+        Assert.False(bolao.PodeSerExcluidoPor(Guid.NewGuid()));
+    }
+
     [Theory]
     [InlineData(5)]
     [InlineData(21)]

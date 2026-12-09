@@ -34,8 +34,9 @@ function ListaParaImportar({ bolao, aoImportar }: { bolao: Bolao; aoImportar: ()
   const { carregando, erro, enviar } = useEnvio();
 
   if (!meusJogos) return <Carregando />;
-  const deOutrosBoloes = meusJogos.filter((j) => j.bolaoId !== bolao.id);
-  if (deOutrosBoloes.length === 0) return <p className="text-sm text-suave">Você não tem jogos em outros bolões.</p>;
+  // Um bolão só aceita jogos de um tamanho: os de outro nem aparecem.
+  const deOutrosBoloes = meusJogos.filter((j) => j.bolaoId !== bolao.id && j.dezenas.length === bolao.dezenasPorJogo);
+  if (deOutrosBoloes.length === 0) return <p className="text-sm text-suave">Você não tem jogos de {bolao.dezenasPorJogo} dezenas em outros bolões.</p>;
 
   const alternar = (id: string) => setSelecionados((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
@@ -45,7 +46,7 @@ function ListaParaImportar({ bolao, aoImportar }: { bolao: Bolao; aoImportar: ()
     const conta = (s: ItemImportado["situacao"]) => itens.filter((i) => i.situacao === s).length;
     const partes = [
       conta("importado") && plural(conta("importado"), "importado", "importados"),
-      conta("precisa_de_ajuste") && `${conta("precisa_de_ajuste")} com outro tamanho (ajuste as dezenas)`,
+      conta("outro_tamanho") && `${conta("outro_tamanho")} de outro tamanho (ficou de fora)`,
       conta("repetido") && `${conta("repetido")} já existia${conta("repetido") > 1 ? "m" : ""} no bolão`,
       conta("nao_encontrado") && `${conta("nao_encontrado")} não encontrado${conta("nao_encontrado") > 1 ? "s" : ""}`,
     ].filter(Boolean);
@@ -66,7 +67,7 @@ function ListaParaImportar({ bolao, aoImportar }: { bolao: Bolao; aoImportar: ()
                 className="mt-1 size-5 accent-marca-600" checked={selecionados.includes(j.jogoId)} onChange={() => alternar(j.jogoId)} />
               <span className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs text-suave">
-                  {j.grupoNome} · {j.bolaoNome} · {NOMES_DAS_LOTERIAS[j.loteria]} {j.concurso} · jogo {j.numero}
+                  {j.bolaoNome} · {NOMES_DAS_LOTERIAS[j.loteria]} {j.concurso} · jogo {j.numero}
                 </span>
                 <Dezenas dezenas={j.dezenas} pequena />
               </span>

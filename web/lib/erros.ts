@@ -5,6 +5,7 @@ const MENSAGENS_DE_JOGO: Record<string, string> = {
   DezenaForaDoIntervalo: "As dezenas devem estar entre 01 e 60.",
   DezenaRepetida: "Há dezena repetida no jogo.",
   JogoRepetidoNoBolao: "Já existe um jogo com essas dezenas neste bolão.",
+  JogoRepetidoNaPlanilha: "Este jogo aparece mais de uma vez na planilha.",
   PrazoEncerrado: "O prazo para jogos deste bolão já acabou.",
 };
 

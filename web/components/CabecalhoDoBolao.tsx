@@ -23,7 +23,7 @@ export function CabecalhoDoBolao() {
 
   return (
     <div className="mb-4">
-      <Voltar href={bolao ? `/grupos/${bolao.grupoId}` : "/"}>{bolao ? "Grupo" : "Meus grupos"}</Voltar>
+      <Voltar href="/">Meus bolões</Voltar>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {bolao ? (

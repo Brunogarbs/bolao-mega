@@ -57,7 +57,7 @@ public class PersistenciaTests(PostgresFixture banco)
     {
         var cenario = await Cenario.CriarAsync(banco);
         var jogo = new Jogo(cenario.Bolao.Id, cenario.Participacao.Id, 1, [42, 4, 23, 8, 16, 15], 6, Agora);
-        var importado = new Jogo(cenario.Bolao.Id, cenario.Participacao.Id, 2, [1, 2, 3, 4, 5, 6, 7], 6, Agora, copiadoDeJogoId: jogo.Id);
+        var importado = new Jogo(cenario.Bolao.Id, cenario.Participacao.Id, 2, [1, 2, 3, 4, 5, 6], 6, Agora, copiadoDeJogoId: jogo.Id);
 
         await using (var contexto = banco.CriarContexto())
         {
@@ -72,8 +72,6 @@ public class PersistenciaTests(PostgresFixture banco)
 
             Assert.Equal([4, 8, 15, 16, 23, 42], jogos[0].Dezenas);
             Assert.Equal("04-08-15-16-23-42", jogos[0].Chave);
-            Assert.False(jogos[0].PrecisaDeAjuste);
-            Assert.True(jogos[1].PrecisaDeAjuste);
             Assert.Equal(jogo.Id, jogos[1].CopiadoDeJogoId);
 
             // Consulta por elemento do array traduzida para SQL (dezenas @> ...).
@@ -95,26 +93,30 @@ public class PersistenciaTests(PostgresFixture banco)
     }
 
     [Fact]
-    public async Task Mesmo_jogo_e_permitido_em_outro_bolao_do_mesmo_grupo_e_em_outro_grupo()
+    public async Task Mesmo_jogo_e_permitido_em_outro_bolao()
     {
         var virada = await Cenario.CriarAsync(banco);
-        var outroGrupo = await Cenario.CriarAsync(banco);
-        var marco = BolaoDoGrupo.Criar(
-            virada.Grupo.Id, "Mega de março", Loteria.MegaSena, 3_010, 6, 6.00m, 50.00m,
-            new DateTimeOffset(2027, 3, 10, 18, 0, 0, TimeSpan.FromHours(-3)),
-            new DateTimeOffset(2027, 3, 9, 18, 0, 0, TimeSpan.FromHours(-3)),
-            virada.Dono.Id, Agora);
-        var participacaoEmMarco = new Participacao(marco.Id, virada.Dono.Id, Agora);
+        var outro = await Cenario.CriarAsync(banco);
         int[] dezenas = [1, 2, 3, 4, 5, 6];
 
         await using var contexto = banco.CriarContexto();
-        contexto.AddRange(marco, participacaoEmMarco);
         contexto.Jogos.AddRange(
             new Jogo(virada.Bolao.Id, virada.Participacao.Id, 1, dezenas, 6, Agora),
-            new Jogo(marco.Id, participacaoEmMarco.Id, 1, dezenas, 6, Agora),
-            new Jogo(outroGrupo.Bolao.Id, outroGrupo.Participacao.Id, 1, dezenas, 6, Agora));
+            new Jogo(outro.Bolao.Id, outro.Participacao.Id, 1, dezenas, 6, Agora));
 
         await contexto.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Cada_grupo_de_pessoas_tem_um_bolao_so()
+    {
+        var cenario = await Cenario.CriarAsync(banco);
+
+        await using var contexto = banco.CriarContexto();
+        contexto.Boloes.Add(BolaoDoGrupo.Criar(
+            cenario.Grupo.Id, "Segundo", Loteria.MegaSena, 3_010, 6, 6.00m, 50.00m, Agora.AddDays(5), Agora.AddDays(5), cenario.Dono.Id, Agora));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => contexto.SaveChangesAsync());
     }
 
     [Fact]

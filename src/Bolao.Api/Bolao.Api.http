@@ -3,8 +3,8 @@
 
 @base = http://localhost:5131
 @token = cole-aqui-o-token-do-login
-@grupoId = 00000000-0000-0000-0000-000000000000
 @bolaoId = 00000000-0000-0000-0000-000000000000
+@participacaoId = 00000000-0000-0000-0000-000000000000
 
 ### Cadastro
 POST {{base}}/auth/register
@@ -28,22 +28,8 @@ Content-Type: application/json
 GET {{base}}/me
 Authorization: Bearer {{token}}
 
-### Criar grupo
-POST {{base}}/groups
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{ "nome": "Família" }
-
-### Gerar convite
-POST {{base}}/groups/{{grupoId}}/invites
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{ "validadeEmDias": 7 }
-
 ### Criar bolão (preço da aposta simples vem da configuração se omitido)
-POST {{base}}/groups/{{grupoId}}/pools
+POST {{base}}/pools
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -57,7 +43,18 @@ Content-Type: application/json
   "prazoParaPagamento": "2026-12-29T18:00:00-03:00"
 }
 
-### Entrar no bolão
+### Meus bolões
+GET {{base}}/pools
+Authorization: Bearer {{token}}
+
+### Gerar convite do bolão
+POST {{base}}/pools/{{bolaoId}}/invites
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "validadeEmDias": 7 }
+
+### Entrar no bolão (quem criou; convidado já entra ao aceitar o convite)
 POST {{base}}/pools/{{bolaoId}}/shares
 Authorization: Bearer {{token}}
 
@@ -67,6 +64,26 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "dezenas": [4, 8, 15, 16, 23, 42] }
+
+### Ler jogos de uma planilha (prévia, não grava)
+POST {{base}}/pools/{{bolaoId}}/games/spreadsheet
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=limite
+
+--limite
+Content-Disposition: form-data; name="arquivo"; filename="jogos.csv"
+Content-Type: text/csv
+
+Nome;Jogo
+Ana;01-02-03-04-05-06
+--limite--
+
+### Gravar os jogos conferidos
+POST {{base}}/pools/{{bolaoId}}/games/batch
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "jogos": [{ "linha": 2, "participacaoId": "{{participacaoId}}", "dezenas": [1, 2, 3, 4, 5, 6] }] }
 
 ### Resumo do bolão
 GET {{base}}/pools/{{bolaoId}}
@@ -92,6 +109,10 @@ Content-Type: application/json
 
 ###
 GET {{base}}/pools/{{bolaoId}}/split
+Authorization: Bearer {{token}}
+
+### Excluir bolão (só quem criou)
+DELETE {{base}}/pools/{{bolaoId}}
 Authorization: Bearer {{token}}
 
 ### Saúde (checa o Postgres)

@@ -2,7 +2,10 @@ using Bolao.Domain.Comum;
 
 namespace Bolao.Domain.Grupos;
 
-/// <summary>A turma (família, trabalho, igreja). Um grupo joga vários bolões ao longo do tempo.</summary>
+/// <summary>
+/// As pessoas de um bolão e seus papéis. Cada bolão tem o seu grupo (um para um) e o usuário só vê "o bolão":
+/// o grupo nasce e é excluído junto com ele.
+/// </summary>
 public sealed class Grupo : Entidade
 {
     public const int TamanhoMaximoDoNome = 100;
@@ -28,7 +31,7 @@ public sealed class Grupo : Entidade
     {
         nome = nome?.Trim() ?? "";
         if (nome.Length == 0 || nome.Length > TamanhoMaximoDoNome)
-            throw new RegraDeNegocioException($"O nome do grupo deve ter entre 1 e {TamanhoMaximoDoNome} caracteres.");
+            throw new RegraDeNegocioException($"O nome do bolão deve ter entre 1 e {TamanhoMaximoDoNome} caracteres.");
         Nome = nome;
     }
 
@@ -46,10 +49,10 @@ public sealed class Grupo : Entidade
     public void DefinirPapel(Guid usuarioId, Papel papel)
     {
         if (papel == Papel.Dono)
-            throw new RegraDeNegocioException("O dono do grupo não pode ser trocado.");
+            throw new RegraDeNegocioException("O dono do bolão não pode ser trocado.");
 
         var membro = _membros.FirstOrDefault(m => m.UsuarioId == usuarioId)
-            ?? throw new RegraDeNegocioException("Usuário não é membro do grupo.");
+            ?? throw new RegraDeNegocioException("Usuário não é membro do bolão.");
         if (membro.Papel == Papel.Dono)
             throw new RegraDeNegocioException("O papel do dono não pode ser alterado.");
 

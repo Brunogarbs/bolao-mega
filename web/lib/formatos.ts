@@ -26,15 +26,32 @@ export function paraInputDataHora(data: Date): string {
   return local.toISOString().slice(0, 16);
 }
 
-/** Lê valores em reais digitados com vírgula ou ponto ("1.234,56", "50", "50.5"). */
-export function lerMoeda(texto: string): number | null {
-  const limpo = texto.trim().replace(/\s|R\$/g, "");
-  if (!limpo) return null;
-  const normalizado = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
-  const valor = Number(normalizado);
-  return Number.isFinite(valor) ? Math.round(valor * 100) / 100 : null;
-}
-
 export function plural(quantidade: number, singular: string, pluralTexto: string) {
   return `${quantidade} ${quantidade === 1 ? singular : pluralTexto}`;
+}
+
+/** 12 dígitos contando os centavos: o limite da coluna no banco, numeric(12,2). */
+const MAXIMO_DE_DIGITOS = 12;
+
+/**
+ * Máscara de reais: lê só os dígitos do texto, com os dois últimos como centavos. `anterior` é o valor antes
+ * da tecla: apagar sobre "R$ 0,00" esvazia o campo (senão ele ficaria preso no zero).
+ */
+export function digitarMoeda(texto: string, anterior: number | null): number | null {
+  const digitos = texto.replace(/\D/g, "");
+  if (!digitos || (anterior === 0 && digitos.length < 3)) return null;
+  const centavos = digitos.replace(/^0+/, "").slice(0, MAXIMO_DE_DIGITOS);
+  return Number(centavos || "0") / 100;
+}
+
+/** Tempo até um prazo, ou null se já passou. */
+export function tempoRestante(ate: string, agora: number) {
+  const total = Math.floor((new Date(ate).getTime() - agora) / 1000);
+  if (total <= 0) return null;
+  return {
+    dias: Math.floor(total / 86_400),
+    horas: Math.floor(total / 3_600) % 24,
+    minutos: Math.floor(total / 60) % 60,
+    segundos: total % 60,
+  };
 }

@@ -17,26 +17,26 @@ public class JogoTests
 
         Assert.Equal([4, 8, 15, 16, 23, 42], jogo.Dezenas);
         Assert.Equal("04-08-15-16-23-42", jogo.Chave);
-        Assert.False(jogo.PrecisaDeAjuste);
     }
 
     [Fact]
-    public void Tamanho_diferente_da_modalidade_marca_para_ajuste()
+    public void Tamanho_diferente_do_bolao_lanca_ao_criar_e_ao_alterar()
     {
-        var jogo = Novo([1, 2, 3, 4, 5, 6, 7], modalidade: 6);
+        Assert.Throws<RegraDeNegocioException>(() => Novo([1, 2, 3, 4, 5, 6, 7, 8, 9], modalidade: 6));
 
-        Assert.True(jogo.PrecisaDeAjuste);
+        var jogo = Novo([1, 2, 3, 4, 5, 6], modalidade: 6);
+        Assert.Throws<RegraDeNegocioException>(() => jogo.AlterarDezenas([1, 2, 3, 4, 5, 6, 7], 6, Agora));
+        Assert.Equal("01-02-03-04-05-06", jogo.Chave);
     }
 
     [Fact]
-    public void Alterar_dezenas_recalcula_chave_ajuste_e_data()
+    public void Alterar_dezenas_recalcula_chave_e_data()
     {
-        var jogo = Novo([1, 2, 3, 4, 5, 6, 7], modalidade: 6);
+        var jogo = Novo([1, 2, 3, 4, 5, 6], modalidade: 6);
 
         jogo.AlterarDezenas([10, 9, 8, 7, 6, 5], 6, Agora.AddHours(1));
 
         Assert.Equal("05-06-07-08-09-10", jogo.Chave);
-        Assert.False(jogo.PrecisaDeAjuste);
         Assert.Equal(Agora.AddHours(1), jogo.AtualizadoEm);
         Assert.Equal(Agora, jogo.CriadoEm);
     }

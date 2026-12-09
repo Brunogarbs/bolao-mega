@@ -4,30 +4,28 @@ using System.Text.Json;
 
 namespace Bolao.Api.Tests;
 
-/// <summary>Grupo com organizador (dono) e um membro, e um bolão com prazos relativos ao relógio falso.</summary>
-public sealed record GrupoDeTeste(Guid Id, UsuarioDeTeste Dono, UsuarioDeTeste Membro);
+/// <summary>Um organizador (cria os bolões) e um amigo (entra em todos pelo convite).</summary>
+public sealed record TurmaDeTeste(UsuarioDeTeste Dono, UsuarioDeTeste Membro);
 
 public static class Cenarios
 {
     private static int _concurso = 5_000;
 
-    public static async Task<GrupoDeTeste> GrupoAsync(ApiFixture api)
+    public static async Task<TurmaDeTeste> TurmaAsync(ApiFixture api)
     {
         var dono = await Usuarios.CriarAsync(api, "Dona Ana");
         var membro = await Usuarios.CriarAsync(api, "Beto");
-
-        var grupo = await (await dono.Http.PostAsJsonAsync("/groups", new { nome = "Família" })).Json(HttpStatusCode.Created);
-        var convite = await (await dono.Http.PostAsync($"/groups/{grupo.Id()}/invites", null)).Json(HttpStatusCode.Created);
-        await (await membro.Http.PostAsync($"/invites/{convite.GetProperty("codigo").GetString()}/accept", null)).Json(HttpStatusCode.OK);
-
-        return new GrupoDeTeste(grupo.Id(), dono, membro);
+        return new TurmaDeTeste(dono, membro);
     }
 
-    /// <summary>Cria o bolão (concurso único por chamada, para não compartilhar resultado entre testes).</summary>
-    public static async Task<Guid> BolaoAsync(ApiFixture api, GrupoDeTeste grupo, int dezenasPorJogo = 6, decimal valorPorPessoa = 50m)
+    /// <summary>
+    /// O dono cria o bolão (sem participar) e o membro entra pelo convite, já participando.
+    /// Prazos relativos ao relógio falso e concurso único por chamada, para não compartilhar resultado entre testes.
+    /// </summary>
+    public static async Task<Guid> BolaoAsync(ApiFixture api, TurmaDeTeste turma, int dezenasPorJogo = 6, decimal valorPorPessoa = 50m)
     {
         var agora = api.Relogio.GetUtcNow();
-        var resposta = await grupo.Dono.Http.PostAsJsonAsync($"/groups/{grupo.Id}/pools", new
+        var resposta = await turma.Dono.Http.PostAsJsonAsync($"/pools", new
         {
             nome = "Mega de teste",
             loteria = "MegaSena",
@@ -37,7 +35,15 @@ public static class Cenarios
             prazoParaJogos = agora.AddDays(10),
             prazoParaPagamento = agora.AddDays(9),
         });
-        return (await resposta.Json(HttpStatusCode.Created)).Id();
+        var bolaoId = (await resposta.Json(HttpStatusCode.Created)).Id();
+        await ConvidarAsync(turma.Dono, bolaoId, turma.Membro);
+        return bolaoId;
+    }
+
+    public static async Task<JsonElement> ConvidarAsync(UsuarioDeTeste organizador, Guid bolaoId, UsuarioDeTeste convidado)
+    {
+        var convite = await (await organizador.Http.PostAsync($"/pools/{bolaoId}/invites", null)).Json(HttpStatusCode.Created);
+        return await (await convidado.Http.PostAsync($"/invites/{convite.GetProperty("codigo").GetString()}/accept", null)).Json(HttpStatusCode.OK);
     }
 
     public static async Task<Guid> EntrarAsync(UsuarioDeTeste usuario, Guid bolaoId)

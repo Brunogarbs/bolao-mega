@@ -4,14 +4,17 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { formatarDataHora, formatarDezena, formatarMoeda, plural } from "@/lib/formatos";
+import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar } from "@/components/Erro";
+import { FiltroPorPessoa } from "@/components/FiltroPorPessoa";
 import { SeletorDeDezenas } from "@/components/SeletorDeDezenas";
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, TituloDoCartao, Vazio } from "@/components/ui";
 import { ImportarJogos } from "./ImportarJogos";
+import { ImportarPlanilha } from "./ImportarPlanilha";
 
 export function JogosDoBolao() {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +22,7 @@ export function JogosDoBolao() {
   const jogos = useApi<Jogo[]>(`pools/${id}/games`);
   const eu = useApiUsuario();
   const [editando, setEditando] = useState<string | null>(null);
+  const [pessoa, setPessoa] = useState<string | null>(null);
 
   const erro = bolao.error ?? jogos.error;
   if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => (bolao.mutate(), jogos.mutate())} />;
@@ -28,6 +32,7 @@ export function JogosDoBolao() {
   const organiza = podeOrganizar(b.meuPapel);
   const participa = b.minhaParticipacaoId !== null;
   const cheio = b.jogosCadastrados >= b.jogosQueCabem;
+  const visiveis = pessoa ? jogos.data.filter((j) => j.autorId === pessoa) : jogos.data;
   const atualizar = () => Promise.all([bolao.mutate(), jogos.mutate()]);
 
   return (
@@ -35,7 +40,11 @@ export function JogosDoBolao() {
       {!b.aceitaJogos ? (
         <Aviso tom="info">O prazo para jogos acabou em {formatarDataHora(b.prazoParaJogos)}. Os jogos não podem mais ser alterados.</Aviso>
       ) : !participa ? (
-        <Aviso tom="alerta">Entre no bolão (aba Resumo) para cadastrar jogos.</Aviso>
+        <>
+          <Aviso tom="alerta">Entre no bolão (aba Resumo) para cadastrar jogos.</Aviso>
+          {/* Quem só organiza ainda pode trazer a planilha com os jogos dos outros. */}
+          {organiza && b.participantes.length > 0 && <ImportarPlanilha bolao={b} aoImportar={atualizar} />}
+        </>
       ) : (
         <>
           {cheio && (
@@ -47,17 +56,25 @@ export function JogosDoBolao() {
             </Aviso>
           )}
           <NovoJogo bolao={b} aoCadastrar={atualizar} />
+          <ImportarPlanilha bolao={b} aoImportar={atualizar} />
           <ImportarJogos bolao={b} aoImportar={atualizar} />
         </>
       )}
 
       <Cartao>
-        <TituloDoCartao>Jogos do bolão ({jogos.data.length})</TituloDoCartao>
-        {jogos.data.length === 0 ? (
-          <Vazio titulo="Nenhum jogo ainda." />
+        <TituloDoCartao>Jogos do bolão ({visiveis.length})</TituloDoCartao>
+        <FiltroPorPessoa
+          pessoas={contarJogosPorPessoa(b.participantes, jogos.data, eu?.id)}
+          total={jogos.data.length}
+          selecionada={pessoa}
+          aoSelecionar={setPessoa}
+          euId={eu?.id}
+        />
+        {visiveis.length === 0 ? (
+          <Vazio titulo={pessoa ? "Essa pessoa ainda não fez jogos." : "Nenhum jogo ainda."} />
         ) : (
-          <ul className="divide-y divide-borda">
-            {jogos.data.map((j) => {
+          <ul key={pessoa} className="divide-y divide-borda">
+            {visiveis.map((j) => {
               const podeMexer = b.aceitaJogos && (organiza || j.autorId === eu?.id);
               return (
                 <li key={j.id} className="py-3">
@@ -91,16 +108,13 @@ function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: 
         <span>
           <strong>Jogo {jogo.numero}</strong> <span className="text-suave">· {jogo.autorNome}</span>
         </span>
-        <span className="flex items-center gap-1">
-          {jogo.precisaDeAjuste && <Etiqueta tom="amarelo">Precisa de ajuste</Etiqueta>}
-          {jogo.copiadoDeJogoId && !jogo.precisaDeAjuste && <Etiqueta>Importado</Etiqueta>}
-        </span>
+        {jogo.copiadoDeJogoId && <Etiqueta>Importado</Etiqueta>}
       </div>
       <Dezenas dezenas={jogo.dezenas} animacao="surgir" />
       {podeMexer && (
         <div className="flex gap-2">
           <Botao variante="fantasma" className="min-h-9 px-2 text-xs" onClick={aoEditar}>
-            {jogo.precisaDeAjuste ? "Ajustar" : "Alterar"}
+            Alterar
           </Botao>
           <Botao variante="fantasma" className="min-h-9 px-2 text-xs text-red-700 dark:text-red-300" carregando={carregando} onClick={remover}>
             Remover
@@ -148,8 +162,7 @@ function NovoJogo({ bolao, aoCadastrar }: { bolao: Bolao; aoCadastrar: () => Pro
 }
 
 function EditarJogo({ bolao, jogo, aoTerminar, aoCancelar }: { bolao: Bolao; jogo: Jogo; aoTerminar: () => void; aoCancelar: () => void }) {
-  // Jogo importado com outro tamanho: começa do zero com as dezenas que ainda cabem.
-  const [dezenas, setDezenas] = useState(() => jogo.dezenas.slice(0, bolao.dezenasPorJogo));
+  const [dezenas, setDezenas] = useState(jogo.dezenas);
   const { carregando, erro, enviar } = useEnvio();
 
   async function salvar() {

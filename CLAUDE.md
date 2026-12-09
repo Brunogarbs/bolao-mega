@@ -1,6 +1,6 @@
 # Bolão Mega
 
-App para organizar bolões da Mega-Sena entre amigos: grupos, bolões, jogos, conferência e rateio.
+App para organizar bolões da Mega-Sena entre amigos: bolões, pessoas, jogos, conferência e rateio.
 Escopo completo do MVP: [docs/App de Bolão Mega — Escopo do MVP.md](docs/App%20de%20Bolão%20Mega%20—%20Escopo%20do%20MVP.md).
 Leia o escopo antes de implementar qualquer regra de negócio; em caso de conflito, o escopo vence e a divergência deve ser apontada.
 
@@ -14,6 +14,11 @@ Leia o escopo antes de implementar qualquer regra de negócio; em caso de confli
 
 - **Valor único por pessoa (dez/2026):** por ora todo participante paga o mesmo valor (ex.: R$ 50,00) e não há cotas múltiplas nem fracionadas. Arrecadado = valor por pessoa × pagantes (`Arrecadacao.Total`); rateio = total ÷ pagantes, igual para todos. Onde o escopo fala em "cota" e "número máximo de cotas por pessoa", leia "participação" com valor fixo. Se cotas voltarem, o rateio passa a ser proporcional às cotas.
 - **Jogo repetido é bloqueado dentro do bolão (dez/2026):** o escopo dizia "gera aviso"; agora é erro (`ErroDeJogo.JogoRepetidoNoBolao`) e o banco garante com índice único `(BolaoId, Chave)`. A checagem é só dentro de cada bolão: outro bolão do mesmo grupo e outros grupos podem ter o mesmo jogo, então repetir números em concursos futuros e importar jogos continuam funcionando.
+
+- **Grupo e bolão são a mesma coisa para o usuário (dez/2026):** o escopo previa um grupo com vários bolões; agora cada bolão tem as próprias pessoas. O `Grupo` continua no domínio só como a lista interna de membros e papéis, um para um com o bolão (índice único em `boloes.grupo_id`), criado e excluído junto com ele. Não há rotas `/groups`; convite e papéis ficam em `/pools/{id}`. Aceitar o convite já cria a participação (depois do prazo de pagamento a pessoa só acompanha); quem cria o bolão escolhe se participa. Onde estas notas falam em "membro do grupo", leia "pessoa do bolão".
+- **Um tamanho de jogo por bolão (dez/2026):** todo jogo tem exatamente `dezenasPorJogo` dezenas (`Jogo` lança se não tiver). A importação ignora os de outro tamanho (`outro_tamanho`), em vez de marcar para ajuste como no escopo; `PrecisaDeAjuste` não existe mais.
+- **Importar planilha (dez/2026):** não há modelo obrigatório. `POST /pools/{id}/games/spreadsheet` (multipart, .xlsx/.csv, 2 MB, 2.000 linhas) detecta aba, colunas e nomes e devolve uma prévia sem gravar; `POST /pools/{id}/games/batch` grava o que foi conferido, revalidando tudo. O organizador pode gravar jogos em nome de qualquer participante (no escopo cada um só cadastra os seus); membro só grava os próprios. Na dúvida a detecção deixa a linha com erro, nunca corta dezenas em silêncio.
+- **Excluir bolão (dez/2026):** só quem criou (`PodeSerExcluidoPor`), nem admin. Apaga pessoas, convites, participações, jogos e comprovantes; o `Resultado` do concurso fica, porque é compartilhado.
 
 ## Estrutura
 
@@ -80,7 +85,7 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
   - Erro de programação/configuração (modalidade fora de 6–20, preço ≤ 0) → `ArgumentException`/`ArgumentOutOfRangeException`.
 - Jogo repetido no mesmo bolão é **erro** (ver decisões acima). A chave é dezenas ordenadas com dois dígitos e hífen (`04-08-15-16-23-42`), gerada por `ChaveDoJogo.Gerar`.
 - Prazo: jogo pode ser criado/alterado somente se `agora < prazo`.
-- Records imutáveis para resultados; classes estáticas para cálculos sem estado. Mantenha um arquivo por conceito, agrupado por pasta (`Comum`, `Grupos`, `Boloes`, `Participacoes`, `Jogos`, `Conferencia`, `Resultados`, `Comprovantes`, `Loterias`, `Pagamentos`, `Rateio`).
+- Records imutáveis para resultados; classes estáticas para cálculos sem estado. Mantenha um arquivo por conceito, agrupado por pasta (`Comum`, `Grupos`, `Boloes`, `Participacoes`, `Jogos`, `Importacao`, `Conferencia`, `Resultados`, `Comprovantes`, `Loterias`, `Pagamentos`, `Rateio`).
 - **Entidades:** herdam de `Entidade`; setters privados, construtor privado sem parâmetros para o EF e construtor/fábrica pública que valida invariantes. Mudanças de estado por métodos (`MarcarPago`, `InformarPremio`). Nenhum atributo de EF no domínio: todo mapeamento fica em `Bolao.Infra/Persistencia/Configuracoes`.
 - A entidade do bolão se chama `BolaoDoGrupo`, porque `Bolao` colide com o namespace raiz. Não crie tipos chamados `Bolao`.
 - Entidades referenciam o usuário só por `Guid` (`UsuarioId`, `DonoId`...). O `Usuario` do Identity vive na Infra.
@@ -88,7 +93,7 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 ## Testes
 
 - Toda regra de negócio nova vem com testes em `tests/Bolao.Tests`, espelhando a pasta do domínio (`Jogos/ValidadorDeJogoTests.cs`).
-- Rota nova ou mudança de comportamento da Api vem com teste em `tests/Bolao.Api.Tests` (fluxo HTTP real: `Usuarios.CriarAsync`, `Cenarios.GrupoAsync/BolaoAsync`, relógio `api.Relogio.Advance(...)` para prazos, e-mails em `api.Emails`). Os testes da Api rodam em sequência (uma coleção), então adiantar o relógio é seguro: crie prazos a partir de `api.Relogio.GetUtcNow()`.
+- Rota nova ou mudança de comportamento da Api vem com teste em `tests/Bolao.Api.Tests` (fluxo HTTP real: `Usuarios.CriarAsync`, `Cenarios.TurmaAsync/BolaoAsync`, relógio `api.Relogio.Advance(...)` para prazos, e-mails em `api.Emails`). Os testes da Api rodam em sequência (uma coleção), então adiantar o relógio é seguro: crie prazos a partir de `api.Relogio.GetUtcNow()`.
 - Mapeamento, constraint ou consulta nova vem com teste em `tests/Bolao.Infra.Tests` contra o Postgres do Testcontainers (nunca SQLite nem InMemory). Use `Cenario.CriarAsync` e Ids novos por teste; não há limpeza entre testes.
 - Datas de teste são fixas (`Cenario.Agora`), nunca `DateTimeOffset.Now`.
 - Nome do teste em português descrevendo o comportamento: `Dezena_repetida_e_erro`.
@@ -98,18 +103,18 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 
 ## Api
 
-- **Minimal APIs**, um arquivo de endpoints por área (`Autenticacao`, `Grupos`, `Boloes`, `Jogos`, `Resultados`), com métodos `Map*` chamados no `Program.cs`. Rotas em inglês (tabela do escopo); JSON em camelCase com enums como texto (`"MegaSena"`, `"Admin"`).
+- **Minimal APIs**, um arquivo de endpoints por área (`Autenticacao`, `Boloes` com `PessoasEndpoints` para convites e papéis, `Jogos`, `Resultados`), com métodos `Map*` chamados no `Program.cs`. Rotas em inglês (tabela do escopo); JSON em camelCase com enums como texto (`"MegaSena"`, `"Admin"`).
 - Os endpoints usam o `BolaoDbContext` direto (sem repositórios nem camada de aplicação por enquanto) e delegam toda regra ao domínio. Hora atual sempre de `TimeProvider` (os testes usam um relógio falso para prazos).
 - **Autenticação:** JWT HMAC-SHA256 (`OpcoesJwt`, seção `Jwt`). Claims `sub` (Id do usuário), `unique_name`, `email`, `name`; `MapInboundClaims = false`, então leia o usuário com `principal.UsuarioId()`. Política fallback exige login em tudo: rota pública precisa de `.AllowAnonymous()` explícito.
   - `Jwt:Chave` (≥ 32 bytes) só existe no `appsettings.Development.json`; em qualquer outro ambiente vem de `Jwt__Chave` e a Api não sobe sem ela.
   - Validade padrão de 7 dias (ainda não há refresh token). O token é emitido com o relógio do sistema, não com o `TimeProvider`, porque o JwtBearer valida com o relógio do sistema.
   - Login por usuário ou e-mail; exige e-mail confirmado; bloqueio após 5 senhas erradas (5 min). `/auth/*` tem limite de requisições por IP (`LimiteDeRequisicoes:AutenticacaoPorMinuto`).
   - Respostas que não revelam contas: usuário inexistente e senha errada dão o mesmo 401; `forgot-password` e `resend-confirmation` sempre 202; "e-mail não confirmado" só aparece depois da senha certa.
-- **Acesso:** use `Acesso` (`PapelNoGrupoAsync`, `BolaoAsync`). Quem não é membro do grupo recebe **404** (não revela que o grupo/bolão existe); membro sem papel suficiente recebe **403**. Organizar (criar bolão, convidar, marcar pagamento, informar resultado/prêmio) é Dono ou Admin; só o Dono define admins.
+- **Acesso:** use `Acesso` (`PapelNoGrupoAsync`, `BolaoAsync`). Quem não é do bolão recebe **404** (não revela que ele existe); membro sem papel suficiente recebe **403**. Criar bolão é livre para quem está logado; organizar (convidar, marcar pagamento, informar resultado/prêmio) é Dono ou Admin; só o Dono define admins.
 - **Erros:** sempre ProblemDetails com campo `codigo` estável em snake_case (`jogo_invalido`, `prazo_encerrado`, `premio_nao_informado`...). Formato de requisição → 400 `ValidationProblem` por campo (`Validacao`); regra de negócio → 422 (`RegraDeNegocioException` vira `regra_de_negocio` no `TratadorDeExcecoes`); jogo inválido → 422 `jogo_invalido` com `erros` = nomes do enum `ErroDeJogo`; violação de índice único → 409 (exceto `(bolao_id, chave)`, que vira `JogoRepetidoNoBolao`).
+- **Planilhas:** leitura do arquivo em `Bolao.Infra/Planilhas` (ExcelDataReader para .xlsx, leitor próprio para .csv); interpretação em `Bolao.Domain/Importacao`. `InvariantGlobalization` está ligado: `string.Normalize` não separa acentos, use `BuscaDeNome`.
 - **Consultas EF:** filtre e ordene na entidade ou em tipo anônimo **antes** de projetar para records de resposta (o EF não traduz `Where`/`OrderBy` sobre propriedades de record construído pelo construtor).
 - **Resultado compartilhado:** como o resultado é por concurso (vale para bolões de outros grupos), só quem digitou pode trocar as dezenas; outro organizador só confirma as mesmas; o resultado da API (oficial) prevalece e não aceita digitação.
-- Jogos marcados `PrecisaDeAjuste` (importados com outra quantidade de dezenas) não entram na conferência nem em `jogosCadastrados`.
 
 ## Banco
 
@@ -131,17 +136,18 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 
 - **Next.js 16** (App Router, Turbopack, React 19, Tailwind 4). Essa versão muda APIs em relação ao que se costuma lembrar: leia `web/node_modules/next/dist/docs/` antes de usar algo novo (ver `web/AGENTS.md`). `middleware.ts` agora é `proxy.ts`; `params` e `cookies()` são assíncronos; `cacheComponents: true` exige que acesso dinâmico fique dentro de `<Suspense>` (os layouts já envolvem as páginas).
 - **BFF, token nunca no JavaScript:** o login passa por `POST /api/sessao`, que guarda o JWT no cookie httpOnly `bolao_sessao` (SameSite=Lax, Secure em produção, expira junto com o token). Todo o resto vai por `app/api/[...caminho]/route.ts`, que repassa para `API_URL` com `Authorization: Bearer`. O proxy bloqueia `auth/login` direto e recusa métodos de escrita com `Origin` de outro host (CSRF). `proxy.ts` manda quem não tem cookie para `/entrar?voltar=...`; o `voltar` só aceita caminho do próprio site.
-- **Páginas:** `page.tsx` é um shell de servidor (só `metadata`) que renderiza um componente cliente. Dados vêm do SWR via `useApi("groups")` (caminho da Api sem `/api`); escrita via `api(caminho, metodo, corpo)` de `lib/api.ts`, que lança `ErroDaApi` (`codigo`, `campo(nome)`, `errosDeJogo`) e, em 401, volta para o login. Formulários usam `useEnvio()` para carregando/erro.
-- Rotas do front em português (`/grupos/[id]`, `/boloes/[id]/jogos`, `/convite/[codigo]`); `(publico)` = telas sem login, `(app)` = com login. Os links dos e-mails da Api (`/confirmar-email`, `/redefinir-senha`, `/convite/{codigo}`) apontam para essas rotas (`App:UrlDoFront`).
+- **Páginas:** `page.tsx` é um shell de servidor (só `metadata`) que renderiza um componente cliente. Dados vêm do SWR via `useApi("pools")` (caminho da Api sem `/api`); escrita via `api(caminho, metodo, corpo)` de `lib/api.ts`, que lança `ErroDaApi` (`codigo`, `campo(nome)`, `errosDeJogo`) e, em 401, volta para o login. Formulários usam `useEnvio()` para carregando/erro.
+- Rotas do front em português (`/` lista os bolões, `/boloes/novo`, `/boloes/[id]`, `/boloes/[id]/jogos`, `/convite/[codigo]`); `(publico)` = telas sem login, `(app)` = com login. Os links dos e-mails da Api (`/confirmar-email`, `/redefinir-senha`, `/convite/{codigo}`) apontam para essas rotas (`App:UrlDoFront`).
 - **Regras ficam na Api.** O front só faz o que melhora a digitação (cartela 01–60, completar aleatório, contar dezenas) e mostra os erros da Api traduzidos em `lib/erros.ts` (`ErroDeJogo` → mensagem). Não recalcule preço, rateio ou conferência no front; `lib/combinatoria.ts` serve só para mostrar quantas apostas simples um jogo vale. Preço da aposta nunca é constante no front.
-- Datas mostradas no fuso `America/Sao_Paulo` e dinheiro em BRL (`lib/formatos.ts`); valores digitados com vírgula passam por `lerMoeda`.
+- Arquivo vai em `FormData` por `api()` (que não põe content-type). Quem não pagou aparece com o carimbo vermelho "Caloteiro" (`Carimbo tom="vermelho"`).
+- Datas mostradas no fuso `America/Sao_Paulo` e dinheiro em BRL (`lib/formatos.ts`). Valor em reais digitado usa sempre `CampoMoeda` (máscara pelos centavos, `digitarMoeda`).
 - PWA: `app/manifest.ts`, ícones gerados com `ImageResponse` (`app/icon.tsx`, `app/apple-icon.tsx`, `app/icones/[tamanho]`). Ainda sem service worker/offline.
 - UI própria em `components/ui.tsx` (sem biblioteca de componentes), mobile first. Alvos de toque ≥ 44px (`min-h-11`).
 - **Visual "bilhete de loteria":** papel claro por padrão; modo escuro por classe `.dark` no `<html>` (`@custom-variant dark`), escolhido no botão `AlternarTema` e guardado em `localStorage` (`lib/tema.ts`; o script no `<head>` aplica antes de pintar). Cores só pelos tokens de `globals.css` (`fundo`, `superficie`, `superficie-2`, `texto`, `suave`, `borda`, `marca-*`, `ouro-*`), nunca cinza/branco fixo. Fontes: Bricolage Grotesque (títulos/números) e Instrument Sans (texto).
 - Dezenas sempre como bola 3D (`.bola`, `.bola-verde`, `.bola-ouro`, `.bola-apagada`; componente `Bola`/`Dezenas`). Cartões de bolão usam `.bilhete` + `.sombra-bilhete` (recortes laterais) e `.picote`.
-- Animações em CSS (`.surgir` com `--i` para escalonar, `.estalo`, `.sorteio`, `.flutuar`, `.esqueleto`), contadores com `useContagem`; tudo respeita `prefers-reduced-motion`. Componente cliente que usa `usePathname`/`useParams` em layout fica dentro de `<Suspense>` (senão o Next acusa "Blocking Route").
+- Animações em CSS (`.surgir` com `--i` para escalonar, `.estalo`, `.sorteio`, `.flutuar`, `.esqueleto`), contadores com `useContagem`; efeitos em `components/efeitos.tsx` (`Inclinavel`, `Chuva`, `Carimbo`, `ContagemRegressiva`); tudo respeita `prefers-reduced-motion`. Componente cliente que usa `usePathname`/`useParams` em layout fica dentro de `<Suspense>` (senão o Next acusa "Blocking Route").
 - Testes do front em `web/tests/*.test.ts` (Vitest) para o que está em `lib/`; nome do teste em português como no backend. `npm run lint` sem avisos e `npm run build` passando antes de concluir.
 
 ## Questões em aberto (não decidir sozinho)
 
-- Bolão com jogos de tamanhos diferentes ou um tamanho só (hoje: um só, `dezenasPorJogo` do bolão)?
+- Nenhuma no momento.

@@ -11,13 +11,6 @@ export interface Usuario {
   email: string;
 }
 
-export interface GrupoResumo {
-  id: string;
-  nome: string;
-  meuPapel: Papel;
-  membros: number;
-}
-
 export interface Membro {
   usuarioId: string;
   nome: string;
@@ -34,14 +27,9 @@ export interface BolaoResumo {
   dezenasPorJogo: number;
   valorPorPessoa: number;
   prazoParaJogos: string;
-}
-
-export interface Grupo {
-  id: string;
-  nome: string;
   meuPapel: Papel;
-  membros: Membro[];
-  boloes: BolaoResumo[];
+  participantes: number;
+  jogosCadastrados: number;
 }
 
 export interface Convite {
@@ -60,7 +48,6 @@ export interface Participante {
 
 export interface Bolao {
   id: string;
-  grupoId: string;
   nome: string;
   loteria: Loteria;
   concurso: number;
@@ -72,14 +59,15 @@ export interface Bolao {
   prazoParaPagamento: string;
   aceitaJogos: boolean;
   meuPapel: Papel;
+  possoExcluir: boolean;
   minhaParticipacaoId: string | null;
+  membros: Membro[];
   participantes: Participante[];
   pagantes: number;
   arrecadado: number;
   jogosQueCabem: number;
   sobra: number;
   jogosCadastrados: number;
-  jogosParaAjuste: number;
   valorDoPremio: number | null;
 }
 
@@ -88,7 +76,6 @@ export interface Jogo {
   numero: number;
   dezenas: number[];
   chave: string;
-  precisaDeAjuste: boolean;
   participacaoId: string;
   autorId: string;
   autorNome: string;
@@ -100,19 +87,42 @@ export interface MeuJogo {
   jogoId: string;
   bolaoId: string;
   bolaoNome: string;
-  grupoNome: string;
   loteria: Loteria;
   concurso: number;
   numero: number;
   dezenas: number[];
 }
 
-export type SituacaoDaImportacao = "importado" | "precisa_de_ajuste" | "repetido" | "nao_encontrado";
+export type SituacaoDaImportacao = "importado" | "outro_tamanho" | "repetido" | "nao_encontrado";
 
 export interface ItemImportado {
   jogoId: string;
   situacao: SituacaoDaImportacao;
   novoJogoId: string | null;
+}
+
+export interface JogoDaPlanilha {
+  linha: number;
+  pessoa: string | null;
+  dezenas: number[];
+  texto: string;
+  erros: string[];
+}
+
+export interface PreviaDaPlanilha {
+  abas: string[];
+  aba: number;
+  colunas: { indice: number; letra: string; titulo: string | null; exemplo: string | null }[];
+  colunasDasDezenas: number[];
+  colunaDaPessoa: number | null;
+  jogos: JogoDaPlanilha[];
+  pessoas: { nome: string | null; jogos: number; participacaoId: string | null }[];
+}
+
+export interface JogoGravado {
+  linha: number;
+  jogoId: string | null;
+  erros: string[];
 }
 
 export interface Resultado {
@@ -127,6 +137,7 @@ export interface Resultado {
 export interface JogoConferido {
   jogoId: string;
   numero: number;
+  autorId: string;
   autorNome: string;
   dezenas: number[];
   dezenasAcertadas: number[];
@@ -140,7 +151,6 @@ export interface Conferencia {
   resultado: Resultado;
   jogos: JogoConferido[];
   totais: { senas: number; quinas: number; quadras: number };
-  jogosParaAjusteNaoConferidos: number;
 }
 
 export interface Rateio {

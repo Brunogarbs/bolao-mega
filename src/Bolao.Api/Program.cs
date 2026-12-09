@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Boloes;
 using Bolao.Api.Comum;
-using Bolao.Api.Grupos;
 using Bolao.Api.Jogos;
 using Bolao.Api.Resultados;
 using Bolao.Infra;
@@ -47,9 +46,10 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAutenticacao();
-app.MapGrupos();
+app.MapPessoas();
 app.MapBoloes();
 app.MapJogos();
+app.MapPlanilhaDeJogos();
 app.MapResultados();
 
 app.Run();

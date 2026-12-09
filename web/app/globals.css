@@ -296,7 +296,207 @@ h2,
   }
 }
 
+/* ---------- Efeitos ---------- */
+
+/* Cartão que inclina em 3D com o mouse (components/efeitos.tsx define --rx, --ry, --mx e --my). */
+.inclinavel {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.25s ease-out,
+    filter 0.25s;
+}
+
+.inclinavel.sombra-bilhete:hover {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px);
+}
+
+/* Reflexo que acompanha o mouse, como papel plastificado. */
+.brilho-do-mouse {
+  position: relative;
+}
+
+.brilho-do-mouse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle 11rem at var(--mx, 50%) var(--my, 0%), rgb(242 194 48 / 0.2), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.brilho-do-mouse:hover::after {
+  opacity: 1;
+}
+
+/* Faixa de luz que atravessa o botão principal no hover. */
+.lustro {
+  overflow: hidden;
+}
+
+.lustro::after {
+  content: "";
+  position: absolute;
+  inset-block: -20%;
+  left: -40%;
+  width: 28%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  transform: skewX(-20deg);
+}
+
+.lustro:hover:not(:disabled)::after {
+  left: 120%;
+  transition: left 0.6s ease;
+}
+
+/* Carimbo de "pago" e de "caloteiro". */
+.carimbo {
+  display: inline-block;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-marca-600);
+  transform: rotate(-8deg);
+  animation: carimbar 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.dark .carimbo {
+  color: var(--color-marca-300);
+}
+
+.carimbo-vermelho {
+  color: var(--color-red-600);
+}
+
+.dark .carimbo-vermelho {
+  color: var(--color-red-400);
+}
+
+@keyframes carimbar {
+  from {
+    opacity: 0;
+    transform: rotate(-20deg) scale(2.4);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(0.92);
+  }
+}
+
+/* Placar da contagem regressiva. */
+.placar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 2.25rem;
+  height: 2.1rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(var(--color-marca-700) 50%, var(--color-marca-800) 50%);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.placar-urgente {
+  background: linear-gradient(#b4532a 50%, #9a4320 50%);
+}
+
+.virar {
+  animation: virar 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes virar {
+  from {
+    opacity: 0;
+    transform: translateY(-60%) rotateX(70deg);
+  }
+}
+
+/* Chuva de bolinhas e papel picado quando há prêmio. */
+.peca {
+  position: absolute;
+  top: -2rem;
+  animation: cair 3s cubic-bezier(0.3, 0.2, 0.6, 1) both;
+}
+
+.papel-verde,
+.papel-ouro {
+  width: 0.5rem;
+  height: 0.9rem;
+  border-radius: 1px;
+  background: var(--color-marca-500);
+}
+
+.papel-ouro {
+  background: var(--color-ouro-400);
+}
+
+@keyframes cair {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--desvio), 105vh) rotate(var(--giro));
+  }
+}
+
+/* Diálogo e bilhete que rasga ao excluir (o tempo é o TEMPO_DO_RASGO de ExcluirBolao.tsx). */
+.dialogo[open] {
+  animation: surgir 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dialogo::backdrop {
+  background: rgb(15 20 17 / 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.meia-folha-esquerda {
+  clip-path: polygon(0 0, 52% 0, 48% 20%, 53% 40%, 47% 60%, 52% 80%, 48% 100%, 0 100%);
+}
+
+.meia-folha-direita {
+  clip-path: polygon(52% 0, 100% 0, 100% 100%, 48% 100%, 52% 80%, 47% 60%, 53% 40%, 48% 20%);
+}
+
+.rasgado .meia-folha {
+  transition:
+    transform 0.75s cubic-bezier(0.5, 0, 0.8, 0.4),
+    opacity 0.75s ease-in;
+  opacity: 0;
+}
+
+.rasgado .meia-folha-esquerda {
+  transform: translate(-30px, 70px) rotate(-16deg);
+}
+
+.rasgado .meia-folha-direita {
+  transform: translate(30px, 80px) rotate(18deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .chuva {
+    display: none;
+  }
+
+  .inclinavel,
+  .inclinavel.sombra-bilhete:hover {
+    transform: none;
+  }
+
   *,
   *::before,
   *::after {

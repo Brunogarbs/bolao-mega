@@ -20,8 +20,6 @@ public sealed class Jogo : Entidade
     public int[] Dezenas { get; private set; } = [];
     public string Chave { get; private set; } = null!;
 
-    /// <summary>Jogo importado de outro bolão com quantidade de dezenas diferente da modalidade.</summary>
-    public bool PrecisaDeAjuste { get; private set; }
     public Guid? CopiadoDeJogoId { get; private init; }
     public DateTimeOffset CriadoEm { get; private init; }
     public DateTimeOffset AtualizadoEm { get; private set; }
@@ -48,8 +46,11 @@ public sealed class Jogo : Entidade
     {
         var ordenadas = dezenas.Order().ToArray();
 
-        if (!MegaSena.QuantidadeDeDezenasPorJogoValida(ordenadas.Length))
-            throw new RegraDeNegocioException($"Um jogo deve ter entre {MegaSena.MinimoDezenasPorJogo} e {MegaSena.MaximoDezenasPorJogo} dezenas.");
+        if (!MegaSena.QuantidadeDeDezenasPorJogoValida(dezenasPorJogo))
+            throw new ArgumentOutOfRangeException(nameof(dezenasPorJogo));
+        // Um bolão só tem jogos de um tamanho.
+        if (ordenadas.Length != dezenasPorJogo)
+            throw new RegraDeNegocioException($"Todos os jogos deste bolão têm {dezenasPorJogo} dezenas.");
         if (ordenadas.Any(d => !MegaSena.DezenaValida(d)))
             throw new RegraDeNegocioException($"As dezenas devem estar entre {MegaSena.MenorDezena} e {MegaSena.MaiorDezena}.");
         if (ordenadas.Distinct().Count() != ordenadas.Length)
@@ -57,7 +58,6 @@ public sealed class Jogo : Entidade
 
         Dezenas = ordenadas;
         Chave = ChaveDoJogo.Gerar(ordenadas);
-        PrecisaDeAjuste = ordenadas.Length != dezenasPorJogo;
         AtualizadoEm = agora;
     }
 }

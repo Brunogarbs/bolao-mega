@@ -11,22 +11,22 @@ export function AceitarConvite() {
   const { carregando, erro, enviar } = useEnvio();
 
   async function aceitar() {
-    const grupo = await enviar(() => api<{ grupoId: string; nome: string }>(`invites/${encodeURIComponent(codigo)}/accept`, "POST"));
-    if (grupo) router.replace(`/grupos/${grupo.grupoId}`);
+    const aceito = await enviar(() => api<{ bolaoId: string; nome: string }>(`invites/${encodeURIComponent(codigo)}/accept`, "POST"));
+    if (aceito) router.replace(`/boloes/${aceito.bolaoId}`);
   }
 
   return (
     <Cartao className="mt-6 flex flex-col gap-4 text-center">
-      <h1 className="text-lg font-semibold">Você foi convidado para um grupo</h1>
-      <p className="text-sm text-suave">Ao entrar, você vê os bolões do grupo e pode participar deles.</p>
+      <h1 className="text-lg font-semibold">Você foi convidado para um bolão</h1>
+      <p className="text-sm text-suave">Ao entrar, você já participa: cadastra seus jogos e acompanha os de todo mundo.</p>
       {erro && <Aviso tom="erro">{erro.message}</Aviso>}
       {erro?.codigo === "convite_invalido" ? (
         <LinkBotao href="/" variante="secundario">
-          Ir para meus grupos
+          Ir para meus bolões
         </LinkBotao>
       ) : (
         <Botao onClick={aceitar} carregando={carregando}>
-          Entrar no grupo
+          Entrar no bolão
         </Botao>
       )}
     </Cartao>

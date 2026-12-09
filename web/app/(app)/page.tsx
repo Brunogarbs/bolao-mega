@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { MeusGrupos } from "./MeusGrupos";
+import { MeusBoloes } from "./MeusBoloes";
 
-export const metadata: Metadata = { title: "Meus grupos" };
+export const metadata: Metadata = { title: "Meus bolões" };
 
 export default function Inicio() {
-  return <MeusGrupos />;
+  return <MeusBoloes />;
 }

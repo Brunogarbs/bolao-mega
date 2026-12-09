@@ -16,17 +16,17 @@ public static class JogosEndpoints
     public sealed record ImportarJogosRequest(Guid[]? JogoIds);
 
     public sealed record JogoResponse(
-        Guid Id, int Numero, int[] Dezenas, string Chave, bool PrecisaDeAjuste,
+        Guid Id, int Numero, int[] Dezenas, string Chave,
         Guid ParticipacaoId, Guid AutorId, string AutorNome, Guid? CopiadoDeJogoId, DateTimeOffset CriadoEm);
     public sealed record MeuJogoResponse(
-        Guid JogoId, Guid BolaoId, string BolaoNome, string GrupoNome, Loteria Loteria, int Concurso, int Numero, int[] Dezenas);
+        Guid JogoId, Guid BolaoId, string BolaoNome, Loteria Loteria, int Concurso, int Numero, int[] Dezenas);
     public sealed record ImportacaoResponse(Guid JogoId, string Situacao, Guid? NovoJogoId);
 
     /// <summary>Situações de cada jogo na importação.</summary>
     public static class SituacaoDaImportacao
     {
         public const string Importado = "importado";
-        public const string PrecisaDeAjuste = "precisa_de_ajuste";
+        public const string OutroTamanho = "outro_tamanho";
         public const string Repetido = "repetido";
         public const string NaoEncontrado = "nao_encontrado";
     }
@@ -132,8 +132,8 @@ public static class JogosEndpoints
     }
 
     /// <summary>
-    /// Copia jogos do próprio usuário (de outros bolões, de qualquer grupo) para este bolão.
-    /// Jogos com outra quantidade de dezenas entram marcados para ajuste; repetidos são ignorados.
+    /// Copia jogos do próprio usuário (de outros bolões) para este bolão.
+    /// Só entram jogos com a quantidade de dezenas deste bolão; os de outro tamanho e os repetidos são ignorados.
     /// </summary>
     private static async Task<IResult> Importar(
         Guid id, ImportarJogosRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
@@ -174,6 +174,11 @@ public static class JogosEndpoints
                 resultado.Add(new(jogoId, SituacaoDaImportacao.NaoEncontrado, null));
                 continue;
             }
+            if (origem.Dezenas.Length != bolao.DezenasPorJogo)
+            {
+                resultado.Add(new(jogoId, SituacaoDaImportacao.OutroTamanho, null));
+                continue;
+            }
             if (!chaves.Add(origem.Chave))
             {
                 resultado.Add(new(jogoId, SituacaoDaImportacao.Repetido, null));
@@ -182,7 +187,7 @@ public static class JogosEndpoints
 
             var copia = new Jogo(id, participacaoId.Value, proximoNumero++, origem.Dezenas, bolao.DezenasPorJogo, agora, copiadoDeJogoId: origem.Id);
             db.Jogos.Add(copia);
-            resultado.Add(new(jogoId, copia.PrecisaDeAjuste ? SituacaoDaImportacao.PrecisaDeAjuste : SituacaoDaImportacao.Importado, copia.Id));
+            resultado.Add(new(jogoId, SituacaoDaImportacao.Importado, copia.Id));
         }
 
         await db.SaveChangesAsync(ct);
@@ -197,11 +202,10 @@ public static class JogosEndpoints
             .Where(p => p.UsuarioId == usuarioId && (excludePool == null || p.BolaoId != excludePool))
             .Join(db.Jogos, p => p.Id, j => j.ParticipacaoId, (p, j) => j)
             .Join(db.Boloes, j => j.BolaoId, b => b.Id, (j, b) => new { Jogo = j, Bolao = b })
-            .Join(db.Grupos, x => x.Bolao.GrupoId, g => g.Id, (x, g) => new { x.Jogo, x.Bolao, GrupoNome = g.Nome })
             .OrderByDescending(x => x.Jogo.CriadoEm)
             .Take(500)
             .Select(x => new MeuJogoResponse(
-                x.Jogo.Id, x.Bolao.Id, x.Bolao.Nome, x.GrupoNome, x.Bolao.Loteria, x.Bolao.Concurso, x.Jogo.Numero, x.Jogo.Dezenas))
+                x.Jogo.Id, x.Bolao.Id, x.Bolao.Nome, x.Bolao.Loteria, x.Bolao.Concurso, x.Jogo.Numero, x.Jogo.Dezenas))
             .ToListAsync(ct);
 
         return Results.Ok(jogos);
@@ -213,7 +217,7 @@ public static class JogosEndpoints
             .Where(filtro)
             .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { Jogo = j, p.UsuarioId })
             .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new JogoResponse(
-                x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.Chave, x.Jogo.PrecisaDeAjuste,
+                x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.Chave,
                 x.Jogo.ParticipacaoId, u.Id, u.Nome, x.Jogo.CopiadoDeJogoId, x.Jogo.CriadoEm));
 
     private static Task<JogoResponse> ObterAsync(BolaoDbContext db, Guid jogoId, CancellationToken ct) =>
@@ -225,10 +229,10 @@ public static class JogosEndpoints
     private static Task<bool> EhAutorAsync(BolaoDbContext db, Jogo jogo, Guid usuarioId, CancellationToken ct) =>
         db.Participacoes.AnyAsync(p => p.Id == jogo.ParticipacaoId && p.UsuarioId == usuarioId, ct);
 
-    private static async Task<HashSet<string>> ChavesDoBolaoAsync(BolaoDbContext db, Guid bolaoId, Guid? excetoJogoId, CancellationToken ct) =>
+    internal static async Task<HashSet<string>> ChavesDoBolaoAsync(BolaoDbContext db, Guid bolaoId, Guid? excetoJogoId, CancellationToken ct) =>
         (await db.Jogos.Where(j => j.BolaoId == bolaoId && j.Id != excetoJogoId).Select(j => j.Chave).ToListAsync(ct)).ToHashSet();
 
-    private static async Task<int> ProximoNumeroAsync(BolaoDbContext db, Guid bolaoId, CancellationToken ct) =>
+    internal static async Task<int> ProximoNumeroAsync(BolaoDbContext db, Guid bolaoId, CancellationToken ct) =>
         (await db.Jogos.Where(j => j.BolaoId == bolaoId).MaxAsync(j => (int?)j.Numero, ct) ?? 0) + 1;
 
     /// <summary>
@@ -257,7 +261,7 @@ public static class JogosEndpoints
         }
     }
 
-    private static IResult JogoInvalido(IEnumerable<ErroDeJogo> erros) =>
+    internal static IResult JogoInvalido(IEnumerable<ErroDeJogo> erros) =>
         Problemas.Erro(StatusCodes.Status422UnprocessableEntity, "jogo_invalido", "O jogo não pôde ser salvo.",
             new Dictionary<string, object?> { ["erros"] = erros.Select(e => e.ToString()).ToArray() });
 }

@@ -11,8 +11,8 @@ public sealed record BolaoComPapel(BolaoDoGrupo Bolao, Papel Papel)
 }
 
 /// <summary>
-/// Verificações de acesso. Quem não é membro do grupo recebe 404 (não 403), para não revelar
-/// que o grupo ou o bolão existe.
+/// Verificações de acesso. Quem não é membro do bolão recebe 404 (não 403), para não revelar
+/// que o bolão existe.
 /// </summary>
 public sealed class Acesso(BolaoDbContext db)
 {
@@ -36,5 +36,5 @@ public sealed class Acesso(BolaoDbContext db)
 
     public static IResult BolaoNaoEncontrado() => Problemas.NaoEncontrado("Bolão não encontrado.");
 
-    public static IResult SomenteOrganizador() => Problemas.SemPermissao("Somente o dono ou um admin do grupo pode fazer isso.");
+    public static IResult SomenteOrganizador() => Problemas.SemPermissao("Somente o dono ou um admin do bolão pode fazer isso.");
 }
