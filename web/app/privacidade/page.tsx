@@ -19,6 +19,7 @@ export default function PaginaPrivacidade() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Da sua conta: nome, nome de usuário, e-mail e senha. A senha fica embaralhada (hash); ninguém consegue lê-la.</li>
           <li>Dos convites: quem convidou quem. O e-mail de quem ainda não tem conta serve só para enviar o convite e não vai para o banco de dados.</li>
+          <li>Dos pedidos para entrar em um bolão: quem pediu, quando e qual foi a resposta.</li>
           <li>Dos bolões: quem participa, os jogos, se cada pessoa pagou e quando, e a divisão do prêmio.</li>
         </ul>
         <p>O app não guarda dinheiro nem dados de cartão ou banco. As planilhas que você importa são lidas e descartadas.</p>
@@ -32,6 +33,11 @@ export default function PaginaPrivacidade() {
         <p>
           Quem você convida vê seu nome. As pessoas do mesmo bolão veem seu nome, seu usuário, seus jogos e se você já pagou. Seu e-mail não aparece para elas. Quem administra o site
           tem acesso técnico ao banco de dados.
+        </p>
+        <p>
+          Quem cria um bolão pode deixá-lo aparecer na busca: aí qualquer pessoa com conta vê o nome do bolão, o valor, os prazos, quantas pessoas há e o nome de quem criou.
+          Quem tem o código do bolão vê o mesmo, ainda que ele não apareça na busca. Os jogos e as outras pessoas só aparecem para quem está no bolão. Se você pede para
+          entrar, os organizadores veem seu nome e seu usuário, e quem criou o bolão recebe um e-mail com seu primeiro nome.
         </p>
       </Secao>
 

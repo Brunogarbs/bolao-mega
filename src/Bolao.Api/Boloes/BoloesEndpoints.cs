@@ -23,7 +23,8 @@ public static class BoloesEndpoints
         decimal? ValorPorPessoa,
         DateTimeOffset? PrazoParaJogos,
         DateTimeOffset? PrazoParaPagamento,
-        decimal? PrecoDaApostaSimples);
+        decimal? PrecoDaApostaSimples,
+        bool? ApareceNaBusca);
     public sealed record MarcarPagamentoRequest(bool? Pago);
     public sealed record InformarPremioRequest(decimal? Valor);
     public sealed record MarcarRecebimentoRequest(bool? Recebeu);
@@ -34,7 +35,7 @@ public static class BoloesEndpoints
         Guid Id, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo, decimal ValorPorPessoa,
         DateTimeOffset PrazoParaJogos, Papel MeuPapel, int Participantes, int JogosCadastrados);
     public sealed record BolaoResponse(
-        Guid Id, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo,
+        Guid Id, string Codigo, bool ApareceNaBusca, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo,
         decimal PrecoDaApostaSimples, decimal PrecoPorJogo, decimal ValorPorPessoa,
         DateTimeOffset PrazoParaJogos, DateTimeOffset PrazoParaPagamento, bool AceitaJogos,
         Papel MeuPapel, bool PossoExcluir, Guid? MinhaParticipacaoId,
@@ -104,7 +105,7 @@ public static class BoloesEndpoints
         var bolao = BolaoDoGrupo.Criar(
             grupo.Id, req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value,
             precoDaApostaSimples.Value, req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
-            usuarioId, agora);
+            usuarioId, agora, req.ApareceNaBusca ?? false);
         db.Grupos.Add(grupo);
         db.Boloes.Add(bolao);
         await db.SaveChangesAsync(ct);
@@ -133,7 +134,8 @@ public static class BoloesEndpoints
 
         var dados = new DadosDoBolao(
             req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value, precoDaApostaSimples.Value,
-            req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value);
+            req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
+            req.ApareceNaBusca ?? bolao.ApareceNaBusca);
         bolao.Editar(
             dados,
             temJogos: await db.Jogos.AnyAsync(j => j.BolaoId == id, ct),
@@ -208,7 +210,7 @@ public static class BoloesEndpoints
         var capacidade = CapacidadeDoBolao.Calcular(arrecadado, bolao.PrecoPorJogo);
 
         return Results.Ok(new BolaoResponse(
-            bolao.Id, bolao.Nome, bolao.Loteria, bolao.Concurso, bolao.DezenasPorJogo,
+            bolao.Id, bolao.Codigo, bolao.ApareceNaBusca, bolao.Nome, bolao.Loteria, bolao.Concurso, bolao.DezenasPorJogo,
             bolao.PrecoDaApostaSimples, bolao.PrecoPorJogo, bolao.ValorPorPessoa,
             bolao.PrazoParaJogos, bolao.PrazoParaPagamento, bolao.AceitaJogos(relogio.GetUtcNow()),
             acessoAoBolao.Papel, bolao.PodeSerExcluidoPor(usuarioId), participantes.FirstOrDefault(p => p.UsuarioId == usuarioId)?.Id,

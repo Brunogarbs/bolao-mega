@@ -55,3 +55,22 @@ internal sealed class ConviteConfig : IEntityTypeConfiguration<Convite>
         builder.HasIndex(c => new { c.CriadoPorId, c.CriadoEm });
     }
 }
+
+internal sealed class PedidoDeEntradaConfig : IEntityTypeConfiguration<PedidoDeEntrada>
+{
+    public void Configure(EntityTypeBuilder<PedidoDeEntrada> builder)
+    {
+        builder.ToTable("pedidos_de_entrada");
+        builder.ConfigurarEntidade();
+        // Dois organizadores respondendo, ou a pessoa desistindo, ao mesmo tempo: só o primeiro vale.
+        builder.Property(p => p.Situacao).ComoTexto().IsConcurrencyToken();
+
+        builder.HasOne<Grupo>().WithMany().HasForeignKey(p => p.GrupoId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(p => p.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(p => p.RespondidoPorId).OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(p => new { p.GrupoId, p.UsuarioId }).IsUnique().HasFilter("situacao = 'Pendente'");
+        // Meus pedidos e o limite diário.
+        builder.HasIndex(p => new { p.UsuarioId, p.PedidoEm });
+    }
+}

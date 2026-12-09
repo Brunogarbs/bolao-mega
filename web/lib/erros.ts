@@ -51,6 +51,7 @@ export function erroDaResposta(status: number, corpo: unknown): ErroDaApi {
   if (errosDeJogo.length > 0) mensagem = errosDeJogo.map(mensagemDeErroDeJogo).join(" ");
   else if (!mensagem && campos.geral?.length) mensagem = campos.geral.join(" ");
   else if (!mensagem && Object.keys(campos).length > 0) mensagem = "Confira os campos destacados.";
+  if (!mensagem && status === 429) mensagem = "Muitas tentativas em pouco tempo. Espere um minuto e tente de novo.";
   if (!mensagem) mensagem = status >= 500 ? "Algo deu errado no servidor. Tente de novo." : "Não foi possível concluir a operação.";
 
   return new ErroDaApi(status, problema.codigo, mensagem, campos, errosDeJogo);

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { apostasSimples, combinacoes } from "@/lib/combinatoria";
-import { digitarMoeda, formatarDezena, formatarMoeda, tempoRestante } from "@/lib/formatos";
+import { digitarMoeda, formatarCodigo, formatarDezena, formatarMoeda, tempoRestante } from "@/lib/formatos";
+
+it("Codigo_do_bolao_sai_em_dois_blocos", () => {
+  expect(formatarCodigo("4F9A12BC")).toBe("4F9A-12BC");
+});
 
 describe("digitarMoeda", () => {
   it.each([

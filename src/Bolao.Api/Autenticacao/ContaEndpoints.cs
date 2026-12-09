@@ -54,6 +54,7 @@ public static class ContaEndpoints
 
         db.Boloes.RemoveRange(criados);
         db.Grupos.RemoveRange(await db.Grupos.Where(g => grupoIds.Contains(g.Id)).ToListAsync(ct));
+        db.PedidosDeEntrada.RemoveRange(await db.PedidosDeEntrada.Where(p => p.UsuarioId == usuario.Id).ToListAsync(ct));
         usuario.Anonimizar(relogio.GetUtcNow());
         // Grava tudo de uma vez: o Identity usa este mesmo contexto.
         var resultado = await usuarios.UpdateAsync(usuario);

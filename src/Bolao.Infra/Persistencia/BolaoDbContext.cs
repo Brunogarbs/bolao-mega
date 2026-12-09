@@ -22,6 +22,7 @@ public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
     public DbSet<Grupo> Grupos => Set<Grupo>();
     public DbSet<MembroDoGrupo> MembrosDoGrupo => Set<MembroDoGrupo>();
     public DbSet<Convite> Convites => Set<Convite>();
+    public DbSet<PedidoDeEntrada> PedidosDeEntrada => Set<PedidoDeEntrada>();
     public DbSet<BolaoDoGrupo> Boloes => Set<BolaoDoGrupo>();
     public DbSet<Participacao> Participacoes => Set<Participacao>();
     public DbSet<Jogo> Jogos => Set<Jogo>();

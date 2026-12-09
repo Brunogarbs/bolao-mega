@@ -28,6 +28,20 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("ApareceNaBusca")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("aparece_na_busca");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("codigo")
+                        .HasDefaultValueSql("upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))");
+
                     b.Property<int>("Concurso")
                         .HasColumnType("integer")
                         .HasColumnName("concurso");
@@ -60,6 +74,14 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nome");
 
+                    b.Property<string>("NomeDeBusca")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("")
+                        .HasColumnName("nome_de_busca");
+
                     b.Property<DateTimeOffset>("PrazoParaJogos")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("prazo_para_jogos");
@@ -89,6 +111,10 @@ namespace Bolao.Infra.Persistencia.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_boloes");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_boloes_codigo");
 
                     b.HasIndex("CriadoPorId")
                         .HasDatabaseName("ix_boloes_criado_por_id");
@@ -287,6 +313,56 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasDatabaseName("ix_membros_do_grupo_grupo_id_usuario_id");
 
                     b.ToTable("membros_do_grupo", (string)null);
+                });
+
+            modelBuilder.Entity("Bolao.Domain.Grupos.PedidoDeEntrada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("GrupoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<DateTimeOffset>("PedidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pedido_em");
+
+                    b.Property<DateTimeOffset?>("RespondidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondido_em");
+
+                    b.Property<Guid?>("RespondidoPorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("respondido_por_id");
+
+                    b.Property<string>("Situacao")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pedidos_de_entrada");
+
+                    b.HasIndex("RespondidoPorId")
+                        .HasDatabaseName("ix_pedidos_de_entrada_respondido_por_id");
+
+                    b.HasIndex("GrupoId", "UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pedidos_de_entrada_grupo_id_usuario_id")
+                        .HasFilter("situacao = 'Pendente'");
+
+                    b.HasIndex("UsuarioId", "PedidoEm")
+                        .HasDatabaseName("ix_pedidos_de_entrada_usuario_id_pedido_em");
+
+                    b.ToTable("pedidos_de_entrada", (string)null);
                 });
 
             modelBuilder.Entity("Bolao.Domain.Jogos.Jogo", b =>
@@ -858,6 +934,29 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_membros_do_grupo_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Bolao.Domain.Grupos.PedidoDeEntrada", b =>
+                {
+                    b.HasOne("Bolao.Domain.Grupos.Grupo", null)
+                        .WithMany()
+                        .HasForeignKey("GrupoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pedidos_de_entrada_grupos_grupo_id");
+
+                    b.HasOne("Bolao.Infra.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RespondidoPorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_pedidos_de_entrada_usuarios_respondido_por_id");
+
+                    b.HasOne("Bolao.Infra.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pedidos_de_entrada_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("Bolao.Domain.Jogos.Jogo", b =>

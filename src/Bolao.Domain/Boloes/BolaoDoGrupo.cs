@@ -1,4 +1,5 @@
 using Bolao.Domain.Comum;
+using Bolao.Domain.Importacao;
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Domain.Pagamentos;
@@ -19,6 +20,16 @@ public sealed class BolaoDoGrupo : Entidade
     public decimal ValorPorPessoa { get; private set; }
     public DateTimeOffset PrazoParaJogos { get; private set; }
     public DateTimeOffset PrazoParaPagamento { get; private set; }
+
+    /// <summary>Código curto para achar o bolão na busca. Gerado pelo banco (aleatório e único); não dá acesso, só deixa pedir.</summary>
+    public string Codigo { get; private init; } = null!;
+
+    /// <summary>O organizador deixa qualquer pessoa com conta achar o bolão pelo nome.</summary>
+    public bool ApareceNaBusca { get; private set; }
+
+    /// <summary>Nome sem acentos nem maiúsculas, para a busca.</summary>
+    public string NomeDeBusca { get; private set; } = "";
+
     public Guid CriadoPorId { get; private init; }
     public DateTimeOffset CriadoEm { get; private init; }
 
@@ -41,14 +52,15 @@ public sealed class BolaoDoGrupo : Entidade
         DateTimeOffset prazoParaJogos,
         DateTimeOffset prazoParaPagamento,
         Guid criadoPorId,
-        DateTimeOffset agora)
+        DateTimeOffset agora,
+        bool apareceNaBusca = false)
     {
         if (prazoParaJogos <= agora || prazoParaPagamento <= agora)
             throw new RegraDeNegocioException("Os prazos devem ser no futuro.");
 
         var bolao = new BolaoDoGrupo { GrupoId = grupoId, CriadoPorId = criadoPorId, CriadoEm = agora };
         bolao.Definir(new DadosDoBolao(
-            nome, loteria, concurso, dezenasPorJogo, precoDaApostaSimples, valorPorPessoa, prazoParaJogos, prazoParaPagamento));
+            nome, loteria, concurso, dezenasPorJogo, precoDaApostaSimples, valorPorPessoa, prazoParaJogos, prazoParaPagamento, apareceNaBusca));
         return bolao;
     }
 
@@ -88,6 +100,8 @@ public sealed class BolaoDoGrupo : Entidade
         Arrecadacao.GarantirValorPorPessoa(dados.ValorPorPessoa);
 
         Nome = nome;
+        NomeDeBusca = BuscaDeNome.Normalizar(nome);
+        ApareceNaBusca = dados.ApareceNaBusca;
         Loteria = dados.Loteria;
         Concurso = dados.Concurso;
         DezenasPorJogo = dados.DezenasPorJogo;

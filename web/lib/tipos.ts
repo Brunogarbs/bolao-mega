@@ -50,6 +50,42 @@ export interface ConviteRecebido {
   expiraEm: string;
 }
 
+/** Bolão achado na busca (GET /pools/search). */
+export interface BolaoEncontrado {
+  codigo: string;
+  nome: string;
+  loteria: Loteria;
+  concurso: number;
+  dezenasPorJogo: number;
+  valorPorPessoa: number;
+  prazoParaPagamento: string;
+  soAcompanha: boolean;
+  pessoas: number;
+  organizador: string;
+  situacao: "Nenhuma" | "NoBolao" | "Pendente" | "Recusado";
+  bolaoId: string | null;
+  podePedirEm: string | null;
+}
+
+/** Alguém quer entrar em um bolão que organizo (GET /join-requests). */
+export interface PedidoParaAprovar {
+  id: string;
+  bolaoId: string;
+  bolao: string;
+  nome: string;
+  usuario: string;
+  pedidoEm: string;
+}
+
+/** Pedido meu ainda sem resposta (GET /me/join-requests). */
+export interface MeuPedido {
+  id: string;
+  bolao: string;
+  loteria: Loteria;
+  concurso: number;
+  pedidoEm: string;
+}
+
 export interface Participante {
   participacaoId: string;
   usuarioId: string;
@@ -60,6 +96,8 @@ export interface Participante {
 
 export interface Bolao {
   id: string;
+  codigo: string;
+  apareceNaBusca: boolean;
   nome: string;
   loteria: Loteria;
   concurso: number;

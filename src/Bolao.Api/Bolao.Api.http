@@ -54,6 +54,21 @@ Content-Type: application/json
 
 { "destinatario": "@beto" }
 
+### Buscar bolão pelo código ou nome
+GET {{base}}/pools/search?q=virada
+Authorization: Bearer {{token}}
+
+### Pedir para entrar
+POST {{base}}/join-requests
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "codigo": "4F9A-12BC" }
+
+### Pedidos para eu aprovar (aprovar: POST /join-requests/{id}/approve; recusar: /reject)
+GET {{base}}/join-requests
+Authorization: Bearer {{token}}
+
 ### Convites que recebi
 GET {{base}}/me/invites
 Authorization: Bearer {{token}}

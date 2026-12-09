@@ -19,7 +19,7 @@ export function EditarBolao() {
   if (!podeOrganizar(bolao.meuPapel)) return <Aviso tom="info">Só quem organiza o bolão pode editar os dados.</Aviso>;
 
   // Os dados mudaram no servidor (salvos aqui ou por outro organizador): recomeça do que vale agora.
-  const versao = [bolao.nome, bolao.loteria, bolao.concurso, bolao.dezenasPorJogo, bolao.valorPorPessoa, bolao.prazoParaJogos, bolao.prazoParaPagamento].join("|");
+  const versao = [bolao.nome, bolao.loteria, bolao.concurso, bolao.dezenasPorJogo, bolao.valorPorPessoa, bolao.prazoParaJogos, bolao.prazoParaPagamento, bolao.apareceNaBusca].join("|");
 
   return (
     <FormularioDeBolao

@@ -53,14 +53,26 @@ public class BolaoDoGrupoTests
         Assert.False(bolao.PodeSerExcluidoPor(Guid.NewGuid()));
     }
 
+    [Fact]
+    public void Nome_de_busca_acompanha_o_nome_sem_acentos()
+    {
+        var bolao = Criar(nome: "Bolão da  Família");
+        Assert.Equal("bolao da familia", bolao.NomeDeBusca);
+        Assert.False(bolao.ApareceNaBusca);
+
+        bolao.Editar(Dados(bolao) with { Nome = "Virada Ótima" }, temJogos: false, temPagantes: false, temResultado: false, Agora);
+
+        Assert.Equal("virada otima", bolao.NomeDeBusca);
+    }
+
     private static DadosDoBolao Dados(BolaoDoGrupo b) => new(
-        b.Nome, b.Loteria, b.Concurso, b.DezenasPorJogo, b.PrecoDaApostaSimples, b.ValorPorPessoa, b.PrazoParaJogos, b.PrazoParaPagamento);
+        b.Nome, b.Loteria, b.Concurso, b.DezenasPorJogo, b.PrecoDaApostaSimples, b.ValorPorPessoa, b.PrazoParaJogos, b.PrazoParaPagamento, b.ApareceNaBusca);
 
     [Fact]
     public void Editar_sem_travas_muda_tudo()
     {
         var bolao = Criar();
-        var novos = new DadosDoBolao("Outro", Loteria.MegaSena, 3000, 6, 7m, 20m, Prazo.AddDays(1), Prazo.AddDays(2));
+        var novos = new DadosDoBolao("Outro", Loteria.MegaSena, 3000, 6, 7m, 20m, Prazo.AddDays(1), Prazo.AddDays(2), ApareceNaBusca: true);
 
         bolao.Editar(novos, temJogos: false, temPagantes: false, temResultado: false, Agora);
 

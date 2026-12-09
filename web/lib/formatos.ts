@@ -13,6 +13,9 @@ export const formatarData = (isoData: string) => data.format(new Date(`${isoData
 
 export const formatarDezena = (dezena: number) => dezena.toString().padStart(2, "0");
 
+/** Código do bolão em dois blocos, mais fácil de ditar. A busca aceita com ou sem o hífen. */
+export const formatarCodigo = (codigo: string) => `${codigo.slice(0, 4)}-${codigo.slice(4)}`;
+
 export const NOMES_DAS_LOTERIAS = { MegaSena: "Mega-Sena", MegaDaVirada: "Mega da Virada" } as const;
 
 /** Valor de <input type="datetime-local"> (horário local do aparelho) para ISO com fuso. */

@@ -2,12 +2,13 @@
 
 import { useParams } from "next/navigation";
 import { api, useApi } from "@/lib/api";
-import { formatarDataHora, formatarMoeda, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
+import { formatarCodigo, formatarDataHora, formatarMoeda, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { ContagemRegressiva } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
+import { PedidosParaAprovar } from "@/components/PedidosParaAprovar";
 import { Aviso, Botao, Carregando, Cartao, Linha, LinkBotao, TituloDoCartao } from "@/components/ui";
 import { Convidar } from "./Convidar";
 import { ExcluirBolao } from "./ExcluirBolao";
@@ -33,6 +34,8 @@ export function ResumoDoBolao() {
   return (
     <div className="flex flex-col gap-4">
       {bolao.aceitaJogos && <ContagemRegressiva ate={bolao.prazoParaJogos} rotulo="Jogos fecham em" />}
+
+      {organiza && <PedidosParaAprovar bolaoId={id} />}
 
       {!minha ? (
         <Cartao className="flex flex-col gap-3">
@@ -69,6 +72,9 @@ export function ResumoDoBolao() {
           <Linha rotulo="Loteria">{NOMES_DAS_LOTERIAS[bolao.loteria]}</Linha>
           <Linha rotulo="Concurso" forte>
             {bolao.concurso}
+          </Linha>
+          <Linha rotulo="Código">
+            <span className="font-mono">{formatarCodigo(bolao.codigo)}</span>
           </Linha>
           <Linha rotulo="Dezenas por jogo">{bolao.dezenasPorJogo}</Linha>
           <Linha rotulo="Valor por pessoa">{formatarMoeda(bolao.valorPorPessoa)}</Linha>

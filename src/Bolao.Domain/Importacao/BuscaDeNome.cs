@@ -23,6 +23,9 @@ public static class BuscaDeNome
         return parecidos.Length == 1 ? parecidos[0].Pessoa : null;
     }
 
+    /// <summary>Sem acentos, maiúsculas nem espaços sobrando, para comparar ou procurar um pedaço.</summary>
+    public static string Normalizar(string texto) => string.Join(' ', Palavras(texto));
+
     private static bool ComecaIgual(string[] a, string[] b)
     {
         var menor = Math.Min(a.Length, b.Length);

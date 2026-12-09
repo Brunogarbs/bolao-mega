@@ -32,6 +32,7 @@ export interface DadosDoBolao {
   valorPorPessoa: number | null;
   prazoParaJogos: string | null;
   prazoParaPagamento: string | null;
+  apareceNaBusca: boolean;
 }
 
 /** Cria (sem `bolao`) ou edita. O que já foi combinado aparece travado; quem garante é a Api. */
@@ -55,6 +56,7 @@ export function FormularioDeBolao({
   const [valor, setValor] = useState<number | null>(bolao?.valorPorPessoa ?? 50);
   const [prazoParaPagamento, setPrazoParaPagamento] = useState(() => (bolao ? paraInputDataHora(new Date(bolao.prazoParaPagamento)) : emDias(2, 12)));
   const [prazoParaJogos, setPrazoParaJogos] = useState(() => (bolao ? paraInputDataHora(new Date(bolao.prazoParaJogos)) : emDias(2, 18)));
+  const [apareceNaBusca, setApareceNaBusca] = useState(bolao?.apareceNaBusca ?? false);
   const temJogos = (bolao?.jogosCadastrados ?? 0) > 0;
   const temPagantes = (bolao?.pagantes ?? 0) > 0;
   const { carregando, erro, enviar } = useEnvio();
@@ -70,6 +72,7 @@ export function FormularioDeBolao({
         valorPorPessoa: valor,
         prazoParaJogos: prazoParaEnviar(prazoParaJogos, bolao?.prazoParaJogos),
         prazoParaPagamento: prazoParaEnviar(prazoParaPagamento, bolao?.prazoParaPagamento),
+        apareceNaBusca,
       }),
     );
   }
@@ -158,6 +161,20 @@ export function FormularioDeBolao({
             erro={erro?.campo("prazoParaJogos")}
             ajuda="Depois disso ninguém cadastra nem altera jogos. Deixe tempo para registrar as apostas na lotérica."
           />
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-borda p-3">
+            <input
+              type="checkbox"
+              checked={apareceNaBusca}
+              onChange={(e) => setApareceNaBusca(e.target.checked)}
+              className="mt-0.5 size-5 shrink-0 accent-marca-600"
+            />
+            <span className="text-sm">
+              <span className="block font-semibold">Aparecer na busca pelo nome</span>
+              <span className="text-suave">
+                Qualquer pessoa com conta vê o nome do bolão, o seu nome e o valor, e pode pedir para entrar. Só entra quem um organizador aprovar.
+              </span>
+            </span>
+          </label>
           {semCampos && <Aviso tom="erro">{erro.message}</Aviso>}
           <div className="flex gap-2">
             <Botao type="submit" className="flex-1" carregando={carregando}>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { formatarDataHora } from "@/lib/formatos";
+import { formatarCodigo, formatarDataHora } from "@/lib/formatos";
 import type { Bolao, Convite } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
@@ -56,6 +56,12 @@ export function Convidar({ bolao }: { bolao: Bolao }) {
           </Botao>
         </div>
       )}
+      <div className="picote my-5" />
+      <p className="text-sm text-suave">
+        Ou passe o código <strong className="font-mono whitespace-nowrap text-texto">{formatarCodigo(bolao.codigo)}</strong>: a pessoa acha o bolão em
+        “Buscar bolão”, pede para entrar e você aprova.
+        {!bolao.apareceNaBusca && " Pelo nome, este bolão não aparece na busca; dá para mudar em Editar."}
+      </p>
     </Cartao>
   );
 }

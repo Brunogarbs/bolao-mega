@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
 using Bolao.Domain.Grupos;
-using Bolao.Domain.Participacoes;
 using Bolao.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -54,10 +53,7 @@ public static class PessoasEndpoints
         return Results.Created(link, new ConviteResponse(codigo, link, convite.ExpiraEm!.Value));
     }
 
-    /// <summary>
-    /// Entra no bolão pelo convite, já como participante. Depois do prazo de pagamento a pessoa
-    /// só acompanha (vê tudo, mas não joga). Idempotente.
-    /// </summary>
+    /// <summary>Entra no bolão pelo convite (ver <see cref="EntradaNoBolao"/>). Idempotente.</summary>
     private static async Task<IResult> AceitarConvite(
         string codigo, ClaimsPrincipal principal, BolaoDbContext db, TimeProvider relogio, CancellationToken ct)
     {
@@ -70,15 +66,11 @@ public static class PessoasEndpoints
         if (bolao is null)
             return Problemas.Erro(StatusCodes.Status404NotFound, "convite_invalido", "Convite inválido ou expirado. Peça um novo link ao organizador.");
 
-        var grupo = await db.Grupos.Include(g => g.Membros).SingleAsync(g => g.Id == bolao.GrupoId, ct);
-        grupo.AdicionarMembro(usuarioId, agora);
-
-        var participando = await db.Participacoes.AnyAsync(p => p.BolaoId == bolao.Id && p.UsuarioId == usuarioId, ct);
-        if (!participando && agora < bolao.PrazoParaPagamento)
-        {
-            db.Participacoes.Add(new Participacao(bolao.Id, usuarioId, agora));
-            participando = true;
-        }
+        var participando = await EntradaNoBolao.EntrarAsync(db, bolao, usuarioId, agora, ct);
+        // Se também tinha pedido para entrar, não há mais o que responder.
+        var pedido = await db.PedidosDeEntrada.SingleOrDefaultAsync(
+            p => p.GrupoId == bolao.GrupoId && p.UsuarioId == usuarioId && p.Situacao == SituacaoDoPedido.Pendente, ct);
+        pedido?.Cancelar(agora);
         await db.SaveChangesAsync(ct);
 
         return Results.Ok(new ConviteAceitoResponse(bolao.Id, bolao.Nome, participando));

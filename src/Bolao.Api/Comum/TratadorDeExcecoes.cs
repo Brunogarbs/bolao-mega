@@ -25,7 +25,7 @@ public sealed class TratadorDeExcecoes(IProblemDetailsService problemDetails) : 
                 (StatusCodes.Status422UnprocessableEntity, "jogo_invalido", "Já existe um jogo com essas dezenas neste bolão.",
                     new[] { nameof(ErroDeJogo.JogoRepetidoNoBolao) }),
 
-            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
+            DbUpdateConcurrencyException or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
                 (StatusCodes.Status409Conflict, "conflito", "Outra operação alterou estes dados ao mesmo tempo. Tente novamente.", null),
 
             _ => null,

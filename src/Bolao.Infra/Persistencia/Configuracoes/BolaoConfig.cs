@@ -26,6 +26,13 @@ internal sealed class BolaoConfig : IEntityTypeConfiguration<BolaoDoGrupo>
         builder.Property(b => b.PrecoDaApostaSimples).HasPrecision(10, 2);
         builder.Ignore(b => b.PrecoPorJogo);
 
+        // Padrões no banco: dão código aos bolões antigos e deixam a versão anterior da Api criar bolão durante a troca.
+        builder.Property(b => b.Codigo).HasMaxLength(8).IsRequired()
+            .HasDefaultValueSql("upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))");
+        builder.Property(b => b.NomeDeBusca).HasMaxLength(BolaoDoGrupo.TamanhoMaximoDoNome).IsRequired().HasDefaultValue("");
+        builder.Property(b => b.ApareceNaBusca).HasDefaultValue(false);
+        builder.HasIndex(b => b.Codigo).IsUnique();
+
         // Um para um: cada bolão tem as próprias pessoas.
         builder.HasOne<Grupo>().WithOne().HasForeignKey<BolaoDoGrupo>(b => b.GrupoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Usuario>().WithMany().HasForeignKey(b => b.CriadoPorId).OnDelete(DeleteBehavior.Restrict);

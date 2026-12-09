@@ -60,6 +60,7 @@ app.MapAutenticacao();
 app.MapConta();
 app.MapPessoas();
 app.MapConvitesPorEmail();
+app.MapBusca();
 app.MapBoloes();
 app.MapJogos();
 app.MapPlanilhaDeJogos();

@@ -11,4 +11,5 @@ public sealed record DadosDoBolao(
     decimal PrecoDaApostaSimples,
     decimal ValorPorPessoa,
     DateTimeOffset PrazoParaJogos,
-    DateTimeOffset PrazoParaPagamento);
+    DateTimeOffset PrazoParaPagamento,
+    bool ApareceNaBusca = false);
