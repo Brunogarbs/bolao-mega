@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const COOKIE_DA_SESSAO = "bolao_sessao";
 
 /** Telas abertas a quem não está logado. */
-const PUBLICAS = ["/entrar", "/cadastro", "/confirmar-email", "/esqueci-senha", "/redefinir-senha"];
+const PUBLICAS = ["/entrar", "/cadastro", "/confirmar-email", "/esqueci-senha", "/redefinir-senha", "/privacidade"];
 
 /**
  * Checagem otimista: sem cookie de sessão, manda para o login guardando o destino (ex.: link de convite).

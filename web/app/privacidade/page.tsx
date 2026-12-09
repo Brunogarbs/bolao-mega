@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import { Marca } from "@/components/Marca";
+
+export const metadata: Metadata = { title: "Privacidade" };
+
+/** Aberta a todos. Ao mudar o que o app guarda ou por onde os dados passam, atualize o texto e a data. */
+const ATUALIZADA_EM = "9 de dezembro de 2026";
+
+export default function PaginaPrivacidade() {
+  // Lido no build: trocar a variável exige publicar de novo.
+  const contato = process.env.CONTATO_PRIVACIDADE;
+  return (
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+      <Marca />
+      <h1 className="mt-6 text-2xl font-extrabold">Privacidade</h1>
+      <p className="text-sm text-suave">Atualizada em {ATUALIZADA_EM}</p>
+
+      <Secao titulo="O que guardamos">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Da sua conta: nome, nome de usuário, e-mail e senha. A senha fica embaralhada (hash); ninguém consegue lê-la.</li>
+          <li>Dos bolões: quem participa, os jogos, se cada pessoa pagou e quando, e a divisão do prêmio.</li>
+        </ul>
+        <p>O app não guarda dinheiro nem dados de cartão ou banco. As planilhas que você importa são lidas e descartadas.</p>
+      </Secao>
+
+      <Secao titulo="Para que usamos">
+        <p>Só para o app funcionar: entrar na conta, organizar o bolão, confirmar seu e-mail e trocar a senha. Não há anúncios, e não vendemos dados.</p>
+      </Secao>
+
+      <Secao titulo="Quem vê">
+        <p>
+          As pessoas do mesmo bolão veem seu nome, seu usuário, seus jogos e se você já pagou. Seu e-mail não aparece para elas. Quem administra o site
+          tem acesso técnico ao banco de dados.
+        </p>
+      </Secao>
+
+      <Secao titulo="Por onde os dados passam">
+        <p>O site usa a Vercel, o servidor e o banco de dados ficam no Render e os e-mails saem pelo Google. Esses serviços ficam nos Estados Unidos.</p>
+      </Secao>
+
+      <Secao titulo="Cookies">
+        <p>Um só, para manter você conectado. Não há cookies de rastreamento. A escolha de tema claro ou escuro fica no seu aparelho.</p>
+      </Secao>
+
+      <Secao titulo="Seus direitos">
+        <p>
+          Você pode ver seus dados e excluir a conta a qualquer momento em “Minha conta”. Seu nome, usuário e e-mail são apagados na hora; seus jogos em
+          bolões de outras pessoas continuam lá sem o seu nome. Cópias de segurança são apagadas depois, no ciclo normal do provedor.
+        </p>
+        <p>
+          Para corrigir um dado ou tirar dúvidas, {contato ? <>escreva para <a href={`mailto:${contato}`} className="font-semibold text-marca-700 underline dark:text-marca-300">{contato}</a>.</> : "fale com quem convidou você para o bolão."}
+        </p>
+      </Secao>
+    </main>
+  );
+}
+
+function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-6 flex flex-col gap-2 leading-relaxed">
+      <h2 className="text-lg font-bold">{titulo}</h2>
+      {children}
+    </section>
+  );
+}

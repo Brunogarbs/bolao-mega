@@ -10,6 +10,13 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// "dotnet Bolao.Api.dll --migrar": atualiza o banco e sai. Roda a cada publicação, antes da versão nova entrar no ar.
+if (args.Contains("--migrar"))
+{
+    await MigracaoDoBanco.ExecutarAsync(builder.Configuration);
+    return;
+}
+
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<EsquemaBearerNoOpenApi>());
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<TratadorDeExcecoes>();
@@ -46,6 +53,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAutenticacao();
+app.MapConta();
 app.MapPessoas();
 app.MapBoloes();
 app.MapJogos();

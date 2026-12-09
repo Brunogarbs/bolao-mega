@@ -18,6 +18,7 @@ Leia o escopo antes de implementar qualquer regra de negócio; em caso de confli
 - **Grupo e bolão são a mesma coisa para o usuário (dez/2026):** o escopo previa um grupo com vários bolões; agora cada bolão tem as próprias pessoas. O `Grupo` continua no domínio só como a lista interna de membros e papéis, um para um com o bolão (índice único em `boloes.grupo_id`), criado e excluído junto com ele. Não há rotas `/groups`; convite e papéis ficam em `/pools/{id}`. Aceitar o convite já cria a participação (depois do prazo de pagamento a pessoa só acompanha); quem cria o bolão escolhe se participa. Onde estas notas falam em "membro do grupo", leia "pessoa do bolão".
 - **Um tamanho de jogo por bolão (dez/2026):** todo jogo tem exatamente `dezenasPorJogo` dezenas (`Jogo` lança se não tiver). A importação ignora os de outro tamanho (`outro_tamanho`), em vez de marcar para ajuste como no escopo; `PrecisaDeAjuste` não existe mais.
 - **Importar planilha (dez/2026):** não há modelo obrigatório. `POST /pools/{id}/games/spreadsheet` (multipart, .xlsx/.csv, 2 MB, 2.000 linhas) detecta aba, colunas e nomes e devolve uma prévia sem gravar; `POST /pools/{id}/games/batch` grava o que foi conferido, revalidando tudo. O organizador pode gravar jogos em nome de qualquer participante (no escopo cada um só cadastra os seus); membro só grava os próprios. Na dúvida a detecção deixa a linha com erro, nunca corta dezenas em silêncio.
+- **Excluir conta (dez/2026, LGPD):** `POST /me/delete` com a senha. A linha do usuário fica, anonimizada (`Usuario.Anonimizar`, `ExcluidaEm`), porque os jogos e pagamentos em bolões dos outros continuam como "Conta excluída". Bolão em que a pessoa está sozinha vai junto; se ela criou bolão com mais gente, precisa excluí-lo antes (`conta_com_boloes`). Token de conta excluída é recusado em toda requisição.
 - **Excluir bolão (dez/2026):** só quem criou (`PodeSerExcluidoPor`), nem admin. Apaga pessoas, convites, participações, jogos e comprovantes; o `Resultado` do concurso fica, porque é compartilhado.
 
 ## Estrutura
@@ -31,6 +32,7 @@ tests/Bolao.Tests        xUnit do domínio (rápidos, sem I/O)
 tests/Bolao.Infra.Tests  integração com Postgres real via Testcontainers (precisa do Docker rodando)
 tests/Bolao.Api.Tests    ponta a ponta: Api real (WebApplicationFactory) + Postgres via Testcontainers
 web/               front Next.js 16 (PWA, mobile first), fala com a Api por um proxy (BFF)
+Dockerfile, render.yaml  produção: Api e Postgres no Render, site na Vercel (passo a passo em docs/publicar.md)
 docker-compose.yml Postgres local (db/usuário `bolao`, senha `bolao_dev`, porta 5432) e Mailpit (SMTP 1025, tela 8025)
 ```
 
@@ -113,6 +115,7 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 - **E-mail:** SMTP genérico com MailKit (`Bolao.Infra/Email`, seção `Email`: `Servidor`, `Porta` 587, `Seguranca` `StartTls`/`Ssl`/`Nenhuma`, `Usuario`, `Senha`, `Remetente`). Sem configuração a Api não sobe; `Email:SomenteLog=true` só para testes. Senha nunca no repositório: `dotnet user-secrets` em desenvolvimento, `Email__Senha` em produção.
   - `IEnviadorDeEmail` só enfileira (`FilaDeEmails`, em memória): entrega em segundo plano com até 3 tentativas, para o cadastro não depender do servidor e o tempo de resposta não revelar contas. Nunca logue o corpo: tem o token.
   - No máximo um e-mail de cada tipo por minuto por conta (`IntervaloEntreEmails`); a resposta continua 202. O nome do usuário só entra no e-mail se parecer nome (`PrimeiroNome`), porque o destinatário pode ser terceiro. Mensagem sempre com texto puro e HTML.
+- **Limite por IP:** use `IpDoCliente.Obter`. Os usuários chegam pelo servidor do front, que informa o IP em `X-Cliente-Ip` e prova que é ele com `X-Segredo-Do-Front` (`App:SegredoDoFront` = `SEGREDO_DO_FRONT` no front); sem o segredo certo vale o IP da conexão.
 - **Acesso:** use `Acesso` (`PapelNoGrupoAsync`, `BolaoAsync`). Quem não é do bolão recebe **404** (não revela que ele existe); membro sem papel suficiente recebe **403**. Criar bolão é livre para quem está logado; organizar (convidar, marcar pagamento, informar resultado/prêmio) é Dono ou Admin; só o Dono define admins.
 - **Erros:** sempre ProblemDetails com campo `codigo` estável em snake_case (`jogo_invalido`, `prazo_encerrado`, `premio_nao_informado`...). Formato de requisição → 400 `ValidationProblem` por campo (`Validacao`); regra de negócio → 422 (`RegraDeNegocioException` vira `regra_de_negocio` no `TratadorDeExcecoes`); jogo inválido → 422 `jogo_invalido` com `erros` = nomes do enum `ErroDeJogo`; violação de índice único → 409 (exceto `(bolao_id, chave)`, que vira `JogoRepetidoNoBolao`).
 - **Planilhas:** leitura do arquivo em `Bolao.Infra/Planilhas` (ExcelDataReader para .xlsx, leitor próprio para .csv); interpretação em `Bolao.Domain/Importacao`. `InvariantGlobalization` está ligado: `string.Normalize` não separa acentos, use `BuscaDeNome`.
@@ -135,12 +138,19 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 - Exclusões: filhos de agregado em cascata (membros, convites, participações, jogos, comprovantes); referências a usuário e grupo→bolão são `Restrict`.
 - Connection string de desenvolvimento em `src/Bolao.Api/appsettings.Development.json` (`ConnectionStrings:Bolao`). Segredos de produção nunca no repositório.
 
+## Produção
+
+- Push na `main` publica a Api (Render, `render.yaml`) e o site (Vercel, raiz `web`). Antes de trocar a versão, o Render roda `dotnet Bolao.Api.dll --migrar`; a Api nunca migra sozinha ao subir. Migration precisa funcionar com a versão anterior da Api, que segue no ar durante a troca.
+- A connection string aceita o formato `postgresql://` do Render (`ConexaoPostgres.Normalizar`).
+- Configuração obrigatória nova da Api entra também no `render.yaml`; do front, em `web/.env.example` e `docs/publicar.md`.
+- Mudou o que o app guarda ou por onde os dados passam? Atualize `web/app/privacidade/page.tsx` e a data.
+
 ## Front (web/)
 
 - **Next.js 16** (App Router, Turbopack, React 19, Tailwind 4). Essa versão muda APIs em relação ao que se costuma lembrar: leia `web/node_modules/next/dist/docs/` antes de usar algo novo (ver `web/AGENTS.md`). `middleware.ts` agora é `proxy.ts`; `params` e `cookies()` são assíncronos; `cacheComponents: true` exige que acesso dinâmico fique dentro de `<Suspense>` (os layouts já envolvem as páginas).
 - **BFF, token nunca no JavaScript:** o login passa por `POST /api/sessao`, que guarda o JWT no cookie httpOnly `bolao_sessao` (SameSite=Lax, Secure em produção, expira junto com o token). Todo o resto vai por `app/api/[...caminho]/route.ts`, que repassa para `API_URL` com `Authorization: Bearer`. O proxy bloqueia `auth/login` direto e recusa métodos de escrita com `Origin` de outro host (CSRF). `proxy.ts` manda quem não tem cookie para `/entrar?voltar=...`; o `voltar` só aceita caminho do próprio site.
 - **Páginas:** `page.tsx` é um shell de servidor (só `metadata`) que renderiza um componente cliente. Dados vêm do SWR via `useApi("pools")` (caminho da Api sem `/api`); escrita via `api(caminho, metodo, corpo)` de `lib/api.ts`, que lança `ErroDaApi` (`codigo`, `campo(nome)`, `errosDeJogo`) e, em 401, volta para o login. Formulários usam `useEnvio()` para carregando/erro.
-- Rotas do front em português (`/` lista os bolões, `/boloes/novo`, `/boloes/[id]`, `/boloes/[id]/jogos`, `/convite/[codigo]`); `(publico)` = telas sem login, `(app)` = com login. Os links dos e-mails da Api (`/confirmar-email`, `/redefinir-senha`, `/convite/{codigo}`) apontam para essas rotas (`App:UrlDoFront`).
+- Rotas do front em português (`/` lista os bolões, `/boloes/novo`, `/boloes/[id]`, `/boloes/[id]/jogos`, `/convite/[codigo]`, `/conta`); `/privacidade` é aberta a todos; `(publico)` = telas sem login, `(app)` = com login. Os links dos e-mails da Api (`/confirmar-email`, `/redefinir-senha`, `/convite/{codigo}`) apontam para essas rotas (`App:UrlDoFront`).
 - **Regras ficam na Api.** O front só faz o que melhora a digitação (cartela 01–60, completar aleatório, contar dezenas) e mostra os erros da Api traduzidos em `lib/erros.ts` (`ErroDeJogo` → mensagem). Não recalcule preço, rateio ou conferência no front; `lib/combinatoria.ts` serve só para mostrar quantas apostas simples um jogo vale. Preço da aposta nunca é constante no front.
 - Arquivo vai em `FormData` por `api()` (que não põe content-type). Quem não pagou aparece com o carimbo vermelho "Caloteiro" (`Carimbo tom="vermelho"`).
 - Datas mostradas no fuso `America/Sao_Paulo` e dinheiro em BRL (`lib/formatos.ts`). Valor em reais digitado usa sempre `CampoMoeda` (máscara pelos centavos, `digitarMoeda`).

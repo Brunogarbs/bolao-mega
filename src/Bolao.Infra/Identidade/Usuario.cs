@@ -12,9 +12,25 @@ public sealed class Usuario : IdentityUser<Guid>
 
     public string Nome { get; set; } = null!;
 
+    /// <summary>Quando a pessoa excluiu a conta. A linha fica, sem dados pessoais, por causa dos jogos nos bolões dos outros.</summary>
+    public DateTimeOffset? ExcluidaEm { get; private set; }
+
     public Usuario()
     {
         Id = Guid.CreateVersion7();
+        SecurityStamp = Guid.NewGuid().ToString();
+    }
+
+    /// <summary>Apaga tudo o que identifica a pessoa e impede qualquer login. O nome de usuário e o e-mail ficam livres.</summary>
+    public void Anonimizar(DateTimeOffset agora)
+    {
+        ExcluidaEm = agora;
+        Nome = "Conta excluída";
+        UserName = $"excluida-{Id:N}";
+        Email = $"{UserName}@conta-excluida.invalid";
+        EmailConfirmed = false;
+        PhoneNumber = null;
+        PasswordHash = null;
         SecurityStamp = Guid.NewGuid().ToString();
     }
 }

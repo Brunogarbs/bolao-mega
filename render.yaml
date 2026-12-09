@@ -1,0 +1,45 @@
+# Blueprint do Render: Api e Postgres. O site (web/) fica na Vercel. Passo a passo em docs/publicar.md.
+databases:
+  - name: bolao-db
+    plan: 0.1c-256mb
+    region: virginia # perto das funções da Vercel (iad1)
+    postgresMajorVersion: "17"
+    diskSizeGB: 1 # só dá para aumentar
+    databaseName: bolao
+    user: bolao
+    ipAllowList: [] # só a Api acessa, pela rede interna
+
+services:
+  - type: web
+    name: bolao-api
+    runtime: docker
+    plan: 0.5c-512mb # o gratuito bloqueia SMTP e dorme
+    region: virginia
+    branch: main
+    buildFilter:
+      paths: [src/**, Dockerfile, .dockerignore, Directory.Build.props, render.yaml]
+    # Roda antes de trocar a versão; se falhar, a versão antiga continua no ar.
+    preDeployCommand: dotnet Bolao.Api.dll --migrar
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ConnectionStrings__Bolao
+        fromDatabase:
+          name: bolao-db
+          property: connectionString
+      - key: Jwt__Chave
+        generateValue: true
+      # Copie o valor gerado para SEGREDO_DO_FRONT na Vercel.
+      - key: App__SegredoDoFront
+        generateValue: true
+      - key: App__UrlDoFront
+        sync: false
+      - key: Email__Servidor
+        value: smtp.gmail.com
+      - key: Email__Usuario
+        sync: false
+      - key: Email__Senha
+        sync: false
+      - key: Email__Remetente
+        sync: false

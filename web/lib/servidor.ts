@@ -10,6 +10,17 @@ export function urlDaApi(): string {
   return url.replace(/\/$/, "");
 }
 
+/**
+ * Diz à Api o IP de quem está no navegador, para o limite de tentativas valer por pessoa e não para o site todo.
+ * A Api só acredita com o segredo. Confia no x-real-ip/x-forwarded-for, que a Vercel sobrescreve; em outra
+ * hospedagem, confira se o proxy faz o mesmo.
+ */
+export function cabecalhosDoCliente(request: Request): Record<string, string> {
+  const segredo = process.env.SEGREDO_DO_FRONT;
+  const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  return segredo && ip ? { "x-segredo-do-front": segredo, "x-cliente-ip": ip } : {};
+}
+
 export function opcoesDoCookie(expiraEm: Date) {
   return {
     httpOnly: true,

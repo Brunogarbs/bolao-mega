@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { COOKIE_DA_SESSAO, opcoesDoCookie, origemPermitida, respostaDeErro, urlDaApi } from "@/lib/servidor";
+import { cabecalhosDoCliente, COOKIE_DA_SESSAO, opcoesDoCookie, origemPermitida, respostaDeErro, urlDaApi } from "@/lib/servidor";
 
 /** Login: chama a Api, guarda o token num cookie httpOnly e devolve só os dados do usuário. */
 export async function POST(request: Request) {
@@ -7,7 +7,7 @@ export async function POST(request: Request) {
 
   const resposta = await fetch(`${urlDaApi()}/auth/login`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...cabecalhosDoCliente(request) },
     body: await request.text(),
     cache: "no-store",
   });

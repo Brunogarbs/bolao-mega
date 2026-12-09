@@ -35,7 +35,7 @@ public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
     /// <summary>Configuração única do provider, usada pela DI e pela factory de design-time.</summary>
     public static void Configurar(DbContextOptionsBuilder options, string connectionString) =>
         options
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseNpgsql(ConexaoPostgres.Normalizar(connectionString), npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
             .UseSnakeCaseNamingConvention();
 
     protected override void OnModelCreating(ModelBuilder builder)

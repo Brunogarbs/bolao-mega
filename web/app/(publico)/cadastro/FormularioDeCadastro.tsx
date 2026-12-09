@@ -68,6 +68,13 @@ export function FormularioDeCadastro() {
       <Botao type="submit" carregando={carregando}>
         Criar conta
       </Botao>
+      <p className="text-center text-xs text-suave">
+        Ao criar a conta, você concorda com o uso dos seus dados descrito em{" "}
+        <Link href="/privacidade" className="font-semibold underline">
+          Privacidade
+        </Link>
+        .
+      </p>
       <p className="text-center text-sm text-suave">
         Já tem conta?{" "}
         <Link href="/entrar" className="font-semibold text-marca-700 dark:text-marca-200">

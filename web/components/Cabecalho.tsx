@@ -39,6 +39,9 @@ export function Cabecalho() {
                   <p className="truncate text-xs text-suave">@{eu.usuario}</p>
                 </div>
               )}
+              <Link href="/conta" className="block rounded-xl px-3 py-2 text-sm font-semibold transition-colors hover:bg-superficie-2">
+                Minha conta
+              </Link>
               <button
                 type="button"
                 onClick={sair}

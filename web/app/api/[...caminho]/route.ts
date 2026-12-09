@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { COOKIE_DA_SESSAO, origemPermitida, respostaDeErro, urlDaApi } from "@/lib/servidor";
+import { cabecalhosDoCliente, COOKIE_DA_SESSAO, origemPermitida, respostaDeErro, urlDaApi } from "@/lib/servidor";
 
 /**
  * Proxy para a Api .NET (Backend for Frontend): /api/<rota> → API_URL/<rota>, com o token do cookie
@@ -16,7 +16,7 @@ async function encaminhar(request: Request, ctx: RouteContext<"/api/[...caminho]
   if (metodo !== "GET" && metodo !== "HEAD" && !origemPermitida(request))
     return respostaDeErro(403, "origem_invalida", "Origem não permitida.");
 
-  const cabecalhos = new Headers({ accept: "application/json" });
+  const cabecalhos = new Headers({ accept: "application/json", ...cabecalhosDoCliente(request) });
   const tipo = request.headers.get("content-type");
   if (tipo) cabecalhos.set("content-type", tipo);
   const token = (await cookies()).get(COOKIE_DA_SESSAO)?.value;

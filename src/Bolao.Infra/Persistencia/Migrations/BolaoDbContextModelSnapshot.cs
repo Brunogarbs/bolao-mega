@@ -507,6 +507,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
 
+                    b.Property<DateTimeOffset?>("ExcluidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("excluida_em");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("lockout_enabled");

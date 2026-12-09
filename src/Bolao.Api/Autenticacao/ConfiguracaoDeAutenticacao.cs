@@ -1,7 +1,10 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using Bolao.Api.Comum;
+using Bolao.Infra.Persistencia;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -36,6 +39,7 @@ public static class ConfiguracaoDeAutenticacao
                     NameClaimType = JwtRegisteredClaimNames.UniqueName,
                     ClockSkew = TimeSpan.FromMinutes(1),
                 };
+                options.Events = new JwtBearerEvents { OnTokenValidated = RecusarContaExcluidaAsync };
             });
 
         // Tudo exige login, a não ser que a rota diga AllowAnonymous.
@@ -54,11 +58,20 @@ public static class ConfiguracaoDeAutenticacao
                 var limite = contexto.RequestServices.GetRequiredService<IConfiguration>()
                     .GetValue("LimiteDeRequisicoes:AutenticacaoPorMinuto", 20);
                 return RateLimitPartition.GetFixedWindowLimiter(
-                    contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+                    IpDoCliente.Obter(contexto),
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limite, Window = TimeSpan.FromMinutes(1) });
             });
         });
 
         return services;
+    }
+
+    /// <summary>O token vale por dias; sem isto, quem excluiu a conta continuaria entrando até ele vencer.</summary>
+    private static async Task RecusarContaExcluidaAsync(TokenValidatedContext contexto)
+    {
+        var db = contexto.HttpContext.RequestServices.GetRequiredService<BolaoDbContext>();
+        var usuarioId = contexto.Principal!.UsuarioId();
+        if (!await db.Users.AnyAsync(u => u.Id == usuarioId && u.ExcluidaEm == null, contexto.HttpContext.RequestAborted))
+            contexto.Fail("Conta inexistente ou excluída.");
     }
 }
