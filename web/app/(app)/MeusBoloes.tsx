@@ -9,6 +9,7 @@ import { useApiUsuario } from "@/lib/useUsuario";
 import { Inclinavel } from "@/components/efeitos";
 import { ErroAoCarregar } from "@/components/Erro";
 import { Carregando, Etiqueta, LinkBotao, Vazio } from "@/components/ui";
+import { ConvitesRecebidos } from "./ConvitesRecebidos";
 
 export function MeusBoloes() {
   const { data: boloes, error, mutate } = useApi<BolaoResumo[]>("pools");
@@ -29,6 +30,8 @@ export function MeusBoloes() {
           <span aria-hidden className="text-lg leading-none">+</span> Novo bolão
         </LinkBotao>
       </div>
+
+      <ConvitesRecebidos />
 
       {boloes.length === 0 ? (
         <Vazio titulo="Você ainda não está em nenhum bolão.">Crie um bolão ou peça o link de convite a quem organiza.</Vazio>

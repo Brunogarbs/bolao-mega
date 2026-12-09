@@ -176,6 +176,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("codigo");
 
+                    b.Property<Guid?>("ConvidadoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("convidado_id");
+
                     b.Property<DateTimeOffset>("CriadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
@@ -183,6 +187,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                     b.Property<Guid>("CriadoPorId")
                         .HasColumnType("uuid")
                         .HasColumnName("criado_por_id");
+
+                    b.Property<bool>("EnviadoPorEmail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enviado_por_email");
 
                     b.Property<DateTimeOffset?>("ExpiraEm")
                         .HasColumnType("timestamp with time zone")
@@ -203,11 +211,14 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_convites_codigo");
 
-                    b.HasIndex("CriadoPorId")
-                        .HasDatabaseName("ix_convites_criado_por_id");
+                    b.HasIndex("ConvidadoId")
+                        .HasDatabaseName("ix_convites_convidado_id");
 
                     b.HasIndex("GrupoId")
                         .HasDatabaseName("ix_convites_grupo_id");
+
+                    b.HasIndex("CriadoPorId", "CriadoEm")
+                        .HasDatabaseName("ix_convites_criado_por_id_criado_em");
 
                     b.ToTable("convites", (string)null);
                 });
@@ -795,6 +806,12 @@ namespace Bolao.Infra.Persistencia.Migrations
 
             modelBuilder.Entity("Bolao.Domain.Grupos.Convite", b =>
                 {
+                    b.HasOne("Bolao.Infra.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ConvidadoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_convites_usuarios_convidado_id");
+
                     b.HasOne("Bolao.Infra.Identidade.Usuario", null)
                         .WithMany()
                         .HasForeignKey("CriadoPorId")

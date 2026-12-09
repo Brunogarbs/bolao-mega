@@ -38,6 +38,18 @@ export interface Convite {
   expiraEm: string;
 }
 
+/** Convite que o usuário logado recebeu (GET /me/invites). */
+export interface ConviteRecebido {
+  codigo: string;
+  bolaoId: string;
+  bolao: string;
+  loteria: Loteria;
+  concurso: number;
+  valorPorPessoa: number;
+  convidadoPor: string;
+  expiraEm: string;
+}
+
 export interface Participante {
   participacaoId: string;
   usuarioId: string;

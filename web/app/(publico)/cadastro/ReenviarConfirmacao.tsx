@@ -9,7 +9,7 @@ import { Aviso, Botao } from "@/components/ui";
 const INTERVALO = 60;
 
 /** Aparece logo depois do cadastro, então já começa contando: o primeiro e-mail acabou de sair. */
-export function ReenviarConfirmacao({ email }: { email: string }) {
+export function ReenviarConfirmacao({ email, convite }: { email: string; convite?: string }) {
   const [falta, setFalta] = useState(INTERVALO);
   const { carregando, erro, mensagem, setMensagem, enviar } = useEnvio();
 
@@ -21,7 +21,7 @@ export function ReenviarConfirmacao({ email }: { email: string }) {
 
   async function reenviar() {
     const ok = await enviar(async () => {
-      await api("auth/resend-confirmation", "POST", { email });
+      await api("auth/resend-confirmation", "POST", { email, convite });
       return true;
     });
     if (!ok) return;

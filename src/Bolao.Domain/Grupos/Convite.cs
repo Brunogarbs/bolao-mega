@@ -14,6 +14,12 @@ public sealed class Convite : Entidade
     public DateTimeOffset? ExpiraEm { get; private init; }
     public DateTimeOffset? RevogadoEm { get; private set; }
 
+    /// <summary>Quem foi chamado pelo nome ou e-mail e já tem conta: vê o convite no app. Nulo no link aberto.</summary>
+    public Guid? ConvidadoId { get; private init; }
+
+    /// <summary>Saiu por e-mail: conta para o limite diário de quem convida.</summary>
+    public bool EnviadoPorEmail { get; private init; }
+
     private Convite() { }
 
     public Convite(Guid grupoId, string codigo, Guid criadoPorId, DateTimeOffset agora, DateTimeOffset? expiraEm = null)
@@ -29,6 +35,10 @@ public sealed class Convite : Entidade
         CriadoEm = agora;
         ExpiraEm = expiraEm;
     }
+
+    public static Convite PorEmail(
+        Guid grupoId, string codigo, Guid criadoPorId, Guid? convidadoId, DateTimeOffset agora, DateTimeOffset expiraEm) =>
+        new(grupoId, codigo, criadoPorId, agora, expiraEm) { ConvidadoId = convidadoId, EnviadoPorEmail = true };
 
     public bool Valido(DateTimeOffset agora) => RevogadoEm is null && (ExpiraEm is null || agora < ExpiraEm);
 

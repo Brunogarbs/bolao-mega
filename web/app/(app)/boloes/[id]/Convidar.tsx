@@ -6,6 +6,7 @@ import { formatarDataHora } from "@/lib/formatos";
 import type { Bolao, Convite } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
+import { ConvidarPorNome } from "./ConvidarPorNome";
 
 export function Convidar({ bolao }: { bolao: Bolao }) {
   const [convite, setConvite] = useState<Convite | null>(null);
@@ -31,6 +32,8 @@ export function Convidar({ bolao }: { bolao: Bolao }) {
   return (
     <Cartao>
       <TituloDoCartao>Convidar amigos</TituloDoCartao>
+      <ConvidarPorNome bolaoId={bolao.id} />
+      <div className="picote my-5" />
       {erro && <Aviso tom="erro" className="mb-3">{erro.message}</Aviso>}
       {convite ? (
         <div className="flex flex-col gap-3">
@@ -47,7 +50,7 @@ export function Convidar({ bolao }: { bolao: Bolao }) {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-suave">Gere um link e mande no WhatsApp da turma.</p>
+          <p className="text-sm text-suave">Ou gere um link e mande no WhatsApp da turma.</p>
           <Botao variante="secundario" onClick={gerar} carregando={carregando}>
             Gerar link de convite
           </Botao>

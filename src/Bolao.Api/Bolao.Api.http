@@ -47,6 +47,17 @@ Content-Type: application/json
 GET {{base}}/pools
 Authorization: Bearer {{token}}
 
+### Convidar por usuário ou e-mail
+POST {{base}}/pools/{{bolaoId}}/invites/email
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "destinatario": "@beto" }
+
+### Convites que recebi
+GET {{base}}/me/invites
+Authorization: Bearer {{token}}
+
 ### Gerar convite do bolão
 POST {{base}}/pools/{{bolaoId}}/invites
 Authorization: Bearer {{token}}

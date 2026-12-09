@@ -59,6 +59,7 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnony
 app.MapAutenticacao();
 app.MapConta();
 app.MapPessoas();
+app.MapConvitesPorEmail();
 app.MapBoloes();
 app.MapJogos();
 app.MapPlanilhaDeJogos();

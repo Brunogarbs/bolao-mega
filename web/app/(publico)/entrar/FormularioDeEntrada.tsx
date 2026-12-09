@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, entrar } from "@/lib/api";
+import { codigoDoConvite } from "@/lib/convite";
 import { useEnvio } from "@/lib/useEnvio";
 import { Aviso, Botao, Campo } from "@/components/ui";
 
@@ -35,7 +36,7 @@ export function FormularioDeEntrada() {
       setMensagem("Digite seu e-mail no campo acima para reenviar a confirmação.");
       return;
     }
-    await enviar(() => api("auth/resend-confirmation", "POST", { email: login }));
+    await enviar(() => api("auth/resend-confirmation", "POST", { email: login, convite: codigoDoConvite(voltar) }));
     setMensagem("Se o e-mail estiver cadastrado, enviamos um novo link de confirmação.");
   }
 

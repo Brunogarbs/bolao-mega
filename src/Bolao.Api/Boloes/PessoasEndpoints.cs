@@ -1,11 +1,9 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
 using Bolao.Domain.Grupos;
 using Bolao.Domain.Participacoes;
 using Bolao.Infra.Persistencia;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -47,13 +45,12 @@ public static class PessoasEndpoints
             return new Validacao().Erro("validadeEmDias", $"Deve estar entre 1 e {ValidadeMaximaDoConviteEmDias}.").Resultado();
 
         var agora = relogio.GetUtcNow();
-        // 96 bits aleatórios: impossível de adivinhar, curto o bastante para um link de WhatsApp.
-        var codigo = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(12));
+        var codigo = CodigoDeConvite.Gerar();
         var convite = new Convite(acessoAoBolao.Bolao.GrupoId, codigo, usuarioId, agora, agora.AddDays(dias));
         db.Convites.Add(convite);
         await db.SaveChangesAsync(ct);
 
-        var link = $"{app.Value.UrlDoFront.TrimEnd('/')}/convite/{codigo}";
+        var link = CodigoDeConvite.Link(app.Value, codigo);
         return Results.Created(link, new ConviteResponse(codigo, link, convite.ExpiraEm!.Value));
     }
 

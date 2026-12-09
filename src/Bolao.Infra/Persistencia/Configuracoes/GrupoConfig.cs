@@ -48,5 +48,10 @@ internal sealed class ConviteConfig : IEntityTypeConfiguration<Convite>
 
         builder.HasIndex(c => c.Codigo).IsUnique();
         builder.HasIndex(c => c.GrupoId);
+
+        builder.HasOne<Usuario>().WithMany().HasForeignKey(c => c.ConvidadoId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(c => c.ConvidadoId);
+        // Limite diário de convites por e-mail.
+        builder.HasIndex(c => new { c.CriadoPorId, c.CriadoEm });
     }
 }

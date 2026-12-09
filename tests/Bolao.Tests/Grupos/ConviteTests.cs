@@ -29,6 +29,17 @@ public class ConviteTests
     }
 
     [Fact]
+    public void Convite_por_email_guarda_para_quem_foi()
+    {
+        var convidado = Guid.NewGuid();
+
+        var convite = Convite.PorEmail(Guid.NewGuid(), "abc123", Guid.NewGuid(), convidado, Agora, Agora.AddDays(7));
+
+        Assert.Equal((convidado, true), (convite.ConvidadoId, convite.EnviadoPorEmail));
+        Assert.False(new Convite(Guid.NewGuid(), "abc123", Guid.NewGuid(), Agora).EnviadoPorEmail);
+    }
+
+    [Fact]
     public void Expiracao_no_passado_lanca() =>
         Assert.Throws<RegraDeNegocioException>(() => new Convite(Guid.NewGuid(), "abc", Guid.NewGuid(), Agora, Agora));
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { codigoDoConvite } from "@/lib/convite";
 import { mensagemDe } from "@/lib/erros";
 import { Aviso, Carregando } from "@/components/ui";
 
@@ -12,6 +13,7 @@ export function ConfirmacaoDeEmail() {
   const parametros = useSearchParams();
   const usuarioId = parametros.get("usuarioId");
   const token = parametros.get("token");
+  const convite = codigoDoConvite(`/convite/${parametros.get("convite") ?? ""}`);
   const [erro, setErro] = useState<string | null>(usuarioId && token ? null : "Link de confirmação incompleto.");
   const enviado = useRef(false);
 
@@ -19,9 +21,9 @@ export function ConfirmacaoDeEmail() {
     if (!usuarioId || !token || enviado.current) return;
     enviado.current = true;
     api("auth/confirm-email", "POST", { usuarioId, token })
-      .then(() => router.replace("/entrar?confirmado=1"))
+      .then(() => router.replace(`/entrar?confirmado=1${convite ? `&voltar=${encodeURIComponent(`/convite/${convite}`)}` : ""}`))
       .catch((e) => setErro(mensagemDe(e)));
-  }, [usuarioId, token, router]);
+  }, [usuarioId, token, convite, router]);
 
   if (!erro) return <Carregando texto="Confirmando seu e-mail…" />;
   return (

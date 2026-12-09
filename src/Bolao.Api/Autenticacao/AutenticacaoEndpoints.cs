@@ -7,10 +7,11 @@ namespace Bolao.Api.Autenticacao;
 
 public static class AutenticacaoEndpoints
 {
-    public sealed record RegistrarRequest(string? Nome, string? Usuario, string? Email, string? Senha);
+    public sealed record RegistrarRequest(string? Nome, string? Usuario, string? Email, string? Senha, string? Convite);
     public sealed record LoginRequest(string? Login, string? Senha);
     public sealed record ConfirmarEmailRequest(Guid UsuarioId, string? Token);
     public sealed record EmailRequest(string? Email);
+    public sealed record ReenviarConfirmacaoRequest(string? Email, string? Convite);
     public sealed record RedefinirSenhaRequest(Guid UsuarioId, string? Token, string? NovaSenha);
 
     public sealed record UsuarioResponse(Guid Id, string Nome, string Usuario, string Email);
@@ -49,7 +50,7 @@ public static class AutenticacaoEndpoints
         if (!criacao.Succeeded)
             return ErrosDoIdentity(criacao);
 
-        await emails.EnviarConfirmacaoAsync(usuario, ct);
+        await emails.EnviarConfirmacaoAsync(usuario, req.Convite, ct);
         return Results.Created("/me", ParaResponse(usuario));
     }
 
@@ -105,12 +106,12 @@ public static class AutenticacaoEndpoints
 
     /// <summary>Sempre 202, exista ou não a conta (não revela e-mails cadastrados).</summary>
     private static async Task<IResult> ReenviarConfirmacao(
-        EmailRequest req, UserManager<Usuario> usuarios, EmailsDeConta emails, CancellationToken ct)
+        ReenviarConfirmacaoRequest req, UserManager<Usuario> usuarios, EmailsDeConta emails, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(req.Email)
             && await usuarios.FindByEmailAsync(req.Email.Trim()) is { EmailConfirmed: false } usuario)
         {
-            await emails.EnviarConfirmacaoAsync(usuario, ct);
+            await emails.EnviarConfirmacaoAsync(usuario, req.Convite, ct);
         }
 
         return Results.Accepted();
