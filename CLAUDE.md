@@ -157,7 +157,7 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 
 ## Produção
 
-- Push na `main` publica a Api (Render, `render.yaml`) e o site (Vercel, raiz `web`). O banco é o Neon. A Api só migra ao subir com `Banco:MigrarAoIniciar=true`, ligado no `render.yaml` porque o plano gratuito não roda comando antes de publicar; onde der, prefira `dotnet Bolao.Api.dll --migrar`. Migration precisa funcionar com a versão anterior da Api, que segue no ar durante a troca.
+- Push na `main` publica a Api (Render, `render.yaml`) e o site (Vercel, raiz `web`). O banco é o Neon. A Api só migra ao subir com `Banco:MigrarAoIniciar=true`, ligado no `render.yaml` porque o plano gratuito não roda comando antes de publicar; onde der, prefira `dotnet Bolao.Api.dll --migrar`. Migration precisa funcionar com a versão anterior da Api, que segue no ar durante a troca. Para remover coluna, primeiro publique a Api sem ela no modelo (propriedade sombra também conta: o EF a cita em toda consulta) e só depois o `DROP COLUMN`.
 - A Api dorme com 15 minutos sem uso (memória, fila de e-mails e limite por IP zeram) e acorda em até 1 minuto. No front, chamada à Api passa por `comEspera` (`lib/espera.ts`), que mostra o aviso; nos route handlers, use `chamarApi`.
 - `/health/live` não toca no banco e é o que a hospedagem consulta: mantenha assim, senão o Neon nunca descansa e a cota acaba. `/health` checa o Postgres.
 - E-mail em produção: o Render gratuito bloqueia SMTP, então com `Email:PeloSite=true` a Api chama `POST /api/interno/email` do site (`TransportePeloSite`), protegido por `SEGREDO_DO_FRONT`, e o site envia pelo Gmail. Nunca registre o corpo nem afrouxe a checagem do segredo.

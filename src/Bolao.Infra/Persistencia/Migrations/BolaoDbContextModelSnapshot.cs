@@ -279,14 +279,6 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("dono_id");
 
-                    b.Property<string>("Nome")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasDefaultValue("")
-                        .HasColumnName("nome");
-
                     b.HasKey("Id")
                         .HasName("pk_grupos");
 

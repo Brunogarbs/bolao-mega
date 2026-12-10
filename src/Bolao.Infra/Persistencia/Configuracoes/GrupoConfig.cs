@@ -11,8 +11,6 @@ internal sealed class GrupoConfig : IEntityTypeConfiguration<Grupo>
     {
         builder.ToTable("grupos");
         builder.ConfigurarEntidade();
-        // Sem uso: o nome é o do bolão. Fica até a versão anterior da Api, que ainda grava aqui, sair do ar.
-        builder.Property<string>("Nome").HasMaxLength(100).IsRequired().HasDefaultValue("");
 
         builder.HasOne<Usuario>().WithMany().HasForeignKey(g => g.DonoId).OnDelete(DeleteBehavior.Restrict);
 
