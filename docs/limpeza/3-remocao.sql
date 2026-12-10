@@ -30,4 +30,4 @@ COMMIT;
 -- 3.3 grupos.nome sai em três publicações, porque a Api que está no ar durante a troca ainda usa a coluna:
 --   1ª (SemPapeisNemNomeDoGrupo):  a coluna ganha valor padrão e a Api para de gravar.
 --   2ª (NomeDoGrupoForaDoModelo):  o banco não muda; a Api para de citar a coluna nas consultas.
---   3ª:                            ALTER TABLE grupos DROP COLUMN nome;
+--   3ª (RemoveNomeDoGrupo):        ALTER TABLE grupos DROP COLUMN nome;
