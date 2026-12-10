@@ -8,6 +8,7 @@ import type { PedidoParaAprovar, Usuario } from "@/lib/tipos";
 import { plural } from "@/lib/formatos";
 import { AlternarTema } from "./AlternarTema";
 import { Marca } from "./Marca";
+import { ANCORA_DOS_PEDIDOS } from "./PedidosParaAprovar";
 
 export function Cabecalho() {
   const { data: eu } = useApi<Usuario>("me");
@@ -31,7 +32,9 @@ export function Cabecalho() {
           </Link>
           {!!pedidos?.length && (
             <Link
-              href="/"
+              href={`/#${ANCORA_DOS_PEDIDOS}`}
+              // Quem já está no endereço da âncora não navega de novo, então rola por aqui.
+              onClick={() => document.getElementById(ANCORA_DOS_PEDIDOS)?.scrollIntoView()}
               aria-label={plural(pedidos.length, "pedido para entrar esperando você", "pedidos para entrar esperando você")}
               title="Pedidos para entrar"
               className="relative flex size-11 items-center justify-center rounded-full text-suave hover:text-texto"
@@ -39,7 +42,7 @@ export function Cabecalho() {
               <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />
               </svg>
-              <span className="tabular absolute top-1 right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
+              <span className="tabular absolute top-1 right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
                 {pedidos.length}
               </span>
             </Link>

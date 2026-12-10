@@ -31,7 +31,7 @@ export function CabecalhoDoBolao() {
               <p className="text-xs font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
                 {NOMES_DAS_LOTERIAS[bolao.loteria]} · concurso {bolao.concurso}
               </p>
-              <h1 className="truncate text-2xl font-extrabold">{bolao.nome}</h1>
+              <h1 className="line-clamp-2 text-2xl leading-tight font-extrabold break-words">{bolao.nome}</h1>
               <p className="text-sm text-suave">
                 {bolao.dezenasPorJogo} dezenas por jogo · {formatarMoeda(bolao.valorPorPessoa)} por pessoa
               </p>

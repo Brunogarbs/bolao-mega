@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api, entrar } from "@/lib/api";
 import { codigoDoConvite } from "@/lib/convite";
 import { useEnvio } from "@/lib/useEnvio";
+import { CampoDeSenha } from "@/components/CampoDeSenha";
 import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo } from "@/components/ui";
 
@@ -67,10 +68,9 @@ export function FormularioDeEntrada() {
         onChange={(e) => setLogin(e.target.value)}
         erro={erro?.campo("login")}
       />
-      <Campo
+      <CampoDeSenha
         id="senha"
         rotulo="Senha"
-        type="password"
         autoComplete="current-password"
         required
         value={senha}

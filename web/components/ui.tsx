@@ -124,23 +124,34 @@ export function Campo({
   erro,
   ajuda,
   id,
+  dentro,
   className = "",
   ...props
-}: ComponentProps<"input"> & { rotulo: string; erro?: string; ajuda?: ReactNode; id: string }) {
+}: ComponentProps<"input"> & {
+  rotulo: string;
+  erro?: string;
+  ajuda?: ReactNode;
+  id: string;
+  /** Botão sobre o canto direito do campo. */
+  dentro?: ReactNode;
+}) {
   const idDaDescricao = erro ? `${id}-erro` : ajuda ? `${id}-ajuda` : undefined;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-semibold">
         {rotulo}
       </label>
-      <input
-        id={id}
-        name={id}
-        aria-invalid={erro ? true : undefined}
-        aria-describedby={idDaDescricao}
-        {...props}
-        className="min-h-11 rounded-xl border border-contorno bg-superficie px-3 text-base shadow-[inset_0_2px_0_var(--superficie-2)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-suave/90 hover:border-suave disabled:opacity-60 focus:border-marca-500 focus:shadow-[0_0_0_4px_rgb(31_157_91/0.15)] aria-invalid:border-red-500 aria-invalid:focus:shadow-[0_0_0_4px_rgb(239_68_68/0.15)]"
-      />
+      <div className="relative">
+        <input
+          id={id}
+          name={id}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={idDaDescricao}
+          {...props}
+          className={`min-h-11 w-full rounded-xl border border-contorno bg-superficie pl-3 text-base ${dentro ? "pr-11" : "pr-3"} shadow-[inset_0_2px_0_var(--superficie-2)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-suave/90 hover:border-suave disabled:opacity-60 focus:border-marca-500 focus:shadow-[0_0_0_4px_rgb(31_157_91/0.15)] aria-invalid:border-red-500 aria-invalid:focus:shadow-[0_0_0_4px_rgb(239_68_68/0.15)]`}
+        />
+        {dentro}
+      </div>
       {erro ? (
         <p id={`${id}-erro`} className="surgir text-sm text-red-600 dark:text-red-400">
           {erro}

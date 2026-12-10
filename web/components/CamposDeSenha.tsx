@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Campo } from "./ui";
+import { CampoDeSenha } from "./CampoDeSenha";
 
 /** Senha nova e a repetição. Quem envia só segue se `senhasConferem`, para ninguém se trancar por erro de digitação. */
 export interface SenhaNova {
@@ -32,10 +32,9 @@ export function CamposDeSenha({
 
   return (
     <>
-      <Campo
+      <CampoDeSenha
         id="senha"
         rotulo={rotulo}
-        type="password"
         autoComplete="new-password"
         required
         value={valor.senha}
@@ -43,10 +42,9 @@ export function CamposDeSenha({
         erro={erro}
         ajuda="Mínimo de 8 caracteres, com letra minúscula e número."
       />
-      <Campo
+      <CampoDeSenha
         id="senhaRepetida"
         rotulo="Repita a senha"
-        type="password"
         autoComplete="new-password"
         required
         value={valor.repetida}

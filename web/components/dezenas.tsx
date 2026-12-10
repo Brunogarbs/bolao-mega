@@ -24,7 +24,7 @@ export function Bola({
   animacao?: "sorteio" | "surgir";
   indice?: number;
 }) {
-  const tamanho = pequena ? "size-7 text-[11px]" : "size-9 text-sm";
+  const tamanho = pequena ? "size-7.5 text-xs" : "size-9 text-sm";
   return (
     <span
       style={{ "--i": indice } as CSSProperties}

@@ -48,7 +48,7 @@ function ConviteParaMim({ convite: c }: { convite: ConviteRecebido }) {
       <p className="text-sm text-suave">
         <strong className="text-texto">{c.convidadoPor}</strong> convidou você para
       </p>
-      <p className="truncate font-display text-lg font-bold">{c.bolao}</p>
+      <p className="line-clamp-2 break-words font-display text-lg font-bold">{c.bolao}</p>
       <p className="text-sm text-suave">
         {NOMES_DAS_LOTERIAS[c.loteria]} · concurso {c.concurso} · {formatarMoeda(c.valorPorPessoa)} por pessoa
       </p>

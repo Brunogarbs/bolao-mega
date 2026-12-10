@@ -11,7 +11,7 @@ export function Marca({ grande = false }: { grande?: boolean }) {
         M
       </span>
       <span className={`font-display font-extrabold tracking-tight ${grande ? "text-3xl" : "text-lg"}`}>
-        bolão<span className="text-marca-600 dark:text-marca-300">mega</span>
+        bolão<span className="text-marca-700 dark:text-marca-300">mega</span>
       </span>
     </Link>
   );

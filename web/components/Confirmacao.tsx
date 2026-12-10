@@ -12,6 +12,7 @@ export function Confirmacao({
   titulo,
   children,
   acao,
+  perigo = false,
   carregando,
   erro,
   aoAbrir,
@@ -23,6 +24,8 @@ export function Confirmacao({
   titulo: string;
   children: ReactNode;
   acao: string;
+  /** Para o que apaga algo: o botão de confirmar fica vermelho. */
+  perigo?: boolean;
   carregando: boolean;
   erro: ErroDaApi | null;
   aoAbrir?: () => void;
@@ -59,6 +62,7 @@ export function Confirmacao({
             Cancelar
           </Botao>
           <Botao
+            variante={perigo ? "perigo" : "primario"}
             className="flex-1"
             carregando={carregando}
             onClick={async () => {

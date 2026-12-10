@@ -8,8 +8,9 @@ import type { Usuario } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Voltar } from "@/components/Cabecalho";
 import { ErroAoCarregar } from "@/components/Erro";
+import { CampoDeSenha } from "@/components/CampoDeSenha";
 import { Formulario } from "@/components/Formulario";
-import { Aviso, Botao, Campo, Carregando, Cartao, Linha, TituloDoCartao } from "@/components/ui";
+import { Aviso, Botao, Carregando, Cartao, Linha, TituloDoCartao } from "@/components/ui";
 
 export function MinhaConta() {
   const { data: eu, error, mutate } = useApi<Usuario>("me");
@@ -63,10 +64,9 @@ function ExcluirConta() {
       {confirmando ? (
         <Formulario erro={erro} onSubmit={excluir} className="mt-4 flex flex-col gap-3">
           {erro && !erro.campo("senha") && <Aviso tom="erro">{erro.message}</Aviso>}
-          <Campo
+          <CampoDeSenha
             id="senha"
             rotulo="Digite sua senha para confirmar"
-            type="password"
             autoComplete="current-password"
             autoFocus
             value={senha}

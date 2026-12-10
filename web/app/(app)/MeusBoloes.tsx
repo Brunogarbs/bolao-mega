@@ -65,10 +65,10 @@ function Bilhete({ bolao: b, aberto }: { bolao: BolaoResumo; aberto: boolean }) 
       <Link href={`/boloes/${b.id}`} className="bilhete brilho-do-mouse group block rounded-2xl bg-superficie px-6 py-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
+            <p className="text-xs font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
               {NOMES_DAS_LOTERIAS[b.loteria]} · {b.concurso}
             </p>
-            <p className="truncate font-display text-xl font-bold">{b.nome}</p>
+            <p className="line-clamp-2 break-words font-display text-xl font-bold">{b.nome}</p>
             <p className="text-sm text-suave">
               {plural(b.participantes, "participante", "participantes")} · {plural(b.jogosCadastrados, "jogo", "jogos")} de {b.dezenasPorJogo} dezenas
             </p>

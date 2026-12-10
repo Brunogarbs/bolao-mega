@@ -11,6 +11,7 @@ import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { useResultadoOficial, type EstadoDaBusca } from "@/lib/useResultadoOficial";
 import { useApiUsuario } from "@/lib/useUsuario";
+import { Confirmacao } from "@/components/Confirmacao";
 import { Dezenas } from "@/components/dezenas";
 import { Chuva } from "@/components/efeitos";
 import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
@@ -41,12 +42,12 @@ export function ConferenciaDoBolao() {
 
   const organiza = podeOrganizar(bolao.data.meuPapel);
   async function limpar() {
-    if (!window.confirm("Limpar o resultado informado? A conferência some de todos os bolões deste concurso. Os jogos continuam.")) return;
     const ok = await limpeza.enviar(async () => {
       await api(`pools/${id}/result`, "DELETE");
       return true;
     });
     if (ok) await conferencia.mutate(undefined, { revalidate: true });
+    return !!ok;
   }
   const aoInformar = () => {
     setCorrigindo(false);
@@ -85,9 +86,20 @@ export function ConferenciaDoBolao() {
                   Corrigir
                 </Botao>
                 {possoLimpar && (
-                  <Botao variante="fantasma" className="min-h-11 px-2 text-xs text-red-700 dark:text-red-300" carregando={limpeza.carregando} onClick={limpar}>
-                    Limpar
-                  </Botao>
+                  <Confirmacao
+                    rotulo="Limpar"
+                    rotuloAcessivel="Limpar resultado"
+                    className="px-2 text-xs text-red-700 dark:text-red-300"
+                    titulo="Limpar o resultado informado?"
+                    acao="Limpar"
+                    perigo
+                    carregando={limpeza.carregando}
+                    erro={limpeza.erro}
+                    aoAbrir={limpeza.limparErro}
+                    aoConfirmar={limpar}
+                  >
+                    A conferência some de todos os bolões deste concurso. Os jogos continuam.
+                  </Confirmacao>
                 )}
               </span>
             ) : undefined
@@ -100,7 +112,6 @@ export function ConferenciaDoBolao() {
           {ORIGENS[resultado.fonte]}
           {resultado.dataDoSorteio && ` · sorteio em ${formatarData(resultado.dataDoSorteio)}`} · registrado em {formatarDataHora(resultado.registradoEm)}
         </p>
-        {limpeza.erro && <Aviso tom="erro" className="mt-3">{limpeza.erro.message}</Aviso>}
       </Cartao>
 
       {resultado.fonte === "Reserva" && (

@@ -9,6 +9,7 @@ import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
+import { Confirmacao } from "@/components/Confirmacao";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { FiltroPorPessoa } from "@/components/FiltroPorPessoa";
@@ -97,12 +98,15 @@ export function JogosDoBolao() {
 }
 
 function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: Jogo; bolaoId: string; podeMexer: boolean; aoEditar: () => void; aoRemover: () => void }) {
-  const { carregando, erro, enviar } = useEnvio();
+  const { carregando, erro, enviar, limparErro } = useEnvio();
 
   async function remover() {
-    if (!window.confirm(`Remover o jogo ${jogo.numero} (${jogo.dezenas.map(formatarDezena).join(" ")})?`)) return;
-    await enviar(() => api(`pools/${bolaoId}/games/${jogo.id}`, "DELETE"));
-    aoRemover();
+    const ok = await enviar(async () => {
+      await api(`pools/${bolaoId}/games/${jogo.id}`, "DELETE");
+      return true;
+    });
+    if (ok) aoRemover();
+    return !!ok;
   }
 
   return (
@@ -119,12 +123,22 @@ function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: 
           <Botao variante="fantasma" className="px-2 text-xs" onClick={aoEditar}>
             Alterar
           </Botao>
-          <Botao variante="fantasma" className="px-2 text-xs text-red-700 dark:text-red-300" carregando={carregando} onClick={remover}>
-            Remover
-          </Botao>
+          <Confirmacao
+            rotulo="Remover"
+            rotuloAcessivel={`Remover jogo ${jogo.numero}`}
+            className="px-2 text-xs text-red-700 dark:text-red-300"
+            titulo={`Remover o jogo ${jogo.numero}?`}
+            acao="Remover"
+            perigo
+            carregando={carregando}
+            erro={erro}
+            aoAbrir={limparErro}
+            aoConfirmar={remover}
+          >
+            As dezenas {jogo.dezenas.map(formatarDezena).join(" ")} saem do bolão. Não dá para desfazer.
+          </Confirmacao>
         </div>
       )}
-      {erro && <Aviso tom="erro">{erro.message}</Aviso>}
     </div>
   );
 }

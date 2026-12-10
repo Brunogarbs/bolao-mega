@@ -96,7 +96,7 @@ export function ContagemRegressiva({ ate, rotulo }: { ate: string; rotulo: strin
                 {p.valor.toString().padStart(2, "0")}
               </span>
             </span>
-            <span className="mt-0.5 block text-[10px] font-semibold text-suave">{p.nome}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-suave">{p.nome}</span>
           </div>
         ))}
       </div>

@@ -81,7 +81,7 @@ function Encontrado({ bolao: b, aoMudar }: { bolao: BolaoEncontrado; aoMudar: ()
 
   return (
     <Cartao>
-      <p className="text-[11px] font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
+      <p className="text-xs font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
         {NOMES_DAS_LOTERIAS[b.loteria]} · {b.concurso}
       </p>
       <p className="font-display text-lg font-bold break-words">{b.nome}</p>

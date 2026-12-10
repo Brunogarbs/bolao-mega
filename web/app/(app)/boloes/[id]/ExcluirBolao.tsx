@@ -81,10 +81,10 @@ export function ExcluirBolao({ bolao }: { bolao: Bolao }) {
 function MeiaFolha({ bolao, lado }: { bolao: Bolao; lado: "esquerda" | "direita" }) {
   return (
     <div className={`meia-folha meia-folha-${lado} rounded-xl bg-superficie-2 px-5 py-3 ${lado === "direita" ? "absolute inset-0" : ""}`}>
-      <p className="text-[11px] font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
+      <p className="text-xs font-bold tracking-widest text-marca-700 uppercase dark:text-marca-300">
         {NOMES_DAS_LOTERIAS[bolao.loteria]} · {bolao.concurso}
       </p>
-      <p className="truncate font-display text-lg font-bold">{bolao.nome}</p>
+      <p className="line-clamp-2 break-words font-display text-lg font-bold">{bolao.nome}</p>
     </div>
   );
 }

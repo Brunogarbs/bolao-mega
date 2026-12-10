@@ -94,6 +94,11 @@ h2,
   }
 }
 
+/* O Edge põe o próprio olho no campo de senha, por cima do nosso. */
+::-ms-reveal {
+  display: none;
+}
+
 /* Foco do teclado visível em tudo; os campos têm o próprio (ver Campo). */
 @layer base {
   :focus-visible {

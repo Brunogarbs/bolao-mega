@@ -34,7 +34,7 @@ function Pedido({ pedido: p, aoMudar }: { pedido: MeuPedido; aoMudar: () => Prom
     <Cartao>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-display font-bold">{p.bolao}</p>
+          <p className="line-clamp-2 break-words font-display font-bold">{p.bolao}</p>
           <p className="text-sm text-suave">
             {NOMES_DAS_LOTERIAS[p.loteria]} · {p.concurso} · esperando o organizador aprovar
           </p>
