@@ -18,6 +18,8 @@ namespace Bolao.Api.Tests;
 /// </summary>
 public sealed class ApiFixture : IAsyncLifetime
 {
+    public const int PlanilhasPorMinuto = 10;
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
     /// <summary>Começa no "agora" real: os tokens JWT são validados com o relógio do sistema.</summary>
@@ -36,6 +38,7 @@ public sealed class ApiFixture : IAsyncLifetime
             host.UseSetting("ConnectionStrings:Bolao", _postgres.GetConnectionString());
             host.UseSetting("Jwt:Chave", "chave-de-teste-com-mais-de-32-bytes-0123456789");
             host.UseSetting("LimiteDeRequisicoes:AutenticacaoPorMinuto", "100000");
+            host.UseSetting("LimiteDeRequisicoes:PlanilhaPorMinuto", PlanilhasPorMinuto.ToString());
             host.UseSetting("Email:SomenteLog", "true");
             host.UseSetting("App:UrlDoFront", "https://app.teste");
             host.ConfigureTestServices(services =>

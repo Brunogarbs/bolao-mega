@@ -33,6 +33,7 @@ public class BoloesTests(ApiFixture api)
         Assert.Equal("Membro", resumo.GetProperty("meuPapel").GetString());
 
         // Resultado e conferência.
+        Cenarios.EncerrarJogos(api);
         await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 42, 23, 16, 15, 8, 4 } })).Json(HttpStatusCode.OK);
         var conferencia = await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
         var jogos = conferencia.GetProperty("jogos").EnumerateArray().ToList();
@@ -149,7 +150,9 @@ public class BoloesTests(ApiFixture api)
         await Cenarios.EntrarAsync(turma.Dono, bolaoId);
         var original = (await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6)).Id();
         await (await turma.Membro.Http.PostAsJsonAsync($"/pools/{outro}/games/import", new { jogoIds = new[] { original } })).Json(HttpStatusCode.OK);
-        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
+        var concurso = (await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK)).GetProperty("concurso").GetInt32();
+        api.Caixa.Sortear(concurso, 1, 2, 3, 4, 5, 6);
+        await (await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/result/official", null)).Json(HttpStatusCode.OK);
         await (await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/members/{turma.Membro.Id}", new { papel = "Admin" })).Json(HttpStatusCode.NoContent);
         var resumo = await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
         var estranho = await Usuarios.CriarAsync(api);
@@ -166,7 +169,7 @@ public class BoloesTests(ApiFixture api)
         Assert.Equal(outro, Assert.Single((await (await turma.Membro.Http.GetAsync("/pools")).Json(HttpStatusCode.OK)).EnumerateArray()).Id());
         // O jogo copiado para o outro bolão e o resultado compartilhado continuam.
         Assert.Single((await (await turma.Membro.Http.GetAsync($"/pools/{outro}/games")).Json(HttpStatusCode.OK)).EnumerateArray());
-        Assert.Equal(HttpStatusCode.OK, (await api.NovoCliente().GetAsync($"/draws/megasena/{resumo.GetProperty("concurso").GetInt32()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.NovoCliente().GetAsync($"/draws/megasena/{concurso}")).StatusCode);
     }
 
     [Fact]
@@ -208,6 +211,9 @@ public class BoloesTests(ApiFixture api)
         Assert.Equal("regra_de_negocio", await prazoPassado.Codigo(HttpStatusCode.UnprocessableEntity));
     }
 
+    /// <summary>O Postgres guarda microssegundos: sem arredondar, reenviar o mesmo prazo já vencido pareceria uma mudança.</summary>
+    private static DateTimeOffset EmSegundos(DateTimeOffset data) => DateTimeOffset.FromUnixTimeSeconds(data.ToUnixTimeSeconds());
+
     private static object Dados(DateTimeOffset prazo, string nome = "Nome novo", string loteria = "MegaSena", int concurso = 91_000, int dezenas = 6, decimal valor = 50m) =>
         new { nome, loteria, concurso, dezenasPorJogo = dezenas, valorPorPessoa = valor, prazoParaJogos = prazo, prazoParaPagamento = prazo };
 
@@ -241,7 +247,7 @@ public class BoloesTests(ApiFixture api)
     {
         var turma = await Cenarios.TurmaAsync(api);
         var bolaoId = await Cenarios.BolaoAsync(api, turma);
-        var prazo = api.Relogio.GetUtcNow().AddDays(20);
+        var prazo = EmSegundos(api.Relogio.GetUtcNow().AddDays(20));
         async Task RecusadoAsync(object dados) =>
             Assert.Equal("regra_de_negocio", await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}", dados)).Codigo(HttpStatusCode.UnprocessableEntity));
 
@@ -254,9 +260,35 @@ public class BoloesTests(ApiFixture api)
 
         // O concurso errado se corrige mesmo com jogos e pagamentos, e a conferência passa a ser a do novo.
         await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}", Dados(prazo, concurso: 91_002))).Json(HttpStatusCode.NoContent);
+        api.Relogio.Advance(TimeSpan.FromDays(21));
         await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
         await RecusadoAsync(Dados(prazo.AddDays(1), concurso: 91_002));
-        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}", Dados(prazo.AddDays(1), concurso: 91_003))).Json(HttpStatusCode.NoContent);
+        await RecusadoAsync(Dados(prazo.AddDays(1), concurso: 91_003));
+        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}", Dados(prazo, concurso: 91_003))).Json(HttpStatusCode.NoContent);
         Assert.Equal("resultado_indisponivel", await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}/check")).Codigo(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task Depois_do_sorteio_nao_da_para_reabrir_os_jogos_trocando_o_concurso()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6);
+        const int concurso = 91_010;
+        var prazo = EmSegundos(api.Relogio.GetUtcNow().AddDays(2));
+        Task<HttpResponseMessage> EditarAsync(DateTimeOffset prazoParaJogos, int numero) =>
+            turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}", Dados(prazoParaJogos, concurso: numero));
+        await (await EditarAsync(prazo, concurso)).Json(HttpStatusCode.NoContent);
+
+        api.Relogio.Advance(TimeSpan.FromDays(3));
+        api.Caixa.Concursos[concurso] = new(Bolao.Infra.Resultados.SituacaoDaConsulta.Encontrado, [7, 8, 9, 10, 11, 12], DateOnly.FromDateTime(api.Relogio.GetUtcNow().Date));
+        await (await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/result/official", null)).Json(HttpStatusCode.OK);
+
+        var reaberto = EmSegundos(api.Relogio.GetUtcNow().AddDays(1));
+        await (await EditarAsync(prazo, 99_999)).Json(HttpStatusCode.NoContent);
+        await (await EditarAsync(reaberto, 99_999)).Json(HttpStatusCode.NoContent);
+        await Cenarios.JogarAsync(turma.Membro, bolaoId, 7, 8, 9, 10, 11, 12);
+
+        Assert.Equal("regra_de_negocio", await (await EditarAsync(reaberto, concurso)).Codigo(HttpStatusCode.UnprocessableEntity));
     }
 }

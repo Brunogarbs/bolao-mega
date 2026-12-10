@@ -177,23 +177,30 @@ public class PersistenciaTests(PostgresFixture banco)
     }
 
     [Fact]
-    public async Task Resultado_e_unico_por_loteria_e_concurso_e_serve_a_conferencia()
+    public async Task Resultado_buscado_e_unico_por_concurso_e_o_digitado_por_bolao()
     {
         var concurso = Random.Shared.Next(100_000, 900_000);
-        var organizador = await banco.CriarUsuarioAsync();
+        var cenario = await Cenario.CriarAsync(banco);
+        Resultado Digitado() => Resultado.InformadoManualmente(
+            cenario.Bolao.Id, Loteria.MegaSena, concurso, [42, 4, 23, 8, 16, 15], cenario.Bolao.CriadoPorId, Agora);
 
         await using (var contexto = banco.CriarContexto())
         {
-            contexto.Resultados.Add(Resultado.InformadoManualmente(Loteria.MegaSena, concurso, [42, 4, 23, 8, 16, 15], organizador.Id, Agora));
+            contexto.Resultados.Add(Resultado.ObtidoDaApi(Loteria.MegaSena, concurso, [1, 2, 3, 4, 5, 6], Agora));
+            contexto.Resultados.Add(Digitado());
             await contexto.SaveChangesAsync();
         }
 
         await using (var contexto = banco.CriarContexto())
         {
-            var resultado = await contexto.Resultados.AsNoTracking().SingleAsync(r => r.Loteria == Loteria.MegaSena && r.Concurso == concurso);
-            Assert.Equal([4, 8, 15, 16, 23, 42], resultado.ParaConferencia().Dezenas);
+            var digitado = await contexto.Resultados.AsNoTracking().SingleAsync(r => r.BolaoId == cenario.Bolao.Id);
+            Assert.Equal([4, 8, 15, 16, 23, 42], digitado.ParaConferencia().Dezenas);
+        }
 
-            contexto.Resultados.Add(Resultado.ObtidoDaApi(Loteria.MegaSena, concurso, [1, 2, 3, 4, 5, 6], Agora));
+        foreach (var repetido in new[] { Digitado(), Resultado.ObtidoDaApi(Loteria.MegaSena, concurso, [1, 2, 3, 4, 5, 7], Agora) })
+        {
+            await using var contexto = banco.CriarContexto();
+            contexto.Resultados.Add(repetido);
             await Assert.ThrowsAsync<DbUpdateException>(() => contexto.SaveChangesAsync());
         }
     }

@@ -4,6 +4,7 @@ using Bolao.Domain.Participacoes;
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Domain.Pagamentos;
+using Bolao.Domain.Resultados;
 
 namespace Bolao.Domain.Boloes;
 
@@ -72,10 +73,12 @@ public sealed class BolaoDoGrupo : Entidade
 
     /// <summary>
     /// Corrige os dados sem mudar o que já foi combinado: o tamanho dos jogos trava no primeiro jogo e o valor, no
-    /// primeiro pagamento. Com o resultado conhecido o prazo dos jogos não muda, senão daria para jogar sabendo as dezenas.
+    /// primeiro pagamento. Com o resultado conhecido o prazo dos jogos não muda, senão daria para jogar sabendo as
+    /// dezenas; trocar o concurso e depois voltar também não serve para isso.
     /// </summary>
-    /// <param name="temResultado">Se o concurso informado em <paramref name="dados"/> já tem resultado registrado.</param>
-    public void Editar(DadosDoBolao dados, bool temJogos, bool temPagantes, bool temResultado, DateTimeOffset agora)
+    /// <param name="resultadoAtual">O que vale para o concurso que o bolão tem hoje.</param>
+    /// <param name="resultadoDoNovo">O que vale para o concurso informado em <paramref name="dados"/>.</param>
+    public void Editar(DadosDoBolao dados, bool temJogos, bool temPagantes, Resultado? resultadoAtual, Resultado? resultadoDoNovo, DateTimeOffset agora)
     {
         if (temJogos && dados.DezenasPorJogo != DezenasPorJogo)
             throw new RegraDeNegocioException("O bolão já tem jogos: a quantidade de dezenas não pode mais mudar.");
@@ -86,8 +89,11 @@ public sealed class BolaoDoGrupo : Entidade
         if ((dados.PrazoParaJogos != PrazoParaJogos && dados.PrazoParaJogos <= agora)
             || (dados.PrazoParaPagamento != PrazoParaPagamento && dados.PrazoParaPagamento <= agora))
             throw new RegraDeNegocioException("Os prazos devem ser no futuro.");
-        if (temResultado && dados.PrazoParaJogos != PrazoParaJogos)
+        if ((resultadoAtual ?? resultadoDoNovo) is not null && dados.PrazoParaJogos != PrazoParaJogos)
             throw new RegraDeNegocioException("Este concurso já tem resultado: o prazo para jogos não pode mais mudar.");
+        var mudouDeConcurso = dados.Loteria != Loteria || dados.Concurso != Concurso;
+        if (mudouDeConcurso && temJogos && resultadoDoNovo is not null && ConhecidoAntesDoPrazo(resultadoDoNovo))
+            throw new RegraDeNegocioException("O resultado desse concurso saiu quando este bolão ainda aceitava jogos, então ele não pode ser usado aqui.");
 
         Definir(dados);
     }
@@ -137,6 +143,17 @@ public sealed class BolaoDoGrupo : Entidade
     /// </summary>
     public bool SorteadoAntesDoPrazo(DateOnly dataDoSorteio) =>
         dataDoSorteio < DateOnly.FromDateTime(PrazoParaJogos.ToOffset(TimeSpan.FromHours(-3)).DateTime);
+
+    /// <summary>Havia como cadastrar jogo já sabendo as dezenas.</summary>
+    private bool ConhecidoAntesDoPrazo(Resultado resultado) =>
+        resultado.RegistradoEm < PrazoParaJogos || (resultado.DataDoSorteio is { } data && SorteadoAntesDoPrazo(data));
+
+    /// <summary>O organizador só digita o resultado depois que o bolão para de aceitar jogos.</summary>
+    public void GarantirQueAceitaResultado(DateTimeOffset agora)
+    {
+        if (AceitaJogos(agora))
+            throw new RegraDeNegocioException("O resultado só pode ser informado depois do prazo dos jogos.");
+    }
 
     /// <summary>Só quem criou o bolão pode excluí-lo; nem os admins podem.</summary>
     public bool PodeSerExcluidoPor(Guid usuarioId) => usuarioId == CriadoPorId;

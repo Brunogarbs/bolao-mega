@@ -1,6 +1,7 @@
 using Bolao.Domain.Boloes;
 using Bolao.Domain.Comum;
 using Bolao.Domain.Loterias;
+using Bolao.Domain.Resultados;
 using Bolao.Domain.Participacoes;
 
 namespace Bolao.Tests.Boloes;
@@ -61,7 +62,7 @@ public class BolaoDoGrupoTests
         Assert.Equal("bolao da familia", bolao.NomeDeBusca);
         Assert.False(bolao.ApareceNaBusca);
 
-        bolao.Editar(Dados(bolao) with { Nome = "Virada Ótima" }, temJogos: false, temPagantes: false, temResultado: false, Agora);
+        bolao.Editar(Dados(bolao) with { Nome = "Virada Ótima" }, temJogos: false, temPagantes: false, resultadoAtual: null, resultadoDoNovo: null, Agora);
 
         Assert.Equal("virada otima", bolao.NomeDeBusca);
     }
@@ -69,13 +70,45 @@ public class BolaoDoGrupoTests
     private static DadosDoBolao Dados(BolaoDoGrupo b) => new(
         b.Nome, b.Loteria, b.Concurso, b.DezenasPorJogo, b.PrecoDaApostaSimples, b.ValorPorPessoa, b.PrazoParaJogos, b.PrazoParaPagamento, b.ApareceNaBusca);
 
+    private static Resultado Sorteado(int concurso, DateTimeOffset em, DateOnly? data = null) =>
+        Resultado.ObtidoDaApi(Loteria.MegaDaVirada, concurso, [1, 2, 3, 4, 5, 6], em, data);
+
+    [Fact]
+    public void Trocar_o_concurso_e_voltar_nao_reabre_os_jogos_depois_do_sorteio()
+    {
+        var bolao = Criar();
+        var certo = Dados(bolao);
+        var depois = Prazo.AddDays(2);
+        // Pela hora em que o resultado foi gravado e, se ela for tardia, pela data do sorteio.
+        foreach (var resultado in new[] { Sorteado(certo.Concurso, Prazo.AddDays(1)), Sorteado(certo.Concurso, Prazo.AddDays(90), DateOnly.FromDateTime(Prazo.AddDays(1).Date)) })
+        {
+            var reaberto = certo with { Concurso = 9999, PrazoParaJogos = depois.AddDays(1) };
+            Assert.Throws<RegraDeNegocioException>(() => bolao.Editar(reaberto, true, true, resultado, null, depois));
+            bolao.Editar(certo with { Concurso = 9999 }, true, true, resultado, null, depois);
+            bolao.Editar(reaberto, true, true, null, null, depois);
+
+            Assert.Throws<RegraDeNegocioException>(() => bolao.Editar(reaberto with { Concurso = certo.Concurso }, true, true, null, resultado, depois));
+
+            bolao = Criar();
+        }
+    }
+
+    [Fact]
+    public void Resultado_so_e_digitado_depois_do_prazo_dos_jogos()
+    {
+        var bolao = Criar();
+
+        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQueAceitaResultado(Prazo.AddSeconds(-1)));
+        bolao.GarantirQueAceitaResultado(Prazo);
+    }
+
     [Fact]
     public void Editar_sem_travas_muda_tudo()
     {
         var bolao = Criar();
         var novos = new DadosDoBolao("Outro", Loteria.MegaSena, 3000, 6, 7m, 20m, Prazo.AddDays(1), Prazo.AddDays(2), ApareceNaBusca: true);
 
-        bolao.Editar(novos, temJogos: false, temPagantes: false, temResultado: false, Agora);
+        bolao.Editar(novos, temJogos: false, temPagantes: false, resultadoAtual: null, resultadoDoNovo: null, Agora);
 
         Assert.Equal(novos, Dados(bolao));
     }
@@ -85,7 +118,7 @@ public class BolaoDoGrupoTests
     {
         var bolao = Criar();
 
-        bolao.Editar(Dados(bolao) with { Nome = "Certo", Concurso = 3104 }, temJogos: true, temPagantes: true, temResultado: true, Prazo.AddDays(3));
+        bolao.Editar(Dados(bolao) with { Nome = "Certo", Concurso = 3104 }, temJogos: true, temPagantes: true, resultadoAtual: Sorteado(2955, Prazo.AddDays(2)), resultadoDoNovo: Sorteado(3104, Prazo.AddDays(2)), Prazo.AddDays(3));
 
         Assert.Equal("Certo", bolao.Nome);
         Assert.Equal(3104, bolao.Concurso);
@@ -97,7 +130,7 @@ public class BolaoDoGrupoTests
         var bolao = Criar();
         var antes = Dados(bolao);
         void Recusa(DadosDoBolao dados, bool jogos = false, bool pagantes = false, bool resultado = false) =>
-            Assert.Throws<RegraDeNegocioException>(() => bolao.Editar(dados, jogos, pagantes, resultado, Agora));
+            Assert.Throws<RegraDeNegocioException>(() => bolao.Editar(dados, jogos, pagantes, resultado ? Sorteado(antes.Concurso, Agora) : null, null, Agora));
 
         Recusa(antes with { DezenasPorJogo = 9 }, jogos: true);
         Recusa(antes with { ValorPorPessoa = 60m }, pagantes: true);

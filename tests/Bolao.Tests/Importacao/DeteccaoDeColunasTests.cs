@@ -12,6 +12,19 @@ public class DeteccaoDeColunasTests
         DeteccaoDeColunas.Detectar(tabela, dezenasPorJogo, nomes).Colunas;
 
     [Fact]
+    public void Planilha_cheia_de_texto_nao_prende_o_servidor()
+    {
+        var linha = new[] { "1", "2", "3", "4", "5", "6" }.Concat(Enumerable.Range(0, 94).Select(c => "zq" + c)).ToArray();
+        var nomes = Enumerable.Range(0, 100).Select(i => "Pessoa Nome " + i).ToArray();
+        var relogio = System.Diagnostics.Stopwatch.StartNew();
+
+        DeteccaoDeColunas.Detectar(new Tabela("Cheia", Enumerable.Repeat(linha, 2_000).ToArray()), 6, nomes);
+
+        // Levava 25 s; agora fica bem abaixo de 1 s. A folga é para máquina lenta.
+        Assert.True(relogio.Elapsed < TimeSpan.FromSeconds(5), $"Levou {relogio.Elapsed.TotalSeconds:0.0} s.");
+    }
+
+    [Fact]
     public void Planilha_do_bolao_da_virada_com_uma_coluna_por_dezena()
     {
         var tabela = Tabela(

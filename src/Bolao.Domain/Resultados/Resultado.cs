@@ -5,25 +5,27 @@ using Bolao.Domain.Loterias;
 namespace Bolao.Domain.Resultados;
 
 /// <summary>
-/// Resultado de um concurso, compartilhado por todos os bolões daquele concurso (de qualquer grupo).
-/// Por isso a digitação manual é protegida: só quem informou pode corrigir, e o resultado oficial
-/// (obtido da API) sempre prevalece e não pode ser alterado manualmente. O da reserva não é oficial:
-/// substitui o digitado, mas qualquer organizador pode corrigi-lo.
+/// Resultado de um concurso. O buscado (Caixa ou reserva) é compartilhado por todos os bolões do concurso; o
+/// digitado vale só no bolão de quem digitou, senão um desconhecido poderia inventar o resultado dos outros.
+/// Quando há os dois, <see cref="QueVale"/> decide.
 /// </summary>
 public sealed class Resultado : Entidade
 {
     public Loteria Loteria { get; private init; }
     public int Concurso { get; private init; }
 
+    /// <summary>O bolão em que o resultado digitado vale. Nulo no buscado, que vale para todos os do concurso.</summary>
+    public Guid? BolaoId { get; private init; }
+
     /// <summary>As 6 dezenas sorteadas, em ordem crescente.</summary>
     public int[] Dezenas { get; private set; } = [];
     public FonteDoResultado Fonte { get; private set; }
 
-    /// <summary>Quem digitou o resultado (nulo quando veio da API).</summary>
+    /// <summary>Quem digitou o resultado (nulo no buscado).</summary>
     public Guid? RegistradoPorId { get; private set; }
     public DateOnly? DataDoSorteio { get; private set; }
 
-    /// <summary>O organizador trocou as dezenas da reserva: ela não volta a sobrescrever (só a Caixa).</summary>
+    /// <summary>Foi digitado para corrigir o da reserva: prevalece sobre ela (mas não sobre a Caixa).</summary>
     public bool CorrigeAReserva { get; private set; }
     public DateTimeOffset RegistradoEm { get; private set; }
 
@@ -38,11 +40,14 @@ public sealed class Resultado : Entidade
         Concurso = concurso;
     }
 
+    /// <param name="corrigeAReserva">Se a reserva já tinha respondido quando o organizador digitou.</param>
     public static Resultado InformadoManualmente(
-        Loteria loteria, int concurso, IEnumerable<int> dezenas, Guid usuarioId, DateTimeOffset agora, DateOnly? dataDoSorteio = null)
+        Guid bolaoId, Loteria loteria, int concurso, IEnumerable<int> dezenas, Guid usuarioId, DateTimeOffset agora,
+        DateOnly? dataDoSorteio = null, bool corrigeAReserva = false)
     {
-        var resultado = new Resultado(loteria, concurso);
+        var resultado = new Resultado(loteria, concurso) { BolaoId = bolaoId };
         resultado.Definir(dezenas, FonteDoResultado.Manual, usuarioId, agora, dataDoSorteio);
+        resultado.CorrigeAReserva = corrigeAReserva;
         return resultado;
     }
 
@@ -63,58 +68,50 @@ public sealed class Resultado : Entidade
     }
 
     /// <summary>
-    /// Informar as mesmas dezenas já registradas apenas confirma o resultado. Dezenas diferentes só
-    /// podem ser gravadas por quem digitou o resultado, e nunca sobre o resultado oficial.
+    /// O que vale para um bolão: o da Caixa sempre; senão a correção de um organizador; senão o da reserva; por
+    /// último, o digitado antes de qualquer busca.
     /// </summary>
-    public void InformarManualmente(IEnumerable<int> dezenas, Guid usuarioId, DateTimeOffset agora, DateOnly? dataDoSorteio = null)
+    public static Resultado? QueVale(Resultado? buscado, Resultado? digitado) =>
+        buscado is null || (digitado is not null && buscado.Fonte != FonteDoResultado.Api && digitado.CorrigeAReserva)
+            ? digitado ?? buscado
+            : buscado;
+
+    /// <summary>Um organizador do bolão troca as dezenas digitadas.</summary>
+    public void Redigitar(IEnumerable<int> dezenas, Guid usuarioId, DateTimeOffset agora, DateOnly? dataDoSorteio, bool corrigeAReserva)
     {
-        var novas = new DezenasSorteadas(dezenas);
-        if (novas.Dezenas.SequenceEqual(Dezenas))
-            return;
-
-        if (Fonte == FonteDoResultado.Api)
-            throw new RegraDeNegocioException("O resultado oficial deste concurso já foi obtido e não pode ser alterado.");
-        if (!PodeSerCorrigidoPor(usuarioId))
-            throw new RegraDeNegocioException("O resultado deste concurso já foi informado por outro organizador com dezenas diferentes.");
-
-        var corrigeAReserva = CorrigeAReserva || Fonte == FonteDoResultado.Reserva;
-        Definir(novas.Dezenas, FonteDoResultado.Manual, usuarioId, agora, dataDoSorteio);
+        if (Fonte != FonteDoResultado.Manual)
+            throw new InvalidOperationException("Só o resultado digitado é redigitado; para corrigir o buscado, crie o do bolão.");
+        Definir(dezenas, FonteDoResultado.Manual, usuarioId, agora, dataDoSorteio);
         CorrigeAReserva = corrigeAReserva;
     }
 
-    /// <summary>O resultado oficial sempre prevalece sobre a digitação manual.</summary>
+    /// <summary>O resultado oficial sempre prevalece.</summary>
     public void AtualizarPelaApi(IEnumerable<int> dezenas, DateTimeOffset agora, DateOnly? dataDoSorteio = null) =>
         Definir(dezenas, FonteDoResultado.Api, null, agora, dataDoSorteio);
 
-    /// <summary>
-    /// A reserva prevalece sobre o que foi digitado antes dela, mas não sobre o oficial nem sobre a correção de um
-    /// organizador. Devolve se o resultado que vale é o da reserva.
-    /// </summary>
-    public bool AtualizarPelaReserva(IEnumerable<int> dezenas, DateTimeOffset agora, DateOnly? dataDoSorteio = null)
+    /// <summary>A reserva pode se corrigir, mas não muda o oficial.</summary>
+    public void AtualizarPelaReserva(IEnumerable<int> dezenas, DateTimeOffset agora, DateOnly? dataDoSorteio = null)
     {
         var novas = new DezenasSorteadas(dezenas);
-        var iguais = novas.Dezenas.SequenceEqual(Dezenas);
-        if (Fonte == FonteDoResultado.Api || (CorrigeAReserva && !iguais))
-            return false;
-        if (Fonte != FonteDoResultado.Reserva || !iguais)
-            Definir(novas.Dezenas, FonteDoResultado.Reserva, null, agora, dataDoSorteio);
-        return true;
+        if (Fonte == FonteDoResultado.Api || (Fonte == FonteDoResultado.Reserva && MesmasDezenas(novas.Dezenas)))
+            return;
+        Definir(novas.Dezenas, FonteDoResultado.Reserva, null, agora, dataDoSorteio);
     }
 
-    /// <summary>O digitado, só quem digitou; o da reserva, qualquer organizador; o oficial, ninguém.</summary>
-    public bool PodeSerCorrigidoPor(Guid usuarioId) => Fonte == FonteDoResultado.Reserva || PodeSerLimpoPor(usuarioId);
+    public bool MesmasDezenas(IEnumerable<int> dezenas) => new DezenasSorteadas(dezenas).Dezenas.SequenceEqual(Dezenas);
 
-    /// <summary>Só o digitado e só por quem digitou: o que foi buscado voltaria na próxima busca.</summary>
-    public bool PodeSerLimpoPor(Guid usuarioId) => Fonte == FonteDoResultado.Manual && RegistradoPorId == usuarioId;
+    /// <summary>O oficial ninguém muda; o digitado e o da reserva, qualquer organizador do bolão.</summary>
+    public bool PodeSerCorrigido => Fonte != FonteDoResultado.Api;
 
-    public void GarantirQuePodeSerLimpoPor(Guid usuarioId)
+    /// <summary>Só o digitado: o que foi buscado voltaria na próxima busca.</summary>
+    public bool PodeSerLimpo => Fonte == FonteDoResultado.Manual;
+
+    public void GarantirQuePodeSerLimpo()
     {
         if (Fonte == FonteDoResultado.Api)
             throw new RegraDeNegocioException("Este é o resultado oficial da Caixa e não pode ser limpo.");
         if (Fonte == FonteDoResultado.Reserva)
             throw new RegraDeNegocioException("Este resultado foi buscado automaticamente: se estiver errado, corrija as dezenas.");
-        if (!PodeSerLimpoPor(usuarioId))
-            throw new RegraDeNegocioException("Só quem informou o resultado pode limpá-lo.");
     }
 
     public DezenasSorteadas ParaConferencia() => new(Dezenas);

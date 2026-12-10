@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
 using Bolao.Domain.Boloes;
+using Bolao.Domain.Comum;
 using Bolao.Domain.Conferencia;
 using Bolao.Domain.Loterias;
 using Bolao.Domain.Resultados;
@@ -45,19 +46,20 @@ public static class ResultadosEndpoints
         bolao.MapGet("/check", Conferir);
     }
 
-    /// <summary>Resultado já gravado do concurso. Rota pública: não consulta a Caixa.</summary>
+    /// <summary>Resultado buscado do concurso, nunca o digitado em um bolão. Rota pública: não consulta a Caixa.</summary>
     private static async Task<IResult> Obter(string loteria, int concurso, BolaoDbContext db, CancellationToken ct)
     {
         if (!Enum.TryParse<Loteria>(loteria, ignoreCase: true, out var loteriaValida) || !Enum.IsDefined(loteriaValida))
             return Problemas.NaoEncontrado($"Loteria desconhecida. Use: {string.Join(", ", Enum.GetNames<Loteria>())}.");
 
-        var resultado = await db.Resultados.AsNoTracking().SingleOrDefaultAsync(r => r.Loteria == loteriaValida && r.Concurso == concurso, ct);
+        var resultado = await db.Resultados.AsNoTracking().SingleOrDefaultAsync(
+            r => r.Loteria == loteriaValida && r.Concurso == concurso && r.BolaoId == null && r.Fonte != FonteDoResultado.Manual, ct);
         return resultado is null
             ? Problemas.Erro(StatusCodes.Status404NotFound, "resultado_indisponivel", "Resultado ainda não disponível para este concurso.")
             : Results.Ok(ParaResponse(resultado));
     }
 
-    /// <summary>Organizador digita as dezenas sorteadas do concurso do bolão.</summary>
+    /// <summary>Organizador digita as dezenas sorteadas. Vale só neste bolão, e nunca sobre o oficial.</summary>
     private static async Task<IResult> InformarManualmente(
         Guid id, InformarResultadoRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
         TimeProvider relogio, CancellationToken ct)
@@ -72,22 +74,31 @@ public static class ResultadosEndpoints
 
         var bolao = acessoAoBolao.Bolao;
         var agora = relogio.GetUtcNow();
-        var resultado = await db.Resultados.SingleOrDefaultAsync(r => r.Loteria == bolao.Loteria && r.Concurso == bolao.Concurso, ct);
+        bolao.GarantirQueAceitaResultado(agora);
+        var resultados = await ResultadoDoBolao.ObterAsync(db, bolao, ct);
+        // As mesmas dezenas só confirmam o que já vale.
+        if (resultados.QueVale is { } atual && atual.MesmasDezenas(req.Dezenas))
+            return Results.Ok(ParaResponse(atual));
+        if (resultados.Buscado?.Fonte == FonteDoResultado.Api)
+            throw new RegraDeNegocioException("O resultado oficial deste concurso já foi obtido e não pode ser alterado.");
+
+        var resultado = resultados.Digitado;
+        var corrigeAReserva = resultados.Buscado is not null;
         if (resultado is null)
         {
-            resultado = Resultado.InformadoManualmente(bolao.Loteria, bolao.Concurso, req.Dezenas, usuarioId, agora, req.DataDoSorteio);
+            resultado = Resultado.InformadoManualmente(bolao.Id, bolao.Loteria, bolao.Concurso, req.Dezenas, usuarioId, agora, req.DataDoSorteio, corrigeAReserva);
             db.Resultados.Add(resultado);
         }
         else
         {
-            resultado.InformarManualmente(req.Dezenas, usuarioId, agora, req.DataDoSorteio);
+            resultado.Redigitar(req.Dezenas, usuarioId, agora, req.DataDoSorteio, corrigeAReserva);
         }
 
         await db.SaveChangesAsync(ct);
         return Results.Ok(ParaResponse(resultado));
     }
 
-    /// <summary>Apaga o resultado digitado. Como ele é do concurso, some de todos os bolões que o usam.</summary>
+    /// <summary>Apaga o resultado digitado neste bolão.</summary>
     private static async Task<IResult> Limpar(Guid id, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
@@ -96,9 +107,9 @@ public static class ResultadosEndpoints
         if (!acessoAoBolao.PodeOrganizar)
             return Acesso.SomenteOrganizador();
 
-        if (await DoConcurso(db, acessoAoBolao.Bolao).SingleOrDefaultAsync(ct) is { } resultado)
+        if ((await ResultadoDoBolao.ObterAsync(db, acessoAoBolao.Bolao, ct)).QueVale is { } resultado)
         {
-            resultado.GarantirQuePodeSerLimpoPor(usuarioId);
+            resultado.GarantirQuePodeSerLimpo();
             db.Resultados.Remove(resultado);
             await db.SaveChangesAsync(ct);
         }
@@ -106,7 +117,7 @@ public static class ResultadosEndpoints
     }
 
     /// <summary>
-    /// Procura o resultado na Caixa (ou na reserva, se ela não responder) e grava por concurso: vale para todos os bolões dele e substitui o
+    /// Procura o resultado na Caixa (ou na reserva, se ela não responder) e grava por concurso: vale para todos os bolões dele, no lugar do
     /// digitado. Qualquer pessoa do bolão pode pedir; a consulta é guardada por alguns minutos.
     /// </summary>
     private static async Task<IResult> BuscarOficial(
@@ -116,7 +127,7 @@ public static class ResultadosEndpoints
             return Acesso.BolaoNaoEncontrado();
 
         var bolao = acessoAoBolao.Bolao;
-        if (await DoConcurso(db, bolao).AnyAsync(r => r.Fonte == FonteDoResultado.Api, ct))
+        if ((await ResultadoDoBolao.ObterAsync(db, bolao, ct)).Buscado?.Fonte == FonteDoResultado.Api)
             return Results.Ok(new BuscaResponse(SituacaoDaBusca.Encontrado));
 
         var consultado = await caixa.ConsultarAsync(bolao.Concurso);
@@ -128,15 +139,15 @@ public static class ResultadosEndpoints
 
         var agora = relogio.GetUtcNow();
         var oficial = consultado.Fonte == FonteDoResultado.Api;
-        var registrado = await DoConcurso(db, bolao).SingleOrDefaultAsync(ct);
+        var registrado = await db.Resultados.SingleOrDefaultAsync(r => r.Loteria == bolao.Loteria && r.Concurso == bolao.Concurso && r.BolaoId == null, ct);
         if (registrado is null)
             db.Resultados.Add(oficial
                 ? Resultado.ObtidoDaApi(bolao.Loteria, bolao.Concurso, consultado.Dezenas, agora, consultado.DataDoSorteio)
                 : Resultado.ObtidoDaReserva(bolao.Loteria, bolao.Concurso, consultado.Dezenas, agora, consultado.DataDoSorteio));
         else if (oficial)
             registrado.AtualizarPelaApi(consultado.Dezenas, agora, consultado.DataDoSorteio);
-        else if (!registrado.AtualizarPelaReserva(consultado.Dezenas, agora, consultado.DataDoSorteio))
-            return Results.Ok(new BuscaResponse(SituacaoDaBusca.CorrecaoMantida, consultado.DataDoSorteio));
+        else
+            registrado.AtualizarPelaReserva(consultado.Dezenas, agora, consultado.DataDoSorteio);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -146,11 +157,9 @@ public static class ResultadosEndpoints
             || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
         }
-        return Results.Ok(new BuscaResponse(SituacaoDaBusca.Encontrado, consultado.DataDoSorteio));
+        var correcaoMantida = (await ResultadoDoBolao.ObterAsync(db, bolao, ct)).QueVale?.MesmasDezenas(consultado.Dezenas) == false;
+        return Results.Ok(new BuscaResponse(correcaoMantida ? SituacaoDaBusca.CorrecaoMantida : SituacaoDaBusca.Encontrado, consultado.DataDoSorteio));
     }
-
-    private static IQueryable<Resultado> DoConcurso(BolaoDbContext db, BolaoDoGrupo bolao) =>
-        db.Resultados.Where(r => r.Loteria == bolao.Loteria && r.Concurso == bolao.Concurso);
 
     /// <summary>Jogos do bolão ordenados por acertos (desc.) e número, com as faixas ganhas.</summary>
     private static async Task<IResult> Conferir(
@@ -161,8 +170,7 @@ public static class ResultadosEndpoints
             return Acesso.BolaoNaoEncontrado();
 
         var bolao = acessoAoBolao.Bolao;
-        var resultado = await db.Resultados.AsNoTracking()
-            .SingleOrDefaultAsync(r => r.Loteria == bolao.Loteria && r.Concurso == bolao.Concurso, ct);
+        var resultado = (await ResultadoDoBolao.ObterAsync(db, bolao, ct)).QueVale;
         if (resultado is null)
             return Problemas.Erro(StatusCodes.Status404NotFound, "resultado_indisponivel", "O resultado deste concurso ainda não foi informado.");
 
@@ -183,8 +191,8 @@ public static class ResultadosEndpoints
             ParaResponse(resultado),
             resposta,
             new TotaisResponse(resposta.Sum(j => j.Senas), resposta.Sum(j => j.Quinas), resposta.Sum(j => j.Quadras)),
-            PossoCorrigir: acessoAoBolao.PodeOrganizar && resultado.PodeSerCorrigidoPor(usuarioId),
-            PossoLimpar: acessoAoBolao.PodeOrganizar && resultado.PodeSerLimpoPor(usuarioId),
+            PossoCorrigir: acessoAoBolao.PodeOrganizar && resultado.PodeSerCorrigido,
+            PossoLimpar: acessoAoBolao.PodeOrganizar && resultado.PodeSerLimpo,
             SorteadoAntesDoPrazo: resultado.DataDoSorteio is { } data && bolao.SorteadoAntesDoPrazo(data)));
     }
 

@@ -62,7 +62,7 @@ public static partial class DeteccaoDeColunas
         {
             var linha = tabela.Linhas[i];
             // Cabeçalho pode ter número ("D1" ou só "1"), então a linha com "Nome" nunca é jogo.
-            if (EhCabecalho(linha))
+            if (tabela.EhCabecalho(i))
                 continue;
             var comecou = colunasDasDezenas.Count == 1
                 ? LeitorDeDezenas.Ler(Celula(linha, colunasDasDezenas[0])).Length >= MegaSena.MinimoDezenasPorJogo
@@ -75,7 +75,7 @@ public static partial class DeteccaoDeColunas
 
     internal static string Celula(string[] linha, int coluna) => coluna < linha.Length ? linha[coluna] ?? "" : "";
 
-    private static bool EhCabecalho(string[] linha) => linha.Any(c => c is not null && CabecalhoDePessoa().IsMatch(c.Trim()));
+    internal static bool EhCabecalho(string[] linha) => linha.Any(c => c is not null && CabecalhoDePessoa().IsMatch(c.Trim()));
 
     private static bool EhLegivel(IReadOnlyList<int> dezenas) =>
         dezenas.Count is >= MegaSena.MinimoDezenasPorJogo and <= MegaSena.MaximoDezenasPorJogo
@@ -88,7 +88,7 @@ public static partial class DeteccaoDeColunas
     private static IEnumerable<int[]> EmVariasColunas(Tabela tabela, int dezenasPorJogo)
     {
         var inicio = Enumerable.Range(0, tabela.Linhas.Count).FirstOrDefault(
-            i => !EhCabecalho(tabela.Linhas[i]) && tabela.Linhas[i].Count(c => UmaDezena().IsMatch(c ?? "")) >= MegaSena.MinimoDezenasPorJogo,
+            i => !tabela.EhCabecalho(i) && tabela.Linhas[i].Count(c => UmaDezena().IsMatch(c ?? "")) >= MegaSena.MinimoDezenasPorJogo,
             tabela.Linhas.Count);
         var dados = tabela.Linhas.Skip(inicio).ToArray();
         var cabecalho = tabela.Linhas.Take(inicio).LastOrDefault(l => l.Any(c => !string.IsNullOrWhiteSpace(c))) ?? [];
@@ -143,15 +143,13 @@ public static partial class DeteccaoDeColunas
                     return c;
 
         var dados = tabela.Linhas.Skip(InicioDosDados(tabela, dezenas)).ToArray();
+        var conhecidos = BuscaDeNome.Indexar(nomesConhecidos, nome => [nome]);
         foreach (var c in candidatas)
         {
             var nomes = dados.Select(l => Celula(l, c)).Where(v => !string.IsNullOrWhiteSpace(v)).ToArray();
-            if (nomes.Length > 0 && nomes.Count(EhConhecido) * 2 >= nomes.Length)
+            if (nomes.Length > 0 && nomes.Count(conhecidos.Parece) * 2 >= nomes.Length)
                 return c;
         }
         return null;
-
-        // Um de cada vez: aqui basta parecer nome de alguém, mesmo que haja dois iguais.
-        bool EhConhecido(string nome) => nomesConhecidos.Any(c => BuscaDeNome.Encontrar(nome, [c], x => [x]) is not null);
     }
 }

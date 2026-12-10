@@ -40,6 +40,9 @@ public static class Cenarios
         return bolaoId;
     }
 
+    /// <summary>Passa do prazo dos jogos do bolão de <see cref="BolaoAsync"/>: só então dá para digitar o resultado.</summary>
+    public static void EncerrarJogos(ApiFixture api) => api.Relogio.Advance(TimeSpan.FromDays(11));
+
     public static async Task<JsonElement> ConvidarAsync(UsuarioDeTeste organizador, Guid bolaoId, UsuarioDeTeste convidado)
     {
         var convite = await (await organizador.Http.PostAsync($"/pools/{bolaoId}/invites", null)).Json(HttpStatusCode.Created);

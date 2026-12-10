@@ -15,48 +15,62 @@ public class ResultadosTests(ApiFixture api)
         Assert.Equal("resultado_indisponivel", await (await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/check")).Codigo(HttpStatusCode.NotFound));
     }
 
+    private static Task<HttpResponseMessage> DigitarAsync(UsuarioDeTeste quem, Guid bolaoId, params int[] dezenas) =>
+        quem.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas });
+
+    private static async Task<System.Text.Json.JsonElement> ConferirAsync(UsuarioDeTeste quem, Guid bolaoId) =>
+        await (await quem.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
+
+    private static IEnumerable<int> Sorteadas(System.Text.Json.JsonElement conferencia) => conferencia.GetProperty("resultado").GetProperty("dezenas").Inteiros();
+
     [Fact]
-    public async Task Resultado_informado_fica_publico_por_concurso()
+    public async Task Resultado_digitado_so_vale_no_proprio_bolao()
     {
-        var turma = await Cenarios.TurmaAsync(api);
-        var bolaoId = await Cenarios.BolaoAsync(api, turma);
-        var concurso = (await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK)).GetProperty("concurso").GetInt32();
+        var (golpista, vitima) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
+        const int concurso = 77_777;
+        var (bolaoDoGolpista, bolaoDaVitima) = (await BolaoDoConcursoAsync(golpista, concurso), await BolaoDoConcursoAsync(vitima, concurso));
 
-        await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result",
-            new { dezenas = new[] { 60, 50, 40, 30, 20, 10 }, dataDoSorteio = "2027-01-10" })).Json(HttpStatusCode.OK);
+        Assert.Equal("regra_de_negocio", await (await DigitarAsync(golpista.Dono, bolaoDoGolpista, 1, 2, 3, 4, 5, 6)).Codigo(HttpStatusCode.UnprocessableEntity));
+        api.Relogio.Advance(TimeSpan.FromDays(3));
+        await (await DigitarAsync(golpista.Dono, bolaoDoGolpista, 1, 2, 3, 4, 5, 6)).Json(HttpStatusCode.OK);
 
-        var publico = await (await api.NovoCliente().GetAsync($"/draws/megasena/{concurso}")).Json(HttpStatusCode.OK);
-        Assert.Equal([10, 20, 30, 40, 50, 60], publico.GetProperty("dezenas").Inteiros());
-        Assert.Equal("Manual", publico.GetProperty("fonte").GetString());
-        Assert.Equal("2027-01-10", publico.GetProperty("dataDoSorteio").GetString());
+        Assert.Equal("resultado_indisponivel", await (await vitima.Dono.Http.GetAsync($"/pools/{bolaoDaVitima}/check")).Codigo(HttpStatusCode.NotFound));
+        Assert.Equal("resultado_indisponivel", await (await api.NovoCliente().GetAsync($"/draws/megasena/{concurso}")).Codigo(HttpStatusCode.NotFound));
+        await (await DigitarAsync(vitima.Dono, bolaoDaVitima, 7, 8, 9, 10, 11, 12)).Json(HttpStatusCode.OK);
+        Assert.Equal([7, 8, 9, 10, 11, 12], Sorteadas(await ConferirAsync(vitima.Dono, bolaoDaVitima)));
+        Assert.Equal([1, 2, 3, 4, 5, 6], Sorteadas(await ConferirAsync(golpista.Dono, bolaoDoGolpista)));
     }
 
     [Fact]
-    public async Task Organizador_de_outro_bolao_nao_troca_o_resultado_do_concurso()
+    public async Task Com_o_resultado_conhecido_ninguem_mexe_nos_jogos()
     {
-        var turmaA = await Cenarios.TurmaAsync(api);
-        var turmaB = await Cenarios.TurmaAsync(api);
-        var concurso = 77_777;
-        var agora = api.Relogio.GetUtcNow();
-        async Task<Guid> BolaoDoConcurso(TurmaDeTeste turma) => (await (await turma.Dono.Http.PostAsJsonAsync($"/pools", new
+        var (turmaA, turmaB) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
+        const int concurso = 88_006;
+        var bolaoA = await BolaoDoConcursoAsync(turmaA, concurso);
+        var bolaoB = await BolaoDoConcursoAsync(turmaB, concurso);
+        var ana = await Cenarios.EntrarAsync(turmaB.Dono, bolaoB);
+        var jogo = (await Cenarios.JogarAsync(turmaB.Dono, bolaoB, 1, 2, 3, 4, 5, 6)).Id();
+        var outroBolao = await BolaoDoConcursoAsync(turmaB, 88_007);
+        await Cenarios.EntrarAsync(turmaB.Dono, outroBolao);
+        var deFora = (await Cenarios.JogarAsync(turmaB.Dono, outroBolao, 10, 20, 30, 40, 50, 60)).Id();
+
+        // A outra turma buscou o resultado enquanto o prazo da turma B ainda corre.
+        api.Caixa.Sortear(concurso, 10, 20, 30, 40, 50, 60);
+        Assert.Equal("Encontrado", await BuscarAsync(turmaA.Dono, bolaoA));
+
+        var http = turmaB.Dono.Http;
+        var vencedor = new { dezenas = new[] { 10, 20, 30, 40, 50, 60 } };
+        var planilha = new MultipartFormDataContent { { new ByteArrayContent("10-20-30-40-50-60"u8.ToArray()), "arquivo", "jogos.csv" } };
+        foreach (var tentativa in new[]
         {
-            nome = "Mesmo concurso", loteria = "MegaSena", concurso, dezenasPorJogo = 6, valorPorPessoa = 10m,
-            prazoParaJogos = agora.AddDays(2), prazoParaPagamento = agora.AddDays(2),
-        })).Json(HttpStatusCode.Created)).Id();
-        var bolaoA = await BolaoDoConcurso(turmaA);
-        var bolaoB = await BolaoDoConcurso(turmaB);
-
-        await (await turmaA.Dono.Http.PutAsJsonAsync($"/pools/{bolaoA}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
-
-        var diferente = await turmaB.Dono.Http.PutAsJsonAsync($"/pools/{bolaoB}/result", new { dezenas = new[] { 7, 8, 9, 10, 11, 12 } });
-        Assert.Equal("regra_de_negocio", await diferente.Codigo(HttpStatusCode.UnprocessableEntity));
-
-        // As mesmas dezenas só confirmam; e quem informou pode corrigir.
-        await (await turmaB.Dono.Http.PutAsJsonAsync($"/pools/{bolaoB}/result", new { dezenas = new[] { 6, 5, 4, 3, 2, 1 } })).Json(HttpStatusCode.OK);
-        await (await turmaA.Dono.Http.PutAsJsonAsync($"/pools/{bolaoA}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 7 } })).Json(HttpStatusCode.OK);
-
-        var conferenciaB = await (await turmaB.Dono.Http.GetAsync($"/pools/{bolaoB}/check")).Json(HttpStatusCode.OK);
-        Assert.Equal([1, 2, 3, 4, 5, 7], conferenciaB.GetProperty("resultado").GetProperty("dezenas").Inteiros());
+            await http.PostAsJsonAsync($"/pools/{bolaoB}/games", vencedor),
+            await http.PutAsJsonAsync($"/pools/{bolaoB}/games/{jogo}", vencedor),
+            await http.DeleteAsync($"/pools/{bolaoB}/games/{jogo}"),
+            await http.PostAsJsonAsync($"/pools/{bolaoB}/games/import", new { jogoIds = new[] { deFora } }),
+            await http.PostAsJsonAsync($"/pools/{bolaoB}/games/batch", new { jogos = new[] { new { linha = 1, participacaoId = ana, vencedor.dezenas } } }),
+            await http.PostAsync($"/pools/{bolaoB}/games/spreadsheet", planilha),
+        })
+            Assert.Equal("concurso_sorteado", await tentativa.Codigo(HttpStatusCode.UnprocessableEntity));
     }
 
     private async Task<Guid> BolaoDoConcursoAsync(TurmaDeTeste turma, int concurso, string loteria = "MegaSena")
@@ -78,7 +92,8 @@ public class ResultadosTests(ApiFixture api)
         var (turmaA, turmaB) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
         const int concurso = 88_001;
         var (bolaoA, bolaoB) = (await BolaoDoConcursoAsync(turmaA, concurso), await BolaoDoConcursoAsync(turmaB, concurso));
-        await (await turmaA.Dono.Http.PutAsJsonAsync($"/pools/{bolaoA}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
+        api.Relogio.Advance(TimeSpan.FromDays(3));
+        await (await DigitarAsync(turmaA.Dono, bolaoA, 1, 2, 3, 4, 5, 6)).Json(HttpStatusCode.OK);
 
         api.Caixa.Sortear(concurso, 10, 20, 30, 40, 50, 60);
         Assert.Equal("Encontrado", await BuscarAsync(turmaB.Dono, bolaoB));
@@ -130,8 +145,7 @@ public class ResultadosTests(ApiFixture api)
         var (turmaA, turmaB) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
         const int concurso = 88_005;
         var (bolaoA, bolaoB) = (await BolaoDoConcursoAsync(turmaA, concurso), await BolaoDoConcursoAsync(turmaB, concurso));
-        async Task<System.Text.Json.JsonElement> ConferirAsync(UsuarioDeTeste quem, Guid bolaoId) =>
-            await (await quem.Http.GetAsync($"/pools/{bolaoId}/check")).Json(HttpStatusCode.OK);
+        api.Relogio.Advance(TimeSpan.FromDays(3));
 
         api.Caixa.Concursos[concurso] = new(
             Bolao.Infra.Resultados.SituacaoDaConsulta.Encontrado, [1, 2, 3, 4, 5, 6], new DateOnly(2030, 1, 1), Bolao.Domain.Resultados.FonteDoResultado.Reserva);
@@ -143,9 +157,10 @@ public class ResultadosTests(ApiFixture api)
         Assert.False(daReserva.GetProperty("possoLimpar").GetBoolean());
 
         await (await turmaB.Dono.Http.PutAsJsonAsync($"/pools/{bolaoB}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 7 } })).Json(HttpStatusCode.OK);
-        Assert.Equal("CorrecaoMantida", await BuscarAsync(turmaA.Dono, bolaoA));
-        var corrigido = await ConferirAsync(turmaA.Dono, bolaoA);
-        Assert.Equal([1, 2, 3, 4, 5, 7], corrigido.GetProperty("resultado").GetProperty("dezenas").Inteiros());
+        Assert.Equal("CorrecaoMantida", await BuscarAsync(turmaB.Dono, bolaoB));
+        Assert.Equal([1, 2, 3, 4, 5, 7], Sorteadas(await ConferirAsync(turmaB.Dono, bolaoB)));
+        // A correção é de um bolão só.
+        Assert.Equal([1, 2, 3, 4, 5, 6], Sorteadas(await ConferirAsync(turmaA.Dono, bolaoA)));
 
         api.Caixa.Sortear(concurso, 1, 2, 3, 4, 5, 8);
         Assert.Equal("Encontrado", await BuscarAsync(turmaA.Dono, bolaoA));
@@ -153,25 +168,25 @@ public class ResultadosTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task So_quem_digitou_limpa_o_resultado()
+    public async Task Organizador_corrige_e_limpa_o_digitado_no_bolao()
     {
-        var (turmaA, turmaB) = (await Cenarios.TurmaAsync(api), await Cenarios.TurmaAsync(api));
-        const int concurso = 88_003;
-        var (bolaoA, bolaoB) = (await BolaoDoConcursoAsync(turmaA, concurso), await BolaoDoConcursoAsync(turmaB, concurso));
-        await Cenarios.ConvidarAsync(turmaA.Dono, bolaoA, turmaA.Membro);
-        await (await turmaA.Dono.Http.PutAsJsonAsync($"/pools/{bolaoA}/result", new { dezenas = new[] { 1, 2, 3, 4, 5, 6 } })).Json(HttpStatusCode.OK);
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        Cenarios.EncerrarJogos(api);
+        await (await DigitarAsync(turma.Dono, bolaoId, 1, 2, 3, 4, 5, 6)).Json(HttpStatusCode.OK);
+        Assert.Equal("sem_permissao", await (await turma.Membro.Http.DeleteAsync($"/pools/{bolaoId}/result")).Codigo(HttpStatusCode.Forbidden));
+        Assert.False((await ConferirAsync(turma.Membro, bolaoId)).GetProperty("possoLimpar").GetBoolean());
 
-        Assert.True((await (await turmaA.Dono.Http.GetAsync($"/pools/{bolaoA}/check")).Json(HttpStatusCode.OK)).GetProperty("possoLimpar").GetBoolean());
-        Assert.False((await (await turmaB.Dono.Http.GetAsync($"/pools/{bolaoB}/check")).Json(HttpStatusCode.OK)).GetProperty("possoLimpar").GetBoolean());
-        Assert.Equal("sem_permissao", await (await turmaA.Membro.Http.DeleteAsync($"/pools/{bolaoA}/result")).Codigo(HttpStatusCode.Forbidden));
-        Assert.Equal("regra_de_negocio", await (await turmaB.Dono.Http.DeleteAsync($"/pools/{bolaoB}/result")).Codigo(HttpStatusCode.UnprocessableEntity));
+        await (await turma.Dono.Http.PatchAsJsonAsync($"/pools/{bolaoId}/members/{turma.Membro.Id}", new { papel = "Admin" })).Json(HttpStatusCode.NoContent);
+        await (await DigitarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 7)).Json(HttpStatusCode.OK);
+        var corrigido = await ConferirAsync(turma.Membro, bolaoId);
+        Assert.Equal([1, 2, 3, 4, 5, 7], Sorteadas(corrigido));
+        Assert.True(corrigido.GetProperty("possoLimpar").GetBoolean());
 
-        await (await turmaA.Dono.Http.DeleteAsync($"/pools/{bolaoA}/result")).Json(HttpStatusCode.NoContent);
-
-        Assert.Equal("resultado_indisponivel", await (await turmaB.Dono.Http.GetAsync($"/pools/{bolaoB}/check")).Codigo(HttpStatusCode.NotFound));
-        // Limpar de novo não é erro, e depois outro organizador pode informar.
-        await (await turmaA.Dono.Http.DeleteAsync($"/pools/{bolaoA}/result")).Json(HttpStatusCode.NoContent);
-        await (await turmaB.Dono.Http.PutAsJsonAsync($"/pools/{bolaoB}/result", new { dezenas = new[] { 7, 8, 9, 10, 11, 12 } })).Json(HttpStatusCode.OK);
+        // Limpar de novo não é erro.
+        await (await turma.Membro.Http.DeleteAsync($"/pools/{bolaoId}/result")).Json(HttpStatusCode.NoContent);
+        await (await turma.Dono.Http.DeleteAsync($"/pools/{bolaoId}/result")).Json(HttpStatusCode.NoContent);
+        Assert.Equal("resultado_indisponivel", await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}/check")).Codigo(HttpStatusCode.NotFound));
     }
 
     [Fact]
@@ -180,7 +195,8 @@ public class ResultadosTests(ApiFixture api)
         var turma = await Cenarios.TurmaAsync(api);
         var bolaoId = await Cenarios.BolaoAsync(api, turma);
 
-        var resposta = await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/result", new { dezenas = new[] { 1, 2, 3, 4, 5 } });
+        Cenarios.EncerrarJogos(api);
+        var resposta = await DigitarAsync(turma.Dono, bolaoId, 1, 2, 3, 4, 5);
 
         Assert.Equal("regra_de_negocio", await resposta.Codigo(HttpStatusCode.UnprocessableEntity));
     }

@@ -7,26 +7,18 @@ public static class BuscaDeNome
     /// <summary>
     /// Acha de quem é o nome escrito na planilha, sem ligar para maiúsculas e acentos. Aceita só o começo do nome
     /// ("Bruno" para "Bruno Gabriel") desde que não haja dúvida; com dois candidatos, não escolhe nenhum.
+    /// Para procurar vários nomes nas mesmas pessoas, use <see cref="Indexar"/>.
     /// </summary>
-    public static T? Encontrar<T>(string nome, IEnumerable<T> pessoas, Func<T, IEnumerable<string>> nomesDaPessoa) where T : class
-    {
-        var procurado = Palavras(nome);
-        if (procurado.Length == 0)
-            return null;
+    public static T? Encontrar<T>(string nome, IEnumerable<T> pessoas, Func<T, IEnumerable<string>> nomesDaPessoa) where T : class =>
+        Indexar(pessoas, nomesDaPessoa).Encontrar(nome);
 
-        var candidatos = pessoas.Select(p => (Pessoa: p, Nomes: nomesDaPessoa(p).Select(Palavras).ToArray())).ToArray();
-        var iguais = candidatos.Where(c => c.Nomes.Any(n => n.SequenceEqual(procurado))).ToArray();
-        if (iguais.Length > 0)
-            return iguais.Length == 1 ? iguais[0].Pessoa : null;
-
-        var parecidos = candidatos.Where(c => c.Nomes.Any(n => ComecaIgual(n, procurado))).ToArray();
-        return parecidos.Length == 1 ? parecidos[0].Pessoa : null;
-    }
+    public static IndiceDeNomes<T> Indexar<T>(IEnumerable<T> pessoas, Func<T, IEnumerable<string>> nomesDaPessoa) where T : class =>
+        new(pessoas, nomesDaPessoa);
 
     /// <summary>Sem acentos, maiúsculas nem espaços sobrando, para comparar ou procurar um pedaço.</summary>
     public static string Normalizar(string texto) => string.Join(' ', Palavras(texto));
 
-    private static bool ComecaIgual(string[] a, string[] b)
+    internal static bool ComecaIgual(string[] a, string[] b)
     {
         var menor = Math.Min(a.Length, b.Length);
         return menor > 0 && a.Take(menor).SequenceEqual(b.Take(menor));
@@ -36,7 +28,7 @@ public static class BuscaDeNome
     private const string ComAcento = "àáâãäçèéêëìíîïñòóôõöùúûü";
     private const string SemAcento = "aaaaaceeeeiiiinooooouuuu";
 
-    private static string[] Palavras(string texto)
+    internal static string[] Palavras(string texto)
     {
         var letras = texto.ToLowerInvariant()
             // Acento digitado à parte (comum em arquivos do Mac).

@@ -40,7 +40,8 @@ export function ConferenciaDoBolao() {
   if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={recarregar} />;
   if (!bolao.data || conferencia.data === undefined) return <Carregando />;
 
-  const organiza = podeOrganizar(bolao.data.meuPapel);
+  // A Api só aceita o digitado depois do prazo dos jogos.
+  const podeInformar = podeOrganizar(bolao.data.meuPapel) && !bolao.data.aceitaJogos;
   async function limpar() {
     const ok = await limpeza.enviar(async () => {
       await api(`pools/${id}/result`, "DELETE");
@@ -60,16 +61,17 @@ export function ConferenciaDoBolao() {
       <div className="flex flex-col gap-4">
         {semAtualizar}
         <Vazio titulo="O resultado ainda não saiu.">
-          {organiza
+          {podeInformar
             ? "Depois do sorteio o app busca sozinho. Se demorar, informe as dezenas abaixo."
             : "Depois do sorteio o app busca sozinho, e a conferência aparece aqui."}
         </Vazio>
         <BuscaDoResultadoDoConcurso concurso={bolao.data.concurso} estado={busca} buscar={buscar} />
-        {organiza && <InformarResultado bolaoId={id} aoInformar={aoInformar} />}
+        {podeInformar && <InformarResultado bolaoId={id} aoInformar={aoInformar} />}
       </div>
     );
 
   const { resultado, jogos, totais, possoCorrigir, possoLimpar, sorteadoAntesDoPrazo } = conferencia.data;
+  const podeCorrigir = possoCorrigir && podeInformar;
   const premiados = jogos.filter((j) => j.senas + j.quinas + j.quadras > 0);
   const visiveis = pessoa ? jogos.filter((j) => j.autorId === pessoa) : jogos;
 
@@ -80,7 +82,7 @@ export function ConferenciaDoBolao() {
       <Cartao>
         <TituloDoCartao
           acao={
-            possoCorrigir && !corrigindo ? (
+            podeCorrigir && !corrigindo ? (
               <span className="flex gap-1">
                 <Botao variante="fantasma" className="min-h-11 px-2 text-xs" onClick={() => setCorrigindo(true)}>
                   Corrigir
@@ -98,7 +100,7 @@ export function ConferenciaDoBolao() {
                     aoAbrir={limpeza.limparErro}
                     aoConfirmar={limpar}
                   >
-                    A conferência some de todos os bolões deste concurso. Os jogos continuam.
+                    A conferência some até o app achar o resultado ou alguém informar de novo. Os jogos continuam.
                   </Confirmacao>
                 )}
               </span>
@@ -120,7 +122,7 @@ export function ConferenciaDoBolao() {
           <a href="https://loterias.caixa.gov.br/Paginas/Mega-Sena.aspx" target="_blank" rel="noreferrer" className="font-semibold underline">
             Confira no site da Caixa
           </a>{" "}
-          antes de dividir o prêmio.{possoCorrigir && " Se estiver errado, use Corrigir."}
+          antes de dividir o prêmio.{podeCorrigir && " Se estiver errado, use Corrigir."}
         </Aviso>
       )}
       {sorteadoAntesDoPrazo && (
@@ -130,7 +132,7 @@ export function ConferenciaDoBolao() {
       )}
       {resultado.fonte === "Manual" && !corrigindo && <BuscaDoResultadoDoConcurso concurso={resultado.concurso} estado={busca} buscar={buscar} />}
 
-      {corrigindo && possoCorrigir && <InformarResultado bolaoId={id} inicial={resultado.dezenas} aoInformar={aoInformar} aoCancelar={() => setCorrigindo(false)} />}
+      {corrigindo && podeCorrigir && <InformarResultado bolaoId={id} inicial={resultado.dezenas} aoInformar={aoInformar} aoCancelar={() => setCorrigindo(false)} />}
 
       <div className="grid grid-cols-3 gap-2">
         <Total nome="Senas" valor={totais.senas} indice={7} />
@@ -268,7 +270,7 @@ function InformarResultado({
       >
         Informar resultado
       </TituloDoCartao>
-      <p className="mb-3 text-sm text-suave">Confira com o resultado oficial. O resultado vale para todos os bolões deste concurso.</p>
+      <p className="mb-3 text-sm text-suave">Confira com o resultado oficial. Vale só para este bolão, até o app achar o da Caixa.</p>
       <SeletorDeDezenas
         quantidade={6}
         valor={dezenas}

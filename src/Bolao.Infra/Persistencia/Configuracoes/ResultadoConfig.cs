@@ -1,3 +1,4 @@
+using Bolao.Domain.Boloes;
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Resultados;
 using Bolao.Infra.Identidade;
@@ -26,6 +27,10 @@ internal sealed class ResultadoConfig : IEntityTypeConfiguration<Resultado>
         // Excluir a conta (LGPD) não apaga o resultado, só quem o digitou.
         builder.HasOne<Usuario>().WithMany().HasForeignKey(r => r.RegistradoPorId).OnDelete(DeleteBehavior.SetNull);
 
-        builder.HasIndex(r => new { r.Loteria, r.Concurso }).IsUnique();
+        // O digitado é do bolão e some com ele; o buscado (sem bolão) fica.
+        builder.HasOne<BolaoDoGrupo>().WithMany().HasForeignKey(r => r.BolaoId).OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(r => new { r.Loteria, r.Concurso }).IsUnique().HasFilter("bolao_id IS NULL");
+        builder.HasIndex(r => new { r.BolaoId, r.Loteria, r.Concurso }).IsUnique().HasFilter("bolao_id IS NOT NULL");
     }
 }

@@ -527,6 +527,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BolaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bolao_id");
+
                     b.Property<int>("Concurso")
                         .HasColumnType("integer")
                         .HasColumnName("concurso");
@@ -574,7 +578,13 @@ namespace Bolao.Infra.Persistencia.Migrations
 
                     b.HasIndex("Loteria", "Concurso")
                         .IsUnique()
-                        .HasDatabaseName("ix_resultados_loteria_concurso");
+                        .HasDatabaseName("ix_resultados_loteria_concurso")
+                        .HasFilter("bolao_id IS NULL");
+
+                    b.HasIndex("BolaoId", "Loteria", "Concurso")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resultados_bolao_id_loteria_concurso")
+                        .HasFilter("bolao_id IS NOT NULL");
 
                     b.ToTable("resultados", null, t =>
                         {
@@ -1021,6 +1031,12 @@ namespace Bolao.Infra.Persistencia.Migrations
 
             modelBuilder.Entity("Bolao.Domain.Resultados.Resultado", b =>
                 {
+                    b.HasOne("Bolao.Domain.Boloes.BolaoDoGrupo", null)
+                        .WithMany()
+                        .HasForeignKey("BolaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_resultados_boloes_bolao_id");
+
                     b.HasOne("Bolao.Infra.Identidade.Usuario", null)
                         .WithMany()
                         .HasForeignKey("RegistradoPorId")

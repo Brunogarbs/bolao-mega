@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
+using Bolao.Api.Resultados;
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Infra.Persistencia;
@@ -70,6 +71,8 @@ public static class JogosEndpoints
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
         var agora = relogio.GetUtcNow();
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
+            return sorteado;
         var chaves = await ChavesDoBolaoAsync(db, id, excetoJogoId: null, ct);
         var validacao = ValidadorDeJogo.Validar(req.Dezenas, bolao.DezenasPorJogo, bolao.PrazoParaJogos, agora, chaves);
         if (!validacao.Valido)
@@ -99,6 +102,8 @@ public static class JogosEndpoints
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
         var agora = relogio.GetUtcNow();
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
+            return sorteado;
         var chaves = await ChavesDoBolaoAsync(db, id, excetoJogoId: jogoId, ct);
         var validacao = ValidadorDeJogo.Validar(req.Dezenas, bolao.DezenasPorJogo, bolao.PrazoParaJogos, agora, chaves);
         if (!validacao.Valido)
@@ -122,8 +127,11 @@ public static class JogosEndpoints
             return Problemas.NaoEncontrado("Jogo não encontrado.");
         if (!acessoAoBolao.PodeOrganizar && !await EhAutorAsync(db, jogo, usuarioId, ct))
             return Problemas.SemPermissao("Só o autor do jogo ou um organizador pode removê-lo.");
-        if (!acessoAoBolao.Bolao.AceitaJogos(relogio.GetUtcNow()))
+        var agora = relogio.GetUtcNow();
+        if (!acessoAoBolao.Bolao.AceitaJogos(agora))
             return JogoInvalido([ErroDeJogo.PrazoEncerrado]);
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, acessoAoBolao.Bolao, agora, ct) is { } sorteado)
+            return sorteado;
 
         db.Jogos.Remove(jogo);
         await db.SaveChangesAsync(ct);
@@ -156,6 +164,8 @@ public static class JogosEndpoints
         var agora = relogio.GetUtcNow();
         if (!bolao.AceitaJogos(agora))
             return JogoInvalido([ErroDeJogo.PrazoEncerrado]);
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
+            return sorteado;
 
         var distintos = ids.Distinct().ToArray();
         var origens = await db.Jogos.AsNoTracking()

@@ -62,6 +62,36 @@ public class MigrationsTests(PostgresFixture banco)
     }
 
     [Fact]
+    public async Task Resultado_digitado_fica_so_no_bolao_de_quem_digitou()
+    {
+        var conexao = new NpgsqlConnectionStringBuilder(banco.ConnectionString) { Database = "digitado_" + Guid.NewGuid().ToString("N") };
+        var options = new DbContextOptionsBuilder<BolaoDbContext>();
+        BolaoDbContext.Configurar(options, conexao.ConnectionString);
+        await using var contexto = new BolaoDbContext(options.Options);
+        await contexto.GetService<IMigrator>().MigrateAsync("PixEBilhetes");
+
+        await contexto.Database.ExecuteSqlRawAsync("""
+            INSERT INTO usuarios (id, nome, user_name, email_confirmed, phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count)
+            SELECT ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n, 'u' || n, true, false, false, true, 0 FROM generate_series(1, 2) n;
+            INSERT INTO grupos (id, nome, dono_id, criado_em)
+            SELECT ('10000000-0000-0000-0000-00000000000' || n)::uuid, 'g' || n, ('00000000-0000-0000-0000-00000000000' || n)::uuid, now() FROM generate_series(1, 2) n;
+            INSERT INTO membros_do_grupo (id, grupo_id, usuario_id, papel, entrou_em) SELECT gen_random_uuid(), id, dono_id, 'Dono', now() FROM grupos;
+            INSERT INTO boloes (id, grupo_id, nome, loteria, concurso, dezenas_por_jogo, preco_da_aposta_simples, valor_por_pessoa,
+                prazo_para_jogos, prazo_para_pagamento, criado_por_id, criado_em)
+            SELECT id, id, nome, 'MegaSena', 100, 6, 6, 50, now() - interval '1 day', now(), dono_id, now() FROM grupos;
+            INSERT INTO resultados (id, loteria, concurso, dezenas, fonte, registrado_por_id, registrado_em) VALUES
+                (gen_random_uuid(), 'MegaSena', 100, ARRAY[1,2,3,4,5,6], 'Manual', '00000000-0000-0000-0000-000000000001', now()),
+                (gen_random_uuid(), 'MegaSena', 101, ARRAY[1,2,3,4,5,6], 'Api', NULL, now());
+            """);
+
+        await contexto.Database.MigrateAsync();
+
+        var resultados = await contexto.Resultados.AsNoTracking().OrderBy(r => r.Concurso).ToListAsync();
+        Assert.Equal([new Guid("10000000-0000-0000-0000-000000000001"), null], resultados.Select(r => r.BolaoId));
+        Assert.Equal([1, 2, 3, 4, 5, 6], resultados[0].Dezenas);
+    }
+
+    [Fact]
     public async Task Precos_da_aposta_simples_vem_carregados()
     {
         await using var contexto = banco.CriarContexto();

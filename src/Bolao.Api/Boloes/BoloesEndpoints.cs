@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
+using Bolao.Api.Resultados;
 using Bolao.Domain.Boloes;
 using Bolao.Domain.Grupos;
 using Bolao.Domain.Jogos;
@@ -140,7 +141,8 @@ public static class BoloesEndpoints
             dados,
             temJogos: await db.Jogos.AnyAsync(j => j.BolaoId == id, ct),
             temPagantes: await db.Participacoes.AnyAsync(p => p.BolaoId == id && p.PagoEm != null, ct),
-            temResultado: await db.Resultados.AnyAsync(r => r.Loteria == dados.Loteria && r.Concurso == dados.Concurso, ct),
+            resultadoAtual: (await ResultadoDoBolao.ObterAsync(db, bolao, ct)).QueVale,
+            resultadoDoNovo: (await ResultadoDoBolao.ObterAsync(db, id, dados.Loteria, dados.Concurso, ct)).QueVale,
             relogio.GetUtcNow());
         (await db.Grupos.SingleAsync(g => g.Id == bolao.GrupoId, ct)).Renomear(bolao.Nome);
         await db.SaveChangesAsync(ct);

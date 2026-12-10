@@ -109,4 +109,18 @@ public class PlanilhaTests(ApiFixture api)
         api.Relogio.Advance(TimeSpan.FromDays(11));
         Assert.Equal("jogo_invalido", await (await EnviarAsync(turma.Dono, bolaoId, "1-2-3-4-5-6")).Codigo(HttpStatusCode.UnprocessableEntity));
     }
+
+    [Fact]
+    public async Task Ler_planilha_tem_limite_por_pessoa()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+
+        for (var i = 0; i < ApiFixture.PlanilhasPorMinuto; i++)
+            await (await EnviarAsync(turma.Membro, bolaoId, "1-2-3-4-5-6")).Json(HttpStatusCode.OK);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await EnviarAsync(turma.Membro, bolaoId, "1-2-3-4-5-6")).StatusCode);
+        await Cenarios.EntrarAsync(turma.Dono, bolaoId);
+        await (await EnviarAsync(turma.Dono, bolaoId, "1-2-3-4-5-6")).Json(HttpStatusCode.OK);
+    }
 }

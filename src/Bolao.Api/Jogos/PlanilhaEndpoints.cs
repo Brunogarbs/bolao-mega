@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
+using Bolao.Api.Resultados;
 using Bolao.Domain.Importacao;
 using Bolao.Domain.Jogos;
 using Bolao.Infra.Persistencia;
@@ -43,7 +44,7 @@ public static class PlanilhaEndpoints
     {
         var jogos = app.MapGroup("/pools/{id:guid}/games").WithTags("Jogos");
         // A sessão vai no cabeçalho Authorization, não em cookie: não há o que falsificar por CSRF aqui.
-        jogos.MapPost("/spreadsheet", LerPlanilha).DisableAntiforgery();
+        jogos.MapPost("/spreadsheet", LerPlanilha).DisableAntiforgery().RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaPlanilha);
         jogos.MapPost("/batch", GravarLote);
     }
 
@@ -63,6 +64,8 @@ public static class PlanilhaEndpoints
         var agora = relogio.GetUtcNow();
         if (!bolao.AceitaJogos(agora))
             return JogosEndpoints.JogoInvalido([ErroDeJogo.PrazoEncerrado]);
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
+            return sorteado;
 
         var participantes = await ParticipantesAsync(db, id, ct);
         var permitidos = QuemPodeReceber(participantes, acessoAoBolao, usuarioId);
@@ -119,10 +122,11 @@ public static class PlanilhaEndpoints
             return new JogoLidoResponse(j.Linha, j.Pessoa, j.Dezenas, j.Texto, erros);
         }).ToArray();
 
+        var indice = BuscaDeNome.Indexar(participantes, p => [p.Nome, p.Usuario]);
         var pessoas = lidos.GroupBy(j => j.Pessoa).Select(g =>
         {
             // Busca entre todos e só depois vê se pode: "Ana" não pode virar a Ana errada por falta de opção.
-            var dono = g.Key is null ? null : BuscaDeNome.Encontrar(g.Key, participantes, p => [p.Nome, p.Usuario]);
+            var dono = g.Key is null ? null : indice.Encontrar(g.Key);
             return new PessoaDaPlanilhaResponse(g.Key, g.Count(), dono is not null && permitidos.Contains(dono) ? dono.ParticipacaoId : null);
         }).ToArray();
 
@@ -153,6 +157,8 @@ public static class PlanilhaEndpoints
         var agora = relogio.GetUtcNow();
         if (!bolao.AceitaJogos(agora))
             return JogosEndpoints.JogoInvalido([ErroDeJogo.PrazoEncerrado]);
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
+            return sorteado;
 
         var participantes = await ParticipantesAsync(db, id, ct);
         var permitidos = QuemPodeReceber(participantes, acessoAoBolao, usuarioId).Select(p => p.ParticipacaoId).ToHashSet();
