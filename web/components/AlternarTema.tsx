@@ -48,7 +48,7 @@ export function AlternarTema({ className = "relative" }: { className?: string })
       onClick={alternar}
       aria-label={escuro ? "Usar tema claro" : "Usar tema escuro"}
       title={escuro ? "Tema claro" : "Tema escuro"}
-      className={`group inline-flex size-10 items-center justify-center overflow-hidden rounded-full text-suave transition-colors hover:bg-superficie-2 hover:text-texto ${className}`}
+      className={`group inline-flex size-11 items-center justify-center overflow-hidden rounded-full text-suave transition-colors hover:bg-superficie-2 hover:text-texto ${className}`}
     >
       {/* Os ícones seguem a classe .dark (CSS), sem esperar a hidratação. */}
       {/* Sol */}

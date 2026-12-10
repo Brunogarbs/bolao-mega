@@ -41,7 +41,7 @@ export function FormularioDeCadastro() {
           Enviamos um link de confirmação para <strong className="text-texto">{dados.email}</strong>. Depois de confirmar, é só entrar.
         </p>
         <ReenviarConfirmacao email={dados.email} convite={convite} />
-        <Link href={entrar} className="text-sm font-semibold text-marca-700 dark:text-marca-200">
+        <Link href={entrar} className="inline-flex min-h-11 items-center text-sm font-semibold text-marca-700 dark:text-marca-200">
           Ir para o login
         </Link>
       </div>
@@ -77,9 +77,9 @@ export function FormularioDeCadastro() {
         </Link>
         .
       </p>
-      <p className="text-center text-sm text-suave">
+      <p className="-my-3 text-center text-sm text-suave">
         Já tem conta?{" "}
-        <Link href={entrar} className="font-semibold text-marca-700 dark:text-marca-200">
+        <Link href={entrar} className="inline-flex min-h-11 items-center px-2 font-semibold text-marca-700 dark:text-marca-200">
           Entrar
         </Link>
       </p>

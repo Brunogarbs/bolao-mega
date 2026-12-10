@@ -92,7 +92,7 @@ export function FormularioDeBolao({
               {(["MegaSena", "MegaDaVirada"] as const).map((l) => (
                 <label
                   key={l}
-                  className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-borda text-sm font-medium has-checked:border-marca-600 has-checked:bg-marca-50 has-checked:text-marca-800 dark:has-checked:bg-marca-900/40 dark:has-checked:text-marca-100"
+                  className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-contorno text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-500 has-checked:border-marca-600 has-checked:bg-marca-50 has-checked:text-marca-800 dark:has-checked:bg-marca-900/40 dark:has-checked:text-marca-100"
                 >
                   <input type="radio" name="loteria" value={l} checked={loteria === l} onChange={() => setLoteria(l)} className="sr-only" />
                   {l === "MegaSena" ? "Mega-Sena" : "Mega da Virada"}
@@ -121,7 +121,7 @@ export function FormularioDeBolao({
               value={dezenasPorJogo}
               disabled={temJogos}
               onChange={(e) => setDezenasPorJogo(Number(e.target.value))}
-              className="min-h-11 rounded-xl border border-borda bg-superficie px-3 text-base disabled:opacity-60"
+              className="min-h-11 rounded-xl border border-contorno bg-superficie px-3 text-base disabled:opacity-60"
             >
               {TAMANHOS.map((n) => (
                 <option key={n} value={n}>

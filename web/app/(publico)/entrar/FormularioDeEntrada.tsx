@@ -50,7 +50,7 @@ export function FormularioDeEntrada() {
         <Aviso tom="erro">
           {erro.message}
           {naoConfirmado && (
-            <button type="button" onClick={reenviarConfirmacao} className="mt-1 block font-semibold underline">
+            <button type="button" onClick={reenviarConfirmacao} className="block min-h-11 text-left font-semibold underline">
               Reenviar e-mail de confirmação
             </button>
           )}
@@ -80,11 +80,11 @@ export function FormularioDeEntrada() {
       <Botao type="submit" carregando={carregando}>
         Entrar
       </Botao>
-      <div className="flex justify-between text-sm">
-        <Link href="/esqueci-senha" className="text-suave hover:text-texto">
+      <div className="-my-3 flex justify-between text-sm">
+        <Link href="/esqueci-senha" className="inline-flex min-h-11 items-center text-suave hover:text-texto">
           Esqueci a senha
         </Link>
-        <Link href={voltar === "/" ? "/cadastro" : `/cadastro?voltar=${encodeURIComponent(voltar)}`} className="font-semibold text-marca-700 dark:text-marca-200">
+        <Link href={voltar === "/" ? "/cadastro" : `/cadastro?voltar=${encodeURIComponent(voltar)}`} className="inline-flex min-h-11 items-center font-semibold text-marca-700 dark:text-marca-200">
           Criar conta
         </Link>
       </div>

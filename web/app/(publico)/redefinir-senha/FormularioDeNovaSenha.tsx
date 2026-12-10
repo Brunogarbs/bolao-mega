@@ -22,7 +22,7 @@ export function FormularioDeNovaSenha() {
     return (
       <div className="flex flex-col gap-4">
         <Aviso tom="erro">Link incompleto. Peça um novo em “Esqueci a senha”.</Aviso>
-        <Link href="/esqueci-senha" className="text-sm font-semibold text-marca-700 dark:text-marca-200">
+        <Link href="/esqueci-senha" className="inline-flex min-h-11 items-center text-sm font-semibold text-marca-700 dark:text-marca-200">
           Esqueci a senha
         </Link>
       </div>

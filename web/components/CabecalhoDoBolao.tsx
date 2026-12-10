@@ -58,7 +58,7 @@ export function CabecalhoDoBolao() {
             key={aba.nome}
             href={`/boloes/${id}${aba.caminho}`}
             aria-current={i === ativa ? "page" : undefined}
-            className="relative z-10 rounded-xl py-2 text-center text-sm font-semibold text-suave transition-colors hover:text-texto aria-[current=page]:text-texto"
+            className="relative z-10 flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-suave transition-colors hover:text-texto aria-[current=page]:text-texto"
           >
             {aba.nome}
           </Link>

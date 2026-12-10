@@ -13,7 +13,7 @@ import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
 const SEM_COLUNA = -1;
 const MAXIMO_NA_TELA = 60;
 const CLASSE_DO_SELECT =
-  "min-h-11 w-full min-w-0 rounded-xl border border-borda-forte bg-superficie px-3 text-sm outline-none focus:border-marca-500 disabled:opacity-60";
+  "min-h-11 w-full min-w-0 rounded-xl border border-contorno bg-superficie px-3 text-base outline-none focus:border-marca-500 disabled:opacity-60";
 
 interface Escolha {
   aba?: number;
@@ -28,7 +28,7 @@ export function ImportarPlanilha({ bolao, aoImportar }: { bolao: Bolao; aoImport
     <Cartao>
       <TituloDoCartao
         acao={
-          <Botao variante="fantasma" className="min-h-9 px-2 text-sm" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
+          <Botao variante="fantasma" className="px-2 text-sm" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
             {aberto ? "Fechar" : "Abrir"}
           </Botao>
         }

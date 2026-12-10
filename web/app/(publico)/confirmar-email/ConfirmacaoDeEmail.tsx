@@ -31,7 +31,7 @@ export function ConfirmacaoDeEmail() {
       <h1 className="text-lg font-semibold">Confirmar e-mail</h1>
       <Aviso tom="erro">{erro}</Aviso>
       <p className="text-sm text-suave">Entre com seu usuário e senha para pedir um novo link de confirmação.</p>
-      <Link href="/entrar" className="text-sm font-semibold text-marca-700 dark:text-marca-200">
+      <Link href="/entrar" className="inline-flex min-h-11 items-center text-sm font-semibold text-marca-700 dark:text-marca-200">
         Ir para o login
       </Link>
     </div>

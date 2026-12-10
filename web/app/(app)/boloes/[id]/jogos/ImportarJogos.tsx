@@ -6,6 +6,7 @@ import { formatarDezena, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import type { Bolao, ItemImportado, MeuJogo } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Dezenas } from "@/components/dezenas";
+import { ErroAoCarregar } from "@/components/Erro";
 import { Aviso, Botao, Carregando, Cartao, TituloDoCartao } from "@/components/ui";
 
 /** Repetir jogos de outros bolões (ex.: os mesmos números do concurso anterior). */
@@ -15,7 +16,7 @@ export function ImportarJogos({ bolao, aoImportar }: { bolao: Bolao; aoImportar:
     <Cartao>
       <TituloDoCartao
         acao={
-          <Botao variante="fantasma" className="min-h-9 px-2 text-sm" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
+          <Botao variante="fantasma" className="px-2 text-sm" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
             {aberto ? "Fechar" : "Escolher"}
           </Botao>
         }
@@ -28,11 +29,12 @@ export function ImportarJogos({ bolao, aoImportar }: { bolao: Bolao; aoImportar:
 }
 
 function ListaParaImportar({ bolao, aoImportar }: { bolao: Bolao; aoImportar: () => Promise<unknown> }) {
-  const { data: meusJogos } = useApi<MeuJogo[]>("me/games");
+  const { data: meusJogos, error, mutate } = useApi<MeuJogo[]>("me/games");
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [resumo, setResumo] = useState<string | null>(null);
   const { carregando, erro, enviar } = useEnvio();
 
+  if (!meusJogos && error) return <ErroAoCarregar erro={error} tentarDeNovo={() => mutate()} />;
   if (!meusJogos) return <Carregando />;
   // Um bolão só aceita jogos de um tamanho: os de outro nem aparecem.
   const deOutrosBoloes = meusJogos.filter((j) => j.bolaoId !== bolao.id && j.dezenas.length === bolao.dezenasPorJogo);

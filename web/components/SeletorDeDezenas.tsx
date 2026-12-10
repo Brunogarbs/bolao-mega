@@ -69,7 +69,7 @@ export function SeletorDeDezenas({
         </div>
         <button
           type="button"
-          className="link-animado shrink-0 font-semibold text-marca-700 dark:text-marca-300"
+          className="-my-3 min-h-11 shrink-0 pl-3 font-semibold text-marca-700 dark:text-marca-300"
           onClick={() => setDigitando((d) => !d)}
         >
           {digitando ? "Usar volante" : "Digitar números"}
@@ -87,10 +87,10 @@ export function SeletorDeDezenas({
             setTexto(e.target.value);
             aoMudar(lerDezenasDigitadas(e.target.value).slice(0, quantidade));
           }}
-          className="surgir min-h-12 rounded-xl border border-borda-forte bg-superficie px-3 font-display text-lg tracking-widest outline-none focus:border-marca-500 focus:shadow-[0_0_0_4px_rgb(31_157_91/0.15)]"
+          className="surgir min-h-12 rounded-xl border border-contorno bg-superficie px-3 font-display text-lg tracking-widest outline-none focus:border-marca-500 focus:shadow-[0_0_0_4px_rgb(31_157_91/0.15)]"
         />
       ) : (
-        <div role="group" aria-label="Volante de dezenas" className="grid grid-cols-6 gap-1.5 rounded-2xl bg-superficie-2 p-2 sm:grid-cols-10">
+        <div role="group" aria-label="Volante de dezenas" className="grid grid-cols-6 gap-1 rounded-2xl bg-superficie-2 p-1 min-[380px]:gap-1.5 min-[380px]:p-2 sm:grid-cols-10">
           {TODAS_AS_DEZENAS.map((d) => {
             const marcada = valor.includes(d);
             const bloqueada = !marcada && completo;

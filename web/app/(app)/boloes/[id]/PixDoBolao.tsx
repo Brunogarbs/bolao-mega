@@ -168,7 +168,7 @@ function FormularioDoPix({ bolao, pix, aoSalvar, cancelar }: { bolao: Bolao; pix
             setTipo(e.target.value as TipoDeChavePix);
             setChave("");
           }}
-          className="min-h-11 rounded-xl border border-borda bg-superficie px-3 text-base"
+          className="min-h-11 rounded-xl border border-contorno bg-superficie px-3 text-base"
         >
           {Object.entries(TIPOS).map(([valor, t]) => (
             <option key={valor} value={valor}>

@@ -36,7 +36,7 @@ export default function PaginaEsqueciSenha() {
           </Botao>
         </>
       )}
-      <Link href="/entrar" className="text-center text-sm text-suave hover:text-texto">
+      <Link href="/entrar" className="-my-3 flex min-h-11 items-center justify-center text-sm text-suave hover:text-texto">
         Voltar para o login
       </Link>
     </Formulario>

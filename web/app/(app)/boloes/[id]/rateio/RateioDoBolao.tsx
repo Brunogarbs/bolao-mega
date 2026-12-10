@@ -55,7 +55,7 @@ export function RateioDoBolao() {
         <TituloDoCartao
           acao={
             organiza && !alterando ? (
-              <Botao variante="fantasma" className="min-h-9 px-2 text-xs" onClick={() => setAlterando(true)}>
+              <Botao variante="fantasma" className="px-2 text-xs" onClick={() => setAlterando(true)}>
                 Alterar prêmio
               </Botao>
             ) : undefined
@@ -135,7 +135,7 @@ function LinhaDoRepasse({
           </p>
         </div>
         {organiza ? (
-          <Botao variante={recebeu ? "secundario" : "primario"} className="min-h-9 px-3 text-xs" carregando={carregando} onClick={alternar}>
+          <Botao variante={recebeu ? "secundario" : "primario"} className="px-3 text-xs" carregando={carregando} onClick={alternar}>
             {recebeu ? "Desfazer" : "Marcar repassado"}
           </Botao>
         ) : (

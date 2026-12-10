@@ -43,9 +43,9 @@ function Opcao({ ativa, onClick, nome, jogos, inicial }: { ativa: boolean; onCli
       type="button"
       aria-pressed={ativa}
       onClick={onClick}
-      className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border py-1 pr-3 text-sm font-semibold transition-all duration-300 ease-[var(--ease-mola)] hover:-translate-y-0.5 active:scale-95 ${
+      className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border py-1 pr-3 text-sm transition-all duration-300 ease-[var(--ease-mola)] hover:-translate-y-0.5 active:scale-95 ${
         inicial ? "pl-1.5" : "pl-4"
-      } ${cores} ${jogos === 0 && !ativa ? "opacity-60" : ""}`}
+      } ${cores} ${jogos === 0 && !ativa ? "border-dashed font-normal text-suave" : "font-semibold"}`}
     >
       {inicial && (
         <span aria-hidden className={`bola size-7 shrink-0 text-xs ${ativa ? "bola-ouro" : "bola-verde"}`}>
@@ -53,7 +53,7 @@ function Opcao({ ativa, onClick, nome, jogos, inicial }: { ativa: boolean; onCli
         </span>
       )}
       <span className="truncate">{nome}</span>
-      <span className={`tabular text-xs ${ativa ? "text-white/80" : "text-suave"}`}>
+      <span className={`tabular text-xs ${ativa ? "text-white" : "text-suave"}`}>
         {jogos}
         <span className="sr-only"> jogos</span>
       </span>

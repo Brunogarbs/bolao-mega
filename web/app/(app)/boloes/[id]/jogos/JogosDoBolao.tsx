@@ -116,10 +116,10 @@ function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: 
       <Dezenas dezenas={jogo.dezenas} animacao="surgir" />
       {podeMexer && (
         <div className="flex gap-2">
-          <Botao variante="fantasma" className="min-h-9 px-2 text-xs" onClick={aoEditar}>
+          <Botao variante="fantasma" className="px-2 text-xs" onClick={aoEditar}>
             Alterar
           </Botao>
-          <Botao variante="fantasma" className="min-h-9 px-2 text-xs text-red-700 dark:text-red-300" carregando={carregando} onClick={remover}>
+          <Botao variante="fantasma" className="px-2 text-xs text-red-700 dark:text-red-300" carregando={carregando} onClick={remover}>
             Remover
           </Botao>
         </div>

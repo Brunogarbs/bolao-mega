@@ -257,7 +257,7 @@ function InformarResultado({
         type="date"
         value={data}
         onChange={(e) => setData(e.target.value)}
-        className="min-h-11 w-full rounded-xl border border-borda bg-superficie px-3 text-base"
+        className="min-h-11 w-full rounded-xl border border-contorno bg-superficie px-3 text-base"
       />
       {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
       <div className="mt-3 flex gap-2">
