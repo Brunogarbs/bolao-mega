@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
 using Bolao.Api.Resultados;
+using Bolao.Domain.Boloes;
 using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Infra.Persistencia;
@@ -77,6 +78,8 @@ public static class JogosEndpoints
         var validacao = ValidadorDeJogo.Validar(req.Dezenas, bolao.DezenasPorJogo, bolao.PrazoParaJogos, agora, chaves);
         if (!validacao.Valido)
             return JogoInvalido(validacao.Erros);
+
+        BolaoDoGrupo.GarantirQueJogosCabem(chaves.Count, 1);
 
         var jogo = await AdicionarComProximoNumeroAsync(db, id, numero =>
             new Jogo(id, participacaoId.Value, numero, req.Dezenas, bolao.DezenasPorJogo, agora), ct);
@@ -174,6 +177,7 @@ public static class JogosEndpoints
             .ToDictionaryAsync(j => j.Id, ct);
 
         var chaves = await ChavesDoBolaoAsync(db, id, excetoJogoId: null, ct);
+        var existentes = chaves.Count;
         var proximoNumero = await ProximoNumeroAsync(db, id, ct);
         var resultado = new List<ImportacaoResponse>();
 
@@ -200,6 +204,7 @@ public static class JogosEndpoints
             resultado.Add(new(jogoId, SituacaoDaImportacao.Importado, copia.Id));
         }
 
+        BolaoDoGrupo.GarantirQueJogosCabem(existentes, chaves.Count - existentes);
         await db.SaveChangesAsync(ct);
         return Results.Ok(resultado);
     }

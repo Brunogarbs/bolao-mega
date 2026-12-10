@@ -19,7 +19,7 @@ public static class ComprovantesEndpoints
         var bilhetes = app.MapGroup("/pools/{id:guid}/tickets").WithTags("Comprovantes");
         bilhetes.MapGet("", Listar);
         // A sessão vai no cabeçalho Authorization, não em cookie: não há o que falsificar por CSRF aqui.
-        bilhetes.MapPost("", Anexar).DisableAntiforgery();
+        bilhetes.MapPost("", Anexar).DisableAntiforgery().ComEnvioDeAte(LimitesDeUso.MaiorEnvioDeBilhete);
         bilhetes.MapGet("/{comprovanteId:guid}", Abrir);
         bilhetes.MapDelete("/{comprovanteId:guid}", Excluir);
     }

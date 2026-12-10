@@ -42,8 +42,8 @@ public static partial class BuscaEndpoints
     {
         var busca = app.MapGroup("").WithTags("Busca");
         // Limite por IP: sem ele daria para varrer nomes e códigos.
-        busca.MapGet("/pools/search", Buscar).RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaAutenticacao);
-        busca.MapPost("/join-requests", Pedir).RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaAutenticacao);
+        busca.MapGet("/pools/search", Buscar).RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao);
+        busca.MapPost("/join-requests", Pedir).RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao);
         busca.MapGet("/join-requests", ParaAprovar);
         busca.MapPost("/join-requests/{id:guid}/approve", Aprovar);
         busca.MapPost("/join-requests/{id:guid}/reject", Recusar);

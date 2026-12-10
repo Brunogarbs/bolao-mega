@@ -101,6 +101,11 @@ public static class BoloesEndpoints
         if (precoDaApostaSimples is null)
             return PrecoNaoConfigurado();
 
+        // Trava a linha da pessoa até gravar: pedidos simultâneos contariam o mesmo total e passariam do teto.
+        await using var transacao = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM usuarios WHERE id = {usuarioId} FOR NO KEY UPDATE", ct);
+        BolaoDoGrupo.GarantirQuePodeCriarMais(await db.Boloes.CountAsync(b => b.CriadoPorId == usuarioId, ct));
+
         var agora = relogio.GetUtcNow();
         var grupo = Grupo.Criar(req.Nome!, usuarioId, agora);
         var bolao = BolaoDoGrupo.Criar(
@@ -110,6 +115,7 @@ public static class BoloesEndpoints
         db.Grupos.Add(grupo);
         db.Boloes.Add(bolao);
         await db.SaveChangesAsync(ct);
+        await transacao.CommitAsync(ct);
 
         return Results.Created($"/pools/{bolao.Id}", new { bolao.Id });
     }

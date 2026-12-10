@@ -13,6 +13,8 @@ import { Aviso, Botao } from "@/components/ui";
 
 const SEM_COLUNA = -1;
 const MAXIMO_NA_TELA = 60;
+/** O mesmo limite da Api. */
+const MAIOR_PLANILHA = 2 * 1024 * 1024;
 const CLASSE_DO_SELECT =
   "min-h-11 w-full min-w-0 rounded-xl border border-contorno bg-superficie px-3 text-base outline-none focus:border-marca-500 disabled:opacity-60";
 
@@ -46,7 +48,11 @@ function Importador({ bolao, aoImportar }: { bolao: Bolao; aoImportar: () => Pro
     if (escolha.colunasDasDezenas) corpo.set("colunasDasDezenas", escolha.colunasDasDezenas.join(","));
     if (escolha.colunaDaPessoa !== undefined) corpo.set("colunaDaPessoa", String(escolha.colunaDaPessoa));
 
-    const lida = await leitura.enviar(() => api<PreviaDaPlanilha>(`pools/${bolao.id}/games/spreadsheet`, "POST", corpo));
+    const lida = await leitura.enviar(async () => {
+      // Arquivo grande demais nem chega à Api: a conexão é cortada no meio e o erro não diria o motivo.
+      if (novo.size > MAIOR_PLANILHA) throw new Error("O arquivo deve ter no máximo 2 MB.");
+      return api<PreviaDaPlanilha>(`pools/${bolao.id}/games/spreadsheet`, "POST", corpo);
+    });
     if (!lida) return;
     setPrevia(lida);
     setDonos(donosIniciais(lida, bolao.minhaParticipacaoId));

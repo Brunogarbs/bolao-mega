@@ -36,7 +36,7 @@ public static partial class ConvitesPorEmailEndpoints
     {
         // Limite por IP: a resposta diz se um nome de usuário existe.
         app.MapPost("/pools/{id:guid}/invites/email", Convidar)
-            .RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaAutenticacao).WithTags("Pessoas");
+            .RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao).WithTags("Pessoas");
         app.MapGet("/me/invites", Recebidos).WithTags("Pessoas");
         app.MapDelete("/me/invites/{bolaoId:guid}", Recusar).WithTags("Pessoas");
     }

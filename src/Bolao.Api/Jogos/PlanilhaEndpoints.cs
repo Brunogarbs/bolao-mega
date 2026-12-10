@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
 using Bolao.Api.Resultados;
+using Bolao.Domain.Boloes;
 using Bolao.Domain.Importacao;
 using Bolao.Domain.Jogos;
 using Bolao.Infra.Persistencia;
@@ -44,7 +45,8 @@ public static class PlanilhaEndpoints
     {
         var jogos = app.MapGroup("/pools/{id:guid}/games").WithTags("Jogos");
         // A sessão vai no cabeçalho Authorization, não em cookie: não há o que falsificar por CSRF aqui.
-        jogos.MapPost("/spreadsheet", LerPlanilha).DisableAntiforgery().RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaPlanilha);
+        jogos.MapPost("/spreadsheet", LerPlanilha).DisableAntiforgery()
+            .RequireRateLimiting(LimitesDeUso.PoliticaDaPlanilha).ComEnvioDeAte(LimitesDeUso.MaiorEnvioDePlanilha);
         jogos.MapPost("/batch", GravarLote);
     }
 
@@ -172,6 +174,7 @@ public static class PlanilhaEndpoints
         }
 
         var chaves = await JogosEndpoints.ChavesDoBolaoAsync(db, id, excetoJogoId: null, ct);
+        var existentes = chaves.Count;
         var proximoNumero = await JogosEndpoints.ProximoNumeroAsync(db, id, ct);
         var resultado = new List<JogoDoLoteResponse>();
 
@@ -190,6 +193,7 @@ public static class PlanilhaEndpoints
             resultado.Add(new(pedido.Linha, jogo.Id, []));
         }
 
+        BolaoDoGrupo.GarantirQueJogosCabem(existentes, chaves.Count - existentes);
         await db.SaveChangesAsync(ct);
         return Results.Ok(resultado);
     }

@@ -28,6 +28,28 @@ public class BolaoDoGrupoTests
     }
 
     [Fact]
+    public void Jogos_cabem_ate_o_teto_do_bolao()
+    {
+        BolaoDoGrupo.GarantirQueJogosCabem(0, BolaoDoGrupo.MaximoDeJogos);
+        BolaoDoGrupo.GarantirQueJogosCabem(BolaoDoGrupo.MaximoDeJogos - 1, 1);
+        BolaoDoGrupo.GarantirQueJogosCabem(BolaoDoGrupo.MaximoDeJogos + 5, 0); // bolão antigo, acima do teto, sem nada novo
+    }
+
+    [Theory]
+    [InlineData(2_000, 1, "não cabe mais nenhum")]
+    [InlineData(1_999, 2, "só cabe mais 1.")]
+    [InlineData(1_500, 501, "só cabem mais 500")]
+    public void Acima_do_teto_de_jogos_e_erro_que_diz_quantos_cabem(int existentes, int novos, string trecho) =>
+        Assert.Contains(trecho, Assert.Throws<RegraDeNegocioException>(() => BolaoDoGrupo.GarantirQueJogosCabem(existentes, novos)).Message);
+
+    [Fact]
+    public void Cada_pessoa_cria_bolao_ate_o_teto()
+    {
+        BolaoDoGrupo.GarantirQuePodeCriarMais(BolaoDoGrupo.MaximoPorCriador - 1);
+        Assert.Throws<RegraDeNegocioException>(() => BolaoDoGrupo.GarantirQuePodeCriarMais(BolaoDoGrupo.MaximoPorCriador));
+    }
+
+    [Fact]
     public void Aceita_jogos_somente_antes_do_prazo()
     {
         var bolao = Criar();

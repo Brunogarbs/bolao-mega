@@ -32,25 +32,28 @@ public sealed class ApiFixture : IAsyncLifetime
     {
         await _postgres.StartAsync();
 
-        Fabrica = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-        {
-            host.UseEnvironment("Testing");
-            host.UseSetting("ConnectionStrings:Bolao", _postgres.GetConnectionString());
-            host.UseSetting("Jwt:Chave", "chave-de-teste-com-mais-de-32-bytes-0123456789");
-            host.UseSetting("LimiteDeRequisicoes:AutenticacaoPorMinuto", "100000");
-            host.UseSetting("LimiteDeRequisicoes:PlanilhaPorMinuto", PlanilhasPorMinuto.ToString());
-            host.UseSetting("Email:SomenteLog", "true");
-            host.UseSetting("App:UrlDoFront", "https://app.teste");
-            host.ConfigureTestServices(services =>
-            {
-                services.AddSingleton<TimeProvider>(Relogio);
-                services.AddSingleton<IEnviadorDeEmail>(Emails);
-                services.AddSingleton<IConsultaDeResultados>(Caixa);
-            });
-        });
+        Fabrica = new WebApplicationFactory<Program>().WithWebHostBuilder(Configurar);
 
         using var escopo = Fabrica.Services.CreateScope();
         await escopo.ServiceProvider.GetRequiredService<BolaoDbContext>().Database.MigrateAsync();
+    }
+
+    public void Configurar(IWebHostBuilder host)
+    {
+        host.UseEnvironment("Testing");
+        host.UseSetting("ConnectionStrings:Bolao", _postgres.GetConnectionString());
+        host.UseSetting("Jwt:Chave", "chave-de-teste-com-mais-de-32-bytes-0123456789");
+        host.UseSetting("LimiteDeRequisicoes:GeralPorMinuto", "100000");
+        host.UseSetting("LimiteDeRequisicoes:AutenticacaoPorMinuto", "100000");
+        host.UseSetting("LimiteDeRequisicoes:PlanilhaPorMinuto", PlanilhasPorMinuto.ToString());
+        host.UseSetting("Email:SomenteLog", "true");
+        host.UseSetting("App:UrlDoFront", "https://app.teste");
+        host.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Relogio);
+            services.AddSingleton<IEnviadorDeEmail>(Emails);
+            services.AddSingleton<IConsultaDeResultados>(Caixa);
+        });
     }
 
     public async Task DisposeAsync()

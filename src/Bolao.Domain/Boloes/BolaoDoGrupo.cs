@@ -12,6 +12,9 @@ namespace Bolao.Domain.Boloes;
 public sealed class BolaoDoGrupo : Entidade
 {
     public const int TamanhoMaximoDoNome = 100;
+    public const int MaximoDeJogos = 2_000;
+    /// <summary>Quantos bolões a mesma pessoa pode ter criado (participar dos outros não conta).</summary>
+    public const int MaximoPorCriador = 50;
 
     public Guid GrupoId { get; private init; }
     public string Nome { get; private set; } = null!;
@@ -157,6 +160,26 @@ public sealed class BolaoDoGrupo : Entidade
 
     /// <summary>Só quem criou o bolão pode excluí-lo; nem os admins podem.</summary>
     public bool PodeSerExcluidoPor(Guid usuarioId) => usuarioId == CriadoPorId;
+
+    public static void GarantirQuePodeCriarMais(int jaCriados)
+    {
+        if (jaCriados >= MaximoPorCriador)
+            throw new RegraDeNegocioException($"Você já criou {MaximoPorCriador} bolões, o máximo por pessoa. Exclua algum antigo para criar outro.");
+    }
+
+    /// <param name="existentes">Jogos já gravados no bolão, sem contar os novos.</param>
+    public static void GarantirQueJogosCabem(int existentes, int novos)
+    {
+        if (novos == 0 || existentes + novos <= MaximoDeJogos)
+            return;
+        var cabem = Math.Max(0, MaximoDeJogos - existentes);
+        throw new RegraDeNegocioException($"Cada bolão guarda até {MaximoDeJogos} jogos, e neste " + cabem switch
+        {
+            0 => "não cabe mais nenhum.",
+            1 => "só cabe mais 1.",
+            _ => $"só cabem mais {cabem}.",
+        });
+    }
 
     /// <summary>Só quem criou: um admin não pode desviar os pagamentos para a própria chave.</summary>
     public bool PodeDefinirPix(Guid usuarioId) => usuarioId == CriadoPorId;

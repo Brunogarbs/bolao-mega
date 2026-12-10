@@ -13,7 +13,7 @@ public static class ContaEndpoints
 
     public static void MapConta(this IEndpointRouteBuilder app) =>
         app.MapPost("/me/delete", Excluir)
-            .RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaAutenticacao)
+            .RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao)
             .WithTags("Autenticação");
 
     /// <summary>

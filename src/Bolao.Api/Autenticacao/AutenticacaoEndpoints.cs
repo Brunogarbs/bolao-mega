@@ -25,7 +25,7 @@ public static class AutenticacaoEndpoints
     {
         var auth = app.MapGroup("/auth")
             .AllowAnonymous()
-            .RequireRateLimiting(ConfiguracaoDeAutenticacao.PoliticaDeLimiteDaAutenticacao)
+            .RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao)
             .WithTags("Autenticação");
 
         auth.MapPost("/register", Registrar);

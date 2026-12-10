@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text;
-using System.Threading.RateLimiting;
 using Bolao.Api.Comum;
 using Bolao.Infra.Persistencia;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -14,9 +13,6 @@ namespace Bolao.Api.Autenticacao;
 
 public static class ConfiguracaoDeAutenticacao
 {
-    public const string PoliticaDeLimiteDaAutenticacao = "autenticacao";
-    public const string PoliticaDeLimiteDaPlanilha = "planilha";
-
     public static IServiceCollection AddAutenticacaoJwt(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<OpcoesJwt>()
@@ -51,28 +47,6 @@ public static class ConfiguracaoDeAutenticacao
         services.AddSingleton<GeradorDeToken>();
         services.AddSingleton<IntervaloEntreEmails>();
         services.AddScoped<EmailsDeConta>();
-
-        services.AddRateLimiter(options =>
-        {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy(PoliticaDeLimiteDaAutenticacao, contexto =>
-            {
-                var limite = contexto.RequestServices.GetRequiredService<IConfiguration>()
-                    .GetValue("LimiteDeRequisicoes:AutenticacaoPorMinuto", 20);
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    IpDoCliente.Obter(contexto),
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limite, Window = TimeSpan.FromMinutes(1) });
-            });
-            // Ler planilha é o trabalho mais pesado da Api. Por pessoa, e folgado: trocar uma coluna na prévia lê de novo.
-            options.AddPolicy(PoliticaDeLimiteDaPlanilha, contexto =>
-            {
-                var limite = contexto.RequestServices.GetRequiredService<IConfiguration>()
-                    .GetValue("LimiteDeRequisicoes:PlanilhaPorMinuto", 20);
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    contexto.User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? IpDoCliente.Obter(contexto),
-                    _ => new FixedWindowRateLimiterOptions { PermitLimit = limite, Window = TimeSpan.FromMinutes(1) });
-            });
-        });
 
         return services;
     }
