@@ -8,7 +8,6 @@ using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Bolao.Api.Jogos;
 
@@ -39,10 +38,10 @@ public static class JogosEndpoints
     {
         var jogos = app.MapGroup("/pools/{id:guid}/games").WithTags("Jogos");
         jogos.MapGet("", Listar);
-        jogos.MapPost("", Cadastrar);
-        jogos.MapPut("/{jogoId:guid}", Alterar);
-        jogos.MapDelete("/{jogoId:guid}", Remover);
-        jogos.MapPost("/import", Importar);
+        jogos.MapPost("", Cadastrar).UmaGravacaoPorVez();
+        jogos.MapPut("/{jogoId:guid}", Alterar).UmaGravacaoPorVez();
+        jogos.MapDelete("/{jogoId:guid}", Remover).UmaGravacaoPorVez();
+        jogos.MapPost("/import", Importar).UmaGravacaoPorVez();
 
         app.MapGet("/me/games", MeusJogos).WithTags("Jogos");
     }
@@ -81,8 +80,9 @@ public static class JogosEndpoints
 
         BolaoDoGrupo.GarantirQueJogosCabem(chaves.Count, 1);
 
-        var jogo = await AdicionarComProximoNumeroAsync(db, id, numero =>
-            new Jogo(id, participacaoId.Value, numero, req.Dezenas, bolao.DezenasPorJogo, agora), ct);
+        var jogo = new Jogo(id, participacaoId.Value, await ProximoNumeroAsync(db, id, ct), req.Dezenas, bolao.DezenasPorJogo, agora);
+        db.Jogos.Add(jogo);
+        await db.SaveChangesAsync(ct);
 
         return Results.Created($"/pools/{id}/games/{jogo.Id}", await ObterAsync(db, jogo.Id, ct));
     }
@@ -247,34 +247,9 @@ public static class JogosEndpoints
     internal static async Task<HashSet<string>> ChavesDoBolaoAsync(BolaoDbContext db, Guid bolaoId, Guid? excetoJogoId, CancellationToken ct) =>
         (await db.Jogos.Where(j => j.BolaoId == bolaoId && j.Id != excetoJogoId).Select(j => j.Chave).ToListAsync(ct)).ToHashSet();
 
+    /// <summary>Sequencial no bolão. Só vale com a trava do bolão, senão dois cadastros pegariam o mesmo número.</summary>
     internal static async Task<int> ProximoNumeroAsync(BolaoDbContext db, Guid bolaoId, CancellationToken ct) =>
         (await db.Jogos.Where(j => j.BolaoId == bolaoId).MaxAsync(j => (int?)j.Numero, ct) ?? 0) + 1;
-
-    /// <summary>
-    /// Número sequencial no bolão. Se dois cadastros simultâneos pegarem o mesmo número, o índice único
-    /// recusa um deles e ele tenta de novo com o próximo.
-    /// </summary>
-    private static async Task<Jogo> AdicionarComProximoNumeroAsync(BolaoDbContext db, Guid bolaoId, Func<int, Jogo> criar, CancellationToken ct)
-    {
-        const int tentativas = 3;
-        for (var tentativa = 1; ; tentativa++)
-        {
-            var jogo = criar(await ProximoNumeroAsync(db, bolaoId, ct));
-            db.Jogos.Add(jogo);
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                return jogo;
-            }
-            catch (DbUpdateException ex) when (tentativa < tentativas && ex.InnerException is PostgresException
-            {
-                SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_jogos_bolao_id_numero",
-            })
-            {
-                db.Entry(jogo).State = EntityState.Detached;
-            }
-        }
-    }
 
     internal static IResult JogoInvalido(IEnumerable<ErroDeJogo> erros) =>
         Problemas.Erro(StatusCodes.Status422UnprocessableEntity, "jogo_invalido", "O jogo não pôde ser salvo.",

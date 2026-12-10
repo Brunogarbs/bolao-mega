@@ -45,10 +45,10 @@ public static partial class BuscaEndpoints
         busca.MapGet("/pools/search", Buscar).RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao);
         busca.MapPost("/join-requests", Pedir).RequireRateLimiting(LimitesDeUso.PoliticaDaAutenticacao);
         busca.MapGet("/join-requests", ParaAprovar);
-        busca.MapPost("/join-requests/{id:guid}/approve", Aprovar);
-        busca.MapPost("/join-requests/{id:guid}/reject", Recusar);
+        busca.MapPost("/join-requests/{id:guid}/approve", Aprovar).UmaGravacaoPorVezNoBolaoDoPedido();
+        busca.MapPost("/join-requests/{id:guid}/reject", Recusar).UmaGravacaoPorVezNoBolaoDoPedido();
         busca.MapGet("/me/join-requests", Meus);
-        busca.MapDelete("/me/join-requests/{id:guid}", Cancelar);
+        busca.MapDelete("/me/join-requests/{id:guid}", Cancelar).UmaGravacaoPorVezNoBolaoDoPedido();
     }
 
     /// <summary>

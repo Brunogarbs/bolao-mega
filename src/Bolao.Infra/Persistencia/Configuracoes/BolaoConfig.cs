@@ -43,6 +43,7 @@ internal sealed class BolaoConfig : IEntityTypeConfiguration<BolaoDoGrupo>
         builder.HasOne<Usuario>().WithMany().HasForeignKey(b => b.CriadoPorId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(b => b.GrupoId).IsUnique();
+        builder.HasIndex(b => new { b.CriadoPorId, b.ChaveDeEnvio }).IsUnique();
         builder.HasIndex(b => new { b.Loteria, b.Concurso });
     }
 }

@@ -3,6 +3,7 @@ using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
 using Bolao.Domain.Comprovantes;
 using Bolao.Infra.Persistencia;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 
@@ -19,9 +20,9 @@ public static class ComprovantesEndpoints
         var bilhetes = app.MapGroup("/pools/{id:guid}/tickets").WithTags("Comprovantes");
         bilhetes.MapGet("", Listar);
         // A sessão vai no cabeçalho Authorization, não em cookie: não há o que falsificar por CSRF aqui.
-        bilhetes.MapPost("", Anexar).DisableAntiforgery().ComEnvioDeAte(LimitesDeUso.MaiorEnvioDeBilhete);
+        bilhetes.MapPost("", Anexar).DisableAntiforgery().ComEnvioDeAte(LimitesDeUso.MaiorEnvioDeBilhete).UmaGravacaoPorVez();
         bilhetes.MapGet("/{comprovanteId:guid}", Abrir);
-        bilhetes.MapDelete("/{comprovanteId:guid}", Excluir);
+        bilhetes.MapDelete("/{comprovanteId:guid}", Excluir).UmaGravacaoPorVez();
     }
 
     private static async Task<IResult> Listar(Guid id, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, CancellationToken ct)
@@ -41,7 +42,7 @@ public static class ComprovantesEndpoints
     }
 
     private static async Task<IResult> Anexar(
-        Guid id, IFormFile? arquivo, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
+        Guid id, IFormFile? arquivo, [FromForm] Guid? chaveDeEnvio, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
         if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
@@ -53,6 +54,13 @@ public static class ComprovantesEndpoints
         if (arquivo.Length > Comprovante.TamanhoMaximoEmBytes)
             return new Validacao().Erro("arquivo", "O arquivo deve ter até 4 MB.").Resultado();
 
+        // O limite por pessoa soma todos os bolões dela.
+        await db.TravarPessoaAsync(usuarioId, ct);
+        if (chaveDeEnvio is not null && await db.Comprovantes
+                .Where(c => c.EnviadoPorId == usuarioId && c.BolaoId == id && c.ChaveDeEnvio == chaveDeEnvio)
+                .Select(c => (Guid?)c.Id).SingleOrDefaultAsync(ct) is { } jaAnexado)
+            return Results.Ok(new { Id = jaAnexado });
+
         var conteudo = new byte[arquivo.Length];
         await using (var origem = arquivo.OpenReadStream())
             await origem.ReadExactlyAsync(conteudo, ct);
@@ -61,7 +69,7 @@ public static class ComprovantesEndpoints
         if (nome.Length > Comprovante.TamanhoMaximoDoNome)
             nome = nome[^Comprovante.TamanhoMaximoDoNome..];
         var comprovante = new Comprovante(
-            id, string.IsNullOrWhiteSpace(nome) ? "bilhete" : nome, TipoDoArquivo.Detectar(conteudo), conteudo.Length, usuarioId, relogio.GetUtcNow());
+            id, string.IsNullOrWhiteSpace(nome) ? "bilhete" : nome, TipoDoArquivo.Detectar(conteudo), conteudo.Length, usuarioId, relogio.GetUtcNow(), chaveDeEnvio);
         Comprovante.GarantirEspaco(
             await db.Comprovantes.CountAsync(c => c.BolaoId == id, ct),
             await db.Comprovantes.Where(c => c.BolaoId == id).SumAsync(c => c.TamanhoEmBytes, ct),

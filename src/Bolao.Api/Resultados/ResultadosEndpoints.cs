@@ -40,8 +40,8 @@ public static class ResultadosEndpoints
         app.MapGet("/draws/{loteria}/{concurso:int}", Obter).AllowAnonymous().WithTags("Resultados");
 
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Resultados");
-        bolao.MapPut("/result", InformarManualmente);
-        bolao.MapDelete("/result", Limpar);
+        bolao.MapPut("/result", InformarManualmente).UmaGravacaoPorVez();
+        bolao.MapDelete("/result", Limpar).UmaGravacaoPorVez();
         bolao.MapPost("/result/official", BuscarOficial);
         bolao.MapGet("/check", Conferir);
     }

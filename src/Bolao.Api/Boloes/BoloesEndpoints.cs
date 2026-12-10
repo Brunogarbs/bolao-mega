@@ -25,7 +25,8 @@ public static class BoloesEndpoints
         DateTimeOffset? PrazoParaJogos,
         DateTimeOffset? PrazoParaPagamento,
         decimal? PrecoDaApostaSimples,
-        bool? ApareceNaBusca);
+        bool? ApareceNaBusca,
+        Guid? ChaveDeEnvio = null);
     public sealed record MarcarPagamentoRequest(bool? Pago);
     public sealed record InformarPremioRequest(decimal? Valor);
     public sealed record MarcarRecebimentoRequest(bool? Recebeu);
@@ -60,13 +61,13 @@ public static class BoloesEndpoints
 
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Bolões");
         bolao.MapGet("", Resumo);
-        bolao.MapPut("", Editar);
-        bolao.MapDelete("", Excluir);
-        bolao.MapPost("/shares", Entrar);
-        bolao.MapPatch("/shares/{participacaoId:guid}", MarcarPagamento);
-        bolao.MapPut("/prize", InformarPremio);
+        bolao.MapPut("", Editar).UmaGravacaoPorVez();
+        bolao.MapDelete("", Excluir).UmaGravacaoPorVez();
+        bolao.MapPost("/shares", Entrar).UmaGravacaoPorVez();
+        bolao.MapPatch("/shares/{participacaoId:guid}", MarcarPagamento).UmaGravacaoPorVez();
+        bolao.MapPut("/prize", InformarPremio).UmaGravacaoPorVez();
         bolao.MapGet("/split", Rateio);
-        bolao.MapPatch("/split/{participacaoId:guid}", MarcarRecebimento);
+        bolao.MapPatch("/split/{participacaoId:guid}", MarcarRecebimento).UmaGravacaoPorVez();
     }
 
     /// <summary>Bolões em que o usuário está, do prazo mais distante para o mais antigo.</summary>
@@ -103,7 +104,10 @@ public static class BoloesEndpoints
 
         // Trava a linha da pessoa até gravar: pedidos simultâneos contariam o mesmo total e passariam do teto.
         await using var transacao = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM usuarios WHERE id = {usuarioId} FOR NO KEY UPDATE", ct);
+        await db.TravarPessoaAsync(usuarioId, ct);
+        if (req.ChaveDeEnvio is { } chave && await db.Boloes.Where(b => b.CriadoPorId == usuarioId && b.ChaveDeEnvio == chave)
+                .Select(b => (Guid?)b.Id).SingleOrDefaultAsync(ct) is { } jaCriado)
+            return Results.Ok(new { Id = jaCriado });
         BolaoDoGrupo.GarantirQuePodeCriarMais(await db.Boloes.CountAsync(b => b.CriadoPorId == usuarioId, ct));
 
         var agora = relogio.GetUtcNow();
@@ -111,7 +115,7 @@ public static class BoloesEndpoints
         var bolao = BolaoDoGrupo.Criar(
             grupo.Id, req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value,
             precoDaApostaSimples.Value, req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
-            usuarioId, agora, req.ApareceNaBusca ?? false);
+            usuarioId, agora, req.ApareceNaBusca ?? false, req.ChaveDeEnvio);
         db.Grupos.Add(grupo);
         db.Boloes.Add(bolao);
         await db.SaveChangesAsync(ct);

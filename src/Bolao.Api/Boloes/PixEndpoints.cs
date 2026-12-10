@@ -17,8 +17,8 @@ public static class PixEndpoints
     {
         var pix = app.MapGroup("/pools/{id:guid}/pix").WithTags("Pix");
         pix.MapGet("", Obter);
-        pix.MapPut("", Definir);
-        pix.MapDelete("", Remover);
+        pix.MapPut("", Definir).UmaGravacaoPorVez();
+        pix.MapDelete("", Remover).UmaGravacaoPorVez();
     }
 
     private static async Task<IResult> Obter(Guid id, ClaimsPrincipal principal, Acesso acesso, CancellationToken ct)

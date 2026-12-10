@@ -36,6 +36,9 @@ public sealed class BolaoDoGrupo : Entidade
     public string NomeDeBusca { get; private set; } = "";
 
     public Guid CriadoPorId { get; private init; }
+
+    /// <summary>Identifica o envio do formulário: o mesmo envio repetido (toque duplo, internet ruim) não cria outro bolão.</summary>
+    public Guid? ChaveDeEnvio { get; private init; }
     public DateTimeOffset CriadoEm { get; private init; }
 
     /// <summary>Valor total recebido (líquido), informado pelo organizador depois do sorteio.</summary>
@@ -63,12 +66,13 @@ public sealed class BolaoDoGrupo : Entidade
         DateTimeOffset prazoParaPagamento,
         Guid criadoPorId,
         DateTimeOffset agora,
-        bool apareceNaBusca = false)
+        bool apareceNaBusca = false,
+        Guid? chaveDeEnvio = null)
     {
         if (prazoParaJogos <= agora || prazoParaPagamento <= agora)
             throw new RegraDeNegocioException("Os prazos devem ser no futuro.");
 
-        var bolao = new BolaoDoGrupo { GrupoId = grupoId, CriadoPorId = criadoPorId, CriadoEm = agora };
+        var bolao = new BolaoDoGrupo { GrupoId = grupoId, CriadoPorId = criadoPorId, CriadoEm = agora, ChaveDeEnvio = chaveDeEnvio };
         bolao.Definir(new DadosDoBolao(
             nome, loteria, concurso, dezenasPorJogo, precoDaApostaSimples, valorPorPessoa, prazoParaJogos, prazoParaPagamento, apareceNaBusca));
         return bolao;

@@ -34,6 +34,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("aparece_na_busca");
 
+                    b.Property<Guid?>("ChaveDeEnvio")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_de_envio");
+
                     b.Property<string>("ChavePix")
                         .HasMaxLength(77)
                         .HasColumnType("character varying(77)")
@@ -131,12 +135,13 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_boloes_codigo");
 
-                    b.HasIndex("CriadoPorId")
-                        .HasDatabaseName("ix_boloes_criado_por_id");
-
                     b.HasIndex("GrupoId")
                         .IsUnique()
                         .HasDatabaseName("ix_boloes_grupo_id");
+
+                    b.HasIndex("CriadoPorId", "ChaveDeEnvio")
+                        .IsUnique()
+                        .HasDatabaseName("ix_boloes_criado_por_id_chave_de_envio");
 
                     b.HasIndex("Loteria", "Concurso")
                         .HasDatabaseName("ix_boloes_loteria_concurso");
@@ -162,6 +167,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                     b.Property<Guid>("BolaoId")
                         .HasColumnType("uuid")
                         .HasColumnName("bolao_id");
+
+                    b.Property<Guid?>("ChaveDeEnvio")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_de_envio");
 
                     b.Property<DateTimeOffset>("EnviadoEm")
                         .HasColumnType("timestamp with time zone")
@@ -193,8 +202,9 @@ namespace Bolao.Infra.Persistencia.Migrations
                     b.HasIndex("BolaoId")
                         .HasDatabaseName("ix_comprovantes_bolao_id");
 
-                    b.HasIndex("EnviadoPorId")
-                        .HasDatabaseName("ix_comprovantes_enviado_por_id");
+                    b.HasIndex("EnviadoPorId", "BolaoId", "ChaveDeEnvio")
+                        .IsUnique()
+                        .HasDatabaseName("ix_comprovantes_enviado_por_id_bolao_id_chave_de_envio");
 
                     b.ToTable("comprovantes", (string)null);
                 });

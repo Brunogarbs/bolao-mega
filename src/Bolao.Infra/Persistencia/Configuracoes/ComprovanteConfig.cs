@@ -20,6 +20,7 @@ internal sealed class ComprovanteConfig : IEntityTypeConfiguration<Comprovante>
         builder.HasOne<Usuario>().WithMany().HasForeignKey(c => c.EnviadoPorId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(c => c.BolaoId);
+        builder.HasIndex(c => new { c.EnviadoPorId, c.BolaoId, c.ChaveDeEnvio }).IsUnique();
     }
 }
 

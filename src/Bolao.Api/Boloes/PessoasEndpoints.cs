@@ -23,11 +23,11 @@ public static class PessoasEndpoints
     public static void MapPessoas(this IEndpointRouteBuilder app)
     {
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Pessoas");
-        bolao.MapPost("/invites", CriarConvite);
-        bolao.MapPatch("/members/{usuarioId:guid}", DefinirPapel);
-        bolao.MapDelete("/members/{usuarioId:guid}", Remover);
+        bolao.MapPost("/invites", CriarConvite).UmaGravacaoPorVez();
+        bolao.MapPatch("/members/{usuarioId:guid}", DefinirPapel).UmaGravacaoPorVez();
+        bolao.MapDelete("/members/{usuarioId:guid}", Remover).UmaGravacaoPorVez();
 
-        app.MapPost("/invites/{codigo}/accept", AceitarConvite).WithTags("Pessoas");
+        app.MapPost("/invites/{codigo}/accept", AceitarConvite).WithTags("Pessoas").UmaGravacaoPorVezNoBolaoDoConvite();
     }
 
     private static async Task<IResult> CriarConvite(

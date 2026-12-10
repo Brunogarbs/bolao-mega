@@ -40,6 +40,9 @@ public static class ContaEndpoints
             return new Validacao().Erro("senha", "Senha incorreta.").Resultado();
         }
 
+        // Ninguém entra nos bolões da pessoa entre a checagem e a exclusão. Em ordem, para duas travas não se cruzarem.
+        await using var transacao = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM boloes WHERE criado_por_id = {usuario.Id} ORDER BY id FOR NO KEY UPDATE", ct);
         var criados = await db.Boloes.Where(b => b.CriadoPorId == usuario.Id).ToListAsync(ct);
         var grupoIds = criados.Select(b => b.GrupoId).ToArray();
         var comMaisGente = await db.MembrosDoGrupo
@@ -60,6 +63,7 @@ public static class ContaEndpoints
         var resultado = await usuarios.UpdateAsync(usuario);
         if (!resultado.Succeeded)
             throw new InvalidOperationException("Falha ao excluir a conta: " + string.Join(", ", resultado.Errors.Select(e => e.Code)));
+        await transacao.CommitAsync(ct);
 
         return Results.NoContent();
     }

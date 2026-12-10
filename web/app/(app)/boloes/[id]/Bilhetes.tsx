@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent } from "react";
 import { api, useApi } from "@/lib/api";
+import { chavesDeEnvio } from "@/lib/chaveDeEnvio";
 import { prepararBilhete } from "@/lib/foto";
 import { formatarDataHora } from "@/lib/formatos";
 import { podeOrganizar, type Bilhete, type Bolao } from "@/lib/tipos";
@@ -14,6 +15,7 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
   const { data: bilhetes, error, mutate } = useApi<Bilhete[]>(`pools/${bolao.id}/tickets`);
   const { carregando, erro, enviar } = useEnvio();
   const campo = useRef<HTMLInputElement>(null);
+  const [chaveDe] = useState(chavesDeEnvio);
   const organiza = podeOrganizar(bolao.meuPapel);
 
   async function anexar(e: ChangeEvent<HTMLInputElement>) {
@@ -24,6 +26,9 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
       for (const arquivo of escolhidos) {
         const corpo = new FormData();
         corpo.set("arquivo", await prepararBilhete(arquivo));
+        // Se a internet cair no meio e a pessoa escolher de novo, os que já chegaram não se repetem.
+        const chave = chaveDe(`${arquivo.name}:${arquivo.size}:${arquivo.lastModified}`);
+        if (chave) corpo.set("chaveDeEnvio", chave);
         await api(`pools/${bolao.id}/tickets`, "POST", corpo);
       }
     });

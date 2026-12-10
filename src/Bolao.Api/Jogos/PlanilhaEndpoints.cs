@@ -47,7 +47,7 @@ public static class PlanilhaEndpoints
         // A sessão vai no cabeçalho Authorization, não em cookie: não há o que falsificar por CSRF aqui.
         jogos.MapPost("/spreadsheet", LerPlanilha).DisableAntiforgery()
             .RequireRateLimiting(LimitesDeUso.PoliticaDaPlanilha).ComEnvioDeAte(LimitesDeUso.MaiorEnvioDePlanilha);
-        jogos.MapPost("/batch", GravarLote);
+        jogos.MapPost("/batch", GravarLote).UmaGravacaoPorVez();
     }
 
     private static async Task<IResult> LerPlanilha(

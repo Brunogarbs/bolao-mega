@@ -22,10 +22,13 @@ public sealed class Comprovante : Entidade
     public Guid EnviadoPorId { get; private init; }
     public DateTimeOffset EnviadoEm { get; private init; }
 
+    /// <summary>Identifica o envio: o mesmo arquivo reenviado pela tela (internet ruim) não vira outro bilhete.</summary>
+    public Guid? ChaveDeEnvio { get; private init; }
+
     private Comprovante() { }
 
     /// <param name="tipoDeConteudo">O que o conteúdo é de fato (<see cref="TipoDoArquivo.Detectar"/>), não o que o navegador disse.</param>
-    public Comprovante(Guid bolaoId, string nomeDoArquivo, string? tipoDeConteudo, long tamanhoEmBytes, Guid enviadoPorId, DateTimeOffset agora)
+    public Comprovante(Guid bolaoId, string nomeDoArquivo, string? tipoDeConteudo, long tamanhoEmBytes, Guid enviadoPorId, DateTimeOffset agora, Guid? chaveDeEnvio = null)
     {
         if (string.IsNullOrWhiteSpace(nomeDoArquivo) || nomeDoArquivo.Length > TamanhoMaximoDoNome)
             throw new RegraDeNegocioException("Nome de arquivo inválido.");
@@ -40,6 +43,7 @@ public sealed class Comprovante : Entidade
         TamanhoEmBytes = tamanhoEmBytes;
         EnviadoPorId = enviadoPorId;
         EnviadoEm = agora;
+        ChaveDeEnvio = chaveDeEnvio;
     }
 
     /// <summary>Quem enviou ou quem criou o bolão; outro admin não apaga a prova dos outros.</summary>
