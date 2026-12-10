@@ -246,30 +246,43 @@ function InformarResultado({
 
   return (
     <Cartao>
-      <TituloDoCartao>Informar resultado</TituloDoCartao>
+      <TituloDoCartao
+        acao={
+          aoCancelar && (
+            <Botao variante="fantasma" className="px-2 text-sm" onClick={aoCancelar}>
+              Cancelar
+            </Botao>
+          )
+        }
+      >
+        Informar resultado
+      </TituloDoCartao>
       <p className="mb-3 text-sm text-suave">Confira com o resultado oficial. O resultado vale para todos os bolões deste concurso.</p>
-      <SeletorDeDezenas quantidade={6} valor={dezenas} aoMudar={setDezenas} />
-      <label htmlFor="dataDoSorteio" className="mt-3 mb-1.5 block text-sm font-medium">
-        Data do sorteio (opcional)
-      </label>
-      <input
-        id="dataDoSorteio"
-        type="date"
-        value={data}
-        onChange={(e) => setData(e.target.value)}
-        className="min-h-11 w-full rounded-xl border border-contorno bg-superficie px-3 text-base"
-      />
-      {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
-      <div className="mt-3 flex gap-2">
-        <Botao className="flex-1" disabled={dezenas.length !== 6} carregando={carregando} onClick={informar}>
-          Salvar resultado
-        </Botao>
-        {aoCancelar && (
-          <Botao variante="secundario" onClick={aoCancelar}>
-            Cancelar
+      <SeletorDeDezenas
+        quantidade={6}
+        valor={dezenas}
+        aoMudar={setDezenas}
+        surpresinha={false}
+        aviso={erro && <Aviso tom="erro">{erro.message}</Aviso>}
+        acao={
+          <Botao className="flex-1" disabled={dezenas.length !== 6} carregando={carregando} onClick={informar}>
+            Salvar resultado
           </Botao>
-        )}
-      </div>
+        }
+      >
+        <div>
+          <label htmlFor="dataDoSorteio" className="mb-1.5 block text-sm font-medium">
+            Data do sorteio (opcional)
+          </label>
+          <input
+            id="dataDoSorteio"
+            type="date"
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+            className="min-h-11 w-full rounded-xl border border-contorno bg-superficie px-3 text-base"
+          />
+        </div>
+      </SeletorDeDezenas>
     </Cartao>
   );
 }

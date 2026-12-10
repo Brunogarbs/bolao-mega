@@ -5,7 +5,8 @@ import { api } from "@/lib/api";
 import { formatarCodigo, formatarDataHora } from "@/lib/formatos";
 import type { Bolao, Convite } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
-import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
+import { CartaoRecolhivel } from "@/components/CartaoRecolhivel";
+import { Aviso, Botao } from "@/components/ui";
 import { ConvidarPorNome } from "./ConvidarPorNome";
 
 export function Convidar({ bolao }: { bolao: Bolao }) {
@@ -30,8 +31,8 @@ export function Convidar({ bolao }: { bolao: Bolao }) {
   }
 
   return (
-    <Cartao>
-      <TituloDoCartao>Convidar amigos</TituloDoCartao>
+    // Aberto enquanto o bolão só tem quem criou: convidar é o próximo passo.
+    <CartaoRecolhivel titulo="Convidar amigos" abertoNoInicio={bolao.membros.length < 2}>
       <ConvidarPorNome bolaoId={bolao.id} />
       <div className="picote my-5" />
       {erro && <Aviso tom="erro" className="mb-3">{erro.message}</Aviso>}
@@ -62,6 +63,6 @@ export function Convidar({ bolao }: { bolao: Bolao }) {
         “Buscar bolão”, pede para entrar e você aprova.
         {!bolao.apareceNaBusca && " Pelo nome, este bolão não aparece na busca; dá para mudar em Editar."}
       </p>
-    </Cartao>
+    </CartaoRecolhivel>
   );
 }

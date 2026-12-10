@@ -5,26 +5,17 @@ import { api, useApi } from "@/lib/api";
 import { formatarDezena, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import type { Bolao, ItemImportado, MeuJogo } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
+import { CartaoRecolhivel } from "@/components/CartaoRecolhivel";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar } from "@/components/Erro";
-import { Aviso, Botao, Carregando, Cartao, TituloDoCartao } from "@/components/ui";
+import { Aviso, Botao, Carregando } from "@/components/ui";
 
 /** Repetir jogos de outros bolões (ex.: os mesmos números do concurso anterior). */
 export function ImportarJogos({ bolao, aoImportar }: { bolao: Bolao; aoImportar: () => Promise<unknown> }) {
-  const [aberto, setAberto] = useState(false);
   return (
-    <Cartao>
-      <TituloDoCartao
-        acao={
-          <Botao variante="fantasma" className="px-2 text-sm" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
-            {aberto ? "Fechar" : "Escolher"}
-          </Botao>
-        }
-      >
-        Repetir jogos de outros bolões
-      </TituloDoCartao>
-      {aberto && <ListaParaImportar bolao={bolao} aoImportar={aoImportar} />}
-    </Cartao>
+    <CartaoRecolhivel titulo="Repetir jogos de outros bolões" abrir="Escolher">
+      <ListaParaImportar bolao={bolao} aoImportar={aoImportar} />
+    </CartaoRecolhivel>
   );
 }
 

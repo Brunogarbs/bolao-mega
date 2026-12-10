@@ -82,6 +82,18 @@ h2,
   font-variant-numeric: tabular-nums;
 }
 
+/* Altura da navegação fixa embaixo, que só existe nas telas do bolão e no celular. O que é fixo ou gruda embaixo soma isto. */
+:root {
+  --rodape: env(safe-area-inset-bottom, 0px);
+  scroll-padding-block: 4.5rem calc(var(--rodape) + 1rem);
+}
+
+@media (max-width: 639.98px) {
+  :root:has(.navegacao-de-baixo) {
+    --rodape: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Foco do teclado visível em tudo; os campos têm o próprio (ver Campo). */
 @layer base {
   :focus-visible {

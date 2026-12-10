@@ -9,10 +9,10 @@ import { Voltar } from "./Cabecalho";
 import { Etiqueta } from "./ui";
 
 const ABAS = [
-  { caminho: "", nome: "Resumo" },
-  { caminho: "/jogos", nome: "Jogos" },
-  { caminho: "/conferencia", nome: "Conferência" },
-  { caminho: "/rateio", nome: "Rateio" },
+  { caminho: "", nome: "Resumo", icone: "M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6zM14 5v14" },
+  { caminho: "/jogos", nome: "Jogos", icone: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6" },
+  { caminho: "/conferencia", nome: "Conferência", icone: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6" },
+  { caminho: "/rateio", nome: "Rateio", icone: "M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z" },
 ];
 
 export function CabecalhoDoBolao() {
@@ -45,7 +45,7 @@ export function CabecalhoDoBolao() {
         </div>
         {bolao && <Etiqueta tom={bolao.aceitaJogos ? "verde" : "neutro"}>{bolao.aceitaJogos ? "Aberto" : "Encerrado"}</Etiqueta>}
       </div>
-      <nav aria-label="Seções do bolão" className="relative mt-4 grid grid-cols-4 rounded-2xl border border-borda bg-superficie-2 p-1">
+      <nav aria-label="Seções do bolão" className="relative mt-4 hidden grid-cols-4 sm:grid rounded-2xl border border-borda bg-superficie-2 p-1">
         {/* Indicador que desliza até a aba ativa. */}
         <span
           aria-hidden
@@ -60,6 +60,27 @@ export function CabecalhoDoBolao() {
             aria-current={i === ativa ? "page" : undefined}
             className="relative z-10 flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-suave transition-colors hover:text-texto aria-[current=page]:text-texto"
           >
+            {aba.nome}
+          </Link>
+        ))}
+      </nav>
+      {/* No celular, as mesmas seções ficam ao alcance do polegar. A classe avisa o CSS da altura (--rodape). */}
+      <nav
+        aria-label="Seções do bolão"
+        className="navegacao-de-baixo fixed inset-x-0 bottom-0 z-20 grid h-(--rodape) grid-cols-4 border-t border-borda bg-superficie pb-[env(safe-area-inset-bottom)] sm:hidden"
+      >
+        {ABAS.map((aba, i) => (
+          <Link
+            key={aba.nome}
+            href={`/boloes/${id}${aba.caminho}`}
+            aria-current={i === ativa ? "page" : undefined}
+            className="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-suave -outline-offset-2 aria-[current=page]:text-marca-700 dark:aria-[current=page]:text-marca-300"
+          >
+            <span className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${i === ativa ? "bg-marca-100 dark:bg-marca-900" : ""}`}>
+              <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={aba.icone} />
+              </svg>
+            </span>
             {aba.nome}
           </Link>
         ))}

@@ -154,12 +154,13 @@ function NovoJogo({ bolao, aoCadastrar }: { bolao: Bolao; aoCadastrar: () => Pro
           setSalvo(false);
           limparErro();
         }}
+        aviso={erro ? <Aviso tom="erro">{erro.message}</Aviso> : salvo && <Aviso tom="sucesso">Jogo cadastrado!</Aviso>}
+        acao={
+          <Botao className="flex-1 px-3" disabled={dezenas.length !== bolao.dezenasPorJogo} carregando={carregando} onClick={cadastrar}>
+            Cadastrar jogo
+          </Botao>
+        }
       />
-      {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
-      {salvo && <Aviso tom="sucesso" className="mt-3">Jogo cadastrado!</Aviso>}
-      <Botao className="mt-3 w-full" disabled={dezenas.length !== bolao.dezenasPorJogo} carregando={carregando} onClick={cadastrar}>
-        Cadastrar jogo
-      </Botao>
     </Cartao>
   );
 }
@@ -175,17 +176,23 @@ function EditarJogo({ bolao, jogo, aoTerminar, aoCancelar }: { bolao: Bolao; jog
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm font-semibold">Alterando o jogo {jogo.numero}</p>
-      <SeletorDeDezenas quantidade={bolao.dezenasPorJogo} valor={dezenas} aoMudar={setDezenas} />
-      {erro && <Aviso tom="erro">{erro.message}</Aviso>}
-      <div className="flex gap-2">
-        <Botao className="flex-1" disabled={dezenas.length !== bolao.dezenasPorJogo} carregando={carregando} onClick={salvar}>
-          Salvar
-        </Botao>
-        <Botao variante="secundario" onClick={aoCancelar}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold">Alterando o jogo {jogo.numero}</p>
+        <Botao variante="fantasma" className="px-2 text-sm" onClick={aoCancelar}>
           Cancelar
         </Botao>
       </div>
+      <SeletorDeDezenas
+        quantidade={bolao.dezenasPorJogo}
+        valor={dezenas}
+        aoMudar={setDezenas}
+        aviso={erro && <Aviso tom="erro">{erro.message}</Aviso>}
+        acao={
+          <Botao className="flex-1 px-3" disabled={dezenas.length !== bolao.dezenasPorJogo} carregando={carregando} onClick={salvar}>
+            Salvar jogo
+          </Botao>
+        }
+      />
     </div>
   );
 }

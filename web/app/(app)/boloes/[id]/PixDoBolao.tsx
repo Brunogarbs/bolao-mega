@@ -7,6 +7,7 @@ import type { Bolao, Pix, TipoDeChavePix } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
 import { Formulario } from "@/components/Formulario";
+import { CartaoRecolhivel } from "@/components/CartaoRecolhivel";
 import { Aviso, Botao, Campo, Cartao, TituloDoCartao } from "@/components/ui";
 
 const TIPOS: Record<TipoDeChavePix, { nome: string; exemplo: string; teclado: "tel" | "numeric" | "email" | "text" }> = {
@@ -20,16 +21,40 @@ const TIPOS: Record<TipoDeChavePix, { nome: string; exemplo: string; teclado: "t
 /** Para quem falta pagar: copiar o Pix. Para quem criou o bolão: informar ou trocar a chave. */
 export function PixDoBolao({ bolao, faltaPagar, aoMudar }: { bolao: Bolao; faltaPagar: boolean; aoMudar: () => Promise<unknown> }) {
   const [editando, setEditando] = useState(false);
+  // Depois de salvar, o cartão fica aberto para a pessoa conferir a chave.
+  const [salvou, setSalvou] = useState(false);
   const souDono = bolao.meuPapel === "Dono";
   const { data: pix, error, mutate } = useApi<Pix>(bolao.temPix && (faltaPagar || souDono) ? `pools/${bolao.id}/pix` : null);
 
   if (!souDono && (!faltaPagar || !bolao.temPix)) return null;
 
   async function depoisDeMudar() {
+    setSalvou(true);
     await aoMudar();
     await mutate();
     setEditando(false);
   }
+
+  // Quem criou e já pagou (ou só organiza) raramente precisa rever a chave: fica recolhida.
+  if (bolao.temPix && !faltaPagar)
+    return (
+      <CartaoRecolhivel titulo="Pix para receber" abrir="Ver" abertoNoInicio={salvou}>
+        {editando ? (
+          <FormularioDoPix bolao={bolao} pix={pix} aoSalvar={depoisDeMudar} cancelar={() => setEditando(false)} />
+        ) : pix ? (
+          <div className="flex flex-col gap-3">
+            <Pagamento pix={pix} />
+            <Botao variante="fantasma" onClick={() => setEditando(true)}>
+              Trocar chave
+            </Botao>
+          </div>
+        ) : error ? (
+          <Aviso tom="erro">{error.message}</Aviso>
+        ) : (
+          <div className="esqueleto h-24 rounded-xl" />
+        )}
+      </CartaoRecolhivel>
+    );
 
   return (
     <Cartao>

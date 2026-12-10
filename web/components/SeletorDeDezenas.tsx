@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { alternarDezena, completarAleatoriamente, lerDezenasDigitadas, TODAS_AS_DEZENAS } from "@/lib/dezenas";
 import { formatarDezena } from "@/lib/formatos";
 import { Botao } from "./ui";
@@ -8,17 +8,29 @@ import { Botao } from "./ui";
 const GIROS_DA_SURPRESINHA = 9;
 const INTERVALO_DO_GIRO = 65;
 
-/** Volante 01–60 para marcar exatamente `quantidade` dezenas. */
+/**
+ * Volante 01–60 para marcar exatamente `quantidade` dezenas. O contador e os botões ficam numa barra que gruda embaixo,
+ * para não precisar rolar até o fim: `acao` é o botão principal e `aviso`, o resultado dele.
+ */
 export function SeletorDeDezenas({
   quantidade,
   valor,
   aoMudar,
   desabilitado = false,
+  surpresinha: temSurpresinha = true,
+  acao,
+  aviso,
+  children,
 }: {
   quantidade: number;
   valor: number[];
   aoMudar: (dezenas: number[]) => void;
   desabilitado?: boolean;
+  surpresinha?: boolean;
+  acao: ReactNode;
+  aviso?: ReactNode;
+  /** Outros campos, entre o volante e a barra. */
+  children?: ReactNode;
 }) {
   const [digitando, setDigitando] = useState(false);
   const [texto, setTexto] = useState("");
@@ -55,23 +67,11 @@ export function SeletorDeDezenas({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className={`tabular font-semibold transition-colors ${completo ? "text-marca-700 dark:text-marca-300" : "text-suave"}`}>
-            {valor.length}/{quantidade}
-          </span>
-          <div className="h-1.5 max-w-28 flex-1 overflow-hidden rounded-full bg-superficie-2" aria-hidden>
-            <div
-              className={`h-full rounded-full transition-[width] duration-300 ease-[var(--ease-mola)] ${completo ? "bg-marca-500" : "bg-ouro-400"}`}
-              style={{ width: `${progresso}%` }}
-            />
-          </div>
-        </div>
-        <button
-          type="button"
-          className="-my-3 min-h-11 shrink-0 pl-3 font-semibold text-marca-700 dark:text-marca-300"
-          onClick={() => setDigitando((d) => !d)}
-        >
+      <div className="-my-3 flex items-center justify-between gap-3 text-sm font-semibold">
+        <button type="button" className="min-h-11 pr-3 text-suave disabled:opacity-50" disabled={desabilitado || valor.length === 0 || girando} onClick={() => aoMudar([])}>
+          Limpar
+        </button>
+        <button type="button" className="min-h-11 pl-3 text-marca-700 dark:text-marca-300" onClick={() => setDigitando((d) => !d)}>
           {digitando ? "Usar volante" : "Digitar números"}
         </button>
       </div>
@@ -113,24 +113,34 @@ export function SeletorDeDezenas({
         </div>
       )}
 
-      <div className="flex gap-2">
-        <Botao
-          variante="secundario"
-          className="group flex-1"
-          disabled={desabilitado || completo || girando}
-          onClick={surpresinha}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden className="size-4 transition-transform duration-500 group-hover:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
-            <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-            <circle cx="12" cy="12" r="1" fill="currentColor" />
-          </svg>
-          Surpresinha
-        </Botao>
-        <Botao variante="secundario" disabled={desabilitado || valor.length === 0 || girando} onClick={() => aoMudar([])}>
-          Limpar
-        </Botao>
+      {children}
+
+      <div className="sticky bottom-(--rodape) z-10 -mx-4 flex flex-col gap-2.5 bg-superficie px-4 pb-3">
+        <div className="-mx-4 h-1 bg-superficie-2" aria-hidden>
+          <div
+            className={`h-full transition-[width] duration-300 ease-[var(--ease-mola)] ${completo ? "bg-marca-500" : "bg-ouro-400"}`}
+            style={{ width: `${progresso}%` }}
+          />
+        </div>
+        {aviso}
+        <div className="flex items-center gap-2">
+          <span role="status" className={`tabular shrink-0 text-sm font-semibold ${completo ? "text-marca-700 dark:text-marca-300" : "text-suave"}`}>
+            {valor.length}/{quantidade}
+            <span className="sr-only"> dezenas marcadas</span>
+          </span>
+          {temSurpresinha && (
+            <Botao variante="secundario" className="group px-3" disabled={desabilitado || completo || girando} onClick={surpresinha}>
+              <svg viewBox="0 0 24 24" aria-hidden className="size-4 max-[400px]:hidden transition-transform duration-500 group-hover:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+                <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+                <circle cx="12" cy="12" r="1" fill="currentColor" />
+              </svg>
+              Surpresinha
+            </Botao>
+          )}
+          {acao}
+        </div>
       </div>
     </div>
   );

@@ -7,8 +7,9 @@ import { plural } from "@/lib/formatos";
 import { chaveDaPessoa, donosIniciais, jogosParaGravar, modeloDePlanilha, temProblema, type Donos } from "@/lib/planilha";
 import { podeOrganizar, type Bolao, type JogoDaPlanilha, type JogoGravado, type PreviaDaPlanilha } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
+import { CartaoRecolhivel } from "@/components/CartaoRecolhivel";
 import { Dezenas } from "@/components/dezenas";
-import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
+import { Aviso, Botao } from "@/components/ui";
 
 const SEM_COLUNA = -1;
 const MAXIMO_NA_TELA = 60;
@@ -23,20 +24,10 @@ interface Escolha {
 
 /** Ler jogos de um .xlsx ou .csv: a Api descobre as colunas, a pessoa confere e só então grava. */
 export function ImportarPlanilha({ bolao, aoImportar }: { bolao: Bolao; aoImportar: () => Promise<unknown> }) {
-  const [aberto, setAberto] = useState(false);
   return (
-    <Cartao>
-      <TituloDoCartao
-        acao={
-          <Botao variante="fantasma" className="px-2 text-sm" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
-            {aberto ? "Fechar" : "Abrir"}
-          </Botao>
-        }
-      >
-        Importar de uma planilha
-      </TituloDoCartao>
-      {aberto && <Importador bolao={bolao} aoImportar={aoImportar} />}
-    </Cartao>
+    <CartaoRecolhivel titulo="Importar de uma planilha">
+      <Importador bolao={bolao} aoImportar={aoImportar} />
+    </CartaoRecolhivel>
   );
 }
 

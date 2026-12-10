@@ -7,7 +7,7 @@ import { comEspera, estaDemorando, ouvirDemora } from "@/lib/espera";
 export function AvisoDeEspera() {
   const demorando = useSyncExternalStore(ouvirDemora, estaDemorando, () => false);
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+var(--rodape))] z-50 flex justify-center px-4">
       {demorando && (
         <div className="surgir flex max-w-sm items-center gap-3 rounded-2xl border border-borda bg-superficie px-4 py-3 text-sm shadow-xl shadow-black/15">
           <span aria-hidden className="bola bola-ouro size-8 shrink-0 animate-bounce text-xs motion-reduce:animate-none">

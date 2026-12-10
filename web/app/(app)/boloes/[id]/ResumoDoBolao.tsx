@@ -39,6 +39,60 @@ export function ResumoDoBolao() {
     await mutate();
   }
 
+  const dados = (
+    <Cartao>
+      <TituloDoCartao
+        acao={
+          organiza ? (
+            <LinkBotao href={`/boloes/${id}/editar`} variante="fantasma" className="px-2 text-xs">
+              Editar
+            </LinkBotao>
+          ) : undefined
+        }
+      >
+        Dados do bolão
+      </TituloDoCartao>
+      <dl className="divide-y divide-borda">
+        <Linha rotulo="Loteria">{NOMES_DAS_LOTERIAS[bolao.loteria]}</Linha>
+        <Linha rotulo="Concurso" forte>
+          {bolao.concurso}
+        </Linha>
+        <Linha rotulo="Código">
+          <span className="font-mono">{formatarCodigo(bolao.codigo)}</span>
+        </Linha>
+        <Linha rotulo="Dezenas por jogo">{bolao.dezenasPorJogo}</Linha>
+        <Linha rotulo="Valor por pessoa">{formatarMoeda(bolao.valorPorPessoa)}</Linha>
+        <Linha rotulo="Prazo para pagar">{formatarDataHora(bolao.prazoParaPagamento)}</Linha>
+        <Linha rotulo="Prazo para jogos">{formatarDataHora(bolao.prazoParaJogos)}</Linha>
+      </dl>
+    </Cartao>
+  );
+  const arrecadacao = (
+    <Cartao>
+      <TituloDoCartao>Arrecadação</TituloDoCartao>
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        <Destaque rotulo="Arrecadado" valor={bolao.arrecadado} moeda detalhe={plural(bolao.pagantes, "pagante", "pagantes")} />
+        <Destaque
+          rotulo="Jogos"
+          valor={bolao.jogosCadastrados}
+          de={bolao.jogosQueCabem}
+          detalhe={jogosRestantes > 0 ? `cabem mais ${jogosRestantes}` : "sem espaço para mais"}
+        />
+      </div>
+      <dl className="divide-y divide-borda">
+        <Linha rotulo="Preço de cada jogo">{formatarMoeda(bolao.precoPorJogo)}</Linha>
+        <Linha rotulo="Sobra após os jogos">{formatarMoeda(bolao.sobra)}</Linha>
+        {bolao.valorDoPremio !== null && <Linha rotulo="Prêmio recebido" forte>{formatarMoeda(bolao.valorDoPremio)}</Linha>}
+      </dl>
+      {minha && bolao.aceitaJogos && (
+        <LinkBotao href={`/boloes/${id}/jogos`} className="mt-3 w-full">
+          Cadastrar jogos
+        </LinkBotao>
+      )}
+    </Cartao>
+  );
+  const pessoas = <Pessoas bolao={bolao} aoMudar={() => mutate()} />;
+
   return (
     <div className="flex flex-col gap-4">
       <SemAtualizar erro={error} tentarDeNovo={() => mutate()} />
@@ -67,59 +121,23 @@ export function ResumoDoBolao() {
 
       <PixDoBolao bolao={bolao} faltaPagar={!!minha && !minha.pagou} aoMudar={() => mutate()} />
 
-      <Cartao>
-        <TituloDoCartao
-          acao={
-            organiza ? (
-              <LinkBotao href={`/boloes/${id}/editar`} variante="fantasma" className="px-2 text-xs">
-                Editar
-              </LinkBotao>
-            ) : undefined
-          }
-        >
-          Dados do bolão
-        </TituloDoCartao>
-        <dl className="divide-y divide-borda">
-          <Linha rotulo="Loteria">{NOMES_DAS_LOTERIAS[bolao.loteria]}</Linha>
-          <Linha rotulo="Concurso" forte>
-            {bolao.concurso}
-          </Linha>
-          <Linha rotulo="Código">
-            <span className="font-mono">{formatarCodigo(bolao.codigo)}</span>
-          </Linha>
-          <Linha rotulo="Dezenas por jogo">{bolao.dezenasPorJogo}</Linha>
-          <Linha rotulo="Valor por pessoa">{formatarMoeda(bolao.valorPorPessoa)}</Linha>
-          <Linha rotulo="Prazo para pagar">{formatarDataHora(bolao.prazoParaPagamento)}</Linha>
-          <Linha rotulo="Prazo para jogos">{formatarDataHora(bolao.prazoParaJogos)}</Linha>
-        </dl>
-      </Cartao>
-
-      <Cartao>
-        <TituloDoCartao>Arrecadação</TituloDoCartao>
-        <div className="mb-3 grid grid-cols-2 gap-2">
-          <Destaque rotulo="Arrecadado" valor={bolao.arrecadado} moeda detalhe={plural(bolao.pagantes, "pagante", "pagantes")} />
-          <Destaque
-            rotulo="Jogos"
-            valor={bolao.jogosCadastrados}
-            de={bolao.jogosQueCabem}
-            detalhe={jogosRestantes > 0 ? `cabem mais ${jogosRestantes}` : "sem espaço para mais"}
-          />
-        </div>
-        <dl className="divide-y divide-borda">
-          <Linha rotulo="Preço de cada jogo">{formatarMoeda(bolao.precoPorJogo)}</Linha>
-          <Linha rotulo="Sobra após os jogos">{formatarMoeda(bolao.sobra)}</Linha>
-          {bolao.valorDoPremio !== null && <Linha rotulo="Prêmio recebido" forte>{formatarMoeda(bolao.valorDoPremio)}</Linha>}
-        </dl>
-        {minha && bolao.aceitaJogos && (
-          <LinkBotao href={`/boloes/${id}/jogos`} className="mt-3 w-full">
-            Cadastrar jogos
-          </LinkBotao>
-        )}
-      </Cartao>
-
-      <Bilhetes bolao={bolao} />
-      <Pessoas bolao={bolao} aoMudar={() => mutate()} />
-      {organiza && <Convidar bolao={bolao} />}
+      {/* Quem organiza vem aqui para cobrar e convidar; quem participa, para ver os dados e os bilhetes. */}
+      {organiza ? (
+        <>
+          <Convidar bolao={bolao} />
+          {pessoas}
+          {arrecadacao}
+          <Bilhetes bolao={bolao} />
+          {dados}
+        </>
+      ) : (
+        <>
+          {dados}
+          {arrecadacao}
+          <Bilhetes bolao={bolao} />
+          {pessoas}
+        </>
+      )}
       {euNoBolao && bolao.meuPapel !== "Dono" && <SaidaDoBolao bolao={bolao} membro={euNoBolao} souEu />}
       {bolao.possoExcluir && <ExcluirBolao bolao={bolao} />}
     </div>

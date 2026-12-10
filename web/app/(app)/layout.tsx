@@ -8,7 +8,7 @@ export default function LayoutDoApp({ children }: LayoutProps<"/">) {
       <Suspense fallback={<div className="h-[calc(3.75rem+env(safe-area-inset-top))] border-b border-borda" />}>
         <Cabecalho />
       </Suspense>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-5 pb-[calc(2.5rem+var(--rodape))]">
         <Suspense fallback={<Carregando />}>{children}</Suspense>
       </main>
     </>
