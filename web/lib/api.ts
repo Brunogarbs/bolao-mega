@@ -47,7 +47,7 @@ export async function api<T = unknown>(caminho: string, metodo: Metodo = "GET", 
   return json as T;
 }
 
-export function irParaLogin() {
+function irParaLogin() {
   const voltar = window.location.pathname + window.location.search;
   // Navegação completa de propósito: descarta o cache do SWR da sessão anterior.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

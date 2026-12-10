@@ -1,4 +1,4 @@
-export interface MensagemDeEmail {
+interface MensagemDeEmail {
   para: string;
   assunto: string;
   corpo: string;

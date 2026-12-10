@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Bolao.Api.Autenticacao;
 using Bolao.Api.Comum;
-using Bolao.Domain.Boloes;
 using Bolao.Domain.Comum;
 using Bolao.Domain.Conferencia;
 using Bolao.Domain.Loterias;

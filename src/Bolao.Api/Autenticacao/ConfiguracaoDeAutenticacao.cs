@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text;
-using Bolao.Api.Comum;
 using Bolao.Infra.Persistencia;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;

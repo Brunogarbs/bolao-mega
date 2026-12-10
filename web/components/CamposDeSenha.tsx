@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CampoDeSenha } from "./CampoDeSenha";
 
 /** Senha nova e a repetição. Quem envia só segue se `senhasConferem`, para ninguém se trancar por erro de digitação. */
-export interface SenhaNova {
+interface SenhaNova {
   senha: string;
   repetida: string;
 }

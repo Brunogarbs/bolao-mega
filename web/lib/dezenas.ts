@@ -1,7 +1,7 @@
 // Regras de seleção de dezenas no front (a validação definitiva é da Api).
 
-export const MENOR_DEZENA = 1;
-export const MAIOR_DEZENA = 60;
+const MENOR_DEZENA = 1;
+const MAIOR_DEZENA = 60;
 export const TODAS_AS_DEZENAS = Array.from({ length: MAIOR_DEZENA }, (_, i) => i + 1);
 
 /** Marca ou desmarca uma dezena, sem passar do limite. Devolve sempre em ordem crescente. */

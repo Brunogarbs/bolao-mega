@@ -25,7 +25,7 @@ function prazoParaEnviar(digitado: string, original?: string) {
   return deInputDataHora(digitado);
 }
 
-export interface DadosDoBolao {
+interface DadosDoBolao {
   nome: string;
   loteria: Loteria;
   concurso: number | null;

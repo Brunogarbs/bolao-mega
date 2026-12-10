@@ -12,8 +12,6 @@ public sealed record FaixasPremiadas(long Senas, long Quinas, long Quadras)
 {
     public static readonly FaixasPremiadas Nenhuma = new(0, 0, 0);
 
-    public bool Premiado => Senas > 0 || Quinas > 0 || Quadras > 0;
-
     public static FaixasPremiadas Calcular(int dezenasNoJogo, int acertos)
     {
         MegaSena.GarantirQuantidadeDeDezenasPorJogo(dezenasNoJogo);

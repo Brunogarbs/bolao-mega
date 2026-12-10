@@ -5,7 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 export const COOKIE_DA_SESSAO = "bolao_sessao";
 
 /** Endereço da Api .NET, só no servidor (variável API_URL). */
-export function urlDaApi(): string {
+function urlDaApi(): string {
   const url = process.env.API_URL;
   if (!url) throw new Error("API_URL não configurada (veja web/.env.example).");
   return url.replace(/\/$/, "");

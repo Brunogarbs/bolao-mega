@@ -45,7 +45,7 @@ export function LinkBotao({
   return <Link {...props} className={`${BASE_DO_BOTAO} ${VARIANTES[variante]} ${className}`} />;
 }
 
-export function Girando({ className = "size-4" }: { className?: string }) {
+function Girando({ className = "size-4" }: { className?: string }) {
   return <span aria-hidden className={`${className} inline-block animate-spin rounded-full border-2 border-current border-r-transparent`} />;
 }
 

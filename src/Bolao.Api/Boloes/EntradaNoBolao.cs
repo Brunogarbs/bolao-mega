@@ -1,5 +1,4 @@
 using Bolao.Domain.Boloes;
-using Bolao.Domain.Grupos;
 using Bolao.Domain.Participacoes;
 using Bolao.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;

@@ -22,13 +22,6 @@ public class FaixasPremiadasTests
     public void Calcula_senas_quinas_e_quadras(int dezenas, int acertos, long senas, long quinas, long quadras) =>
         Assert.Equal(new FaixasPremiadas(senas, quinas, quadras), FaixasPremiadas.Calcular(dezenas, acertos));
 
-    [Fact]
-    public void Premiado_so_com_alguma_faixa()
-    {
-        Assert.False(FaixasPremiadas.Calcular(6, 3).Premiado);
-        Assert.True(FaixasPremiadas.Calcular(6, 4).Premiado);
-    }
-
     [Theory]
     [InlineData(6, 7)]
     [InlineData(6, -1)]

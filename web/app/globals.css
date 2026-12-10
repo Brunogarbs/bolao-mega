@@ -326,17 +326,6 @@ select:not(.appearance-none) {
   animation: brilho 1.4s linear infinite;
 }
 
-/* Sublinhado que cresce no hover. */
-.link-animado {
-  background: linear-gradient(currentColor, currentColor) left bottom / 0% 1.5px no-repeat;
-  transition: background-size 0.25s ease;
-}
-
-.link-animado:hover,
-.link-animado[aria-current="page"] {
-  background-size: 100% 1.5px;
-}
-
 /* Troca de tema com círculo que se expande a partir do botão. */
 ::view-transition-old(root),
 ::view-transition-new(root) {

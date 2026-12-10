@@ -166,7 +166,7 @@ export interface MeuJogo {
   dezenas: number[];
 }
 
-export type SituacaoDaImportacao = "importado" | "outro_tamanho" | "repetido" | "nao_encontrado";
+type SituacaoDaImportacao = "importado" | "outro_tamanho" | "repetido" | "nao_encontrado";
 
 export interface ItemImportado {
   jogoId: string;
