@@ -5,15 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, entrar } from "@/lib/api";
 import { codigoDoConvite } from "@/lib/convite";
+import { destinoSeguro } from "@/lib/destino";
 import { useEnvio } from "@/lib/useEnvio";
 import { CampoDeSenha } from "@/components/CampoDeSenha";
 import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo } from "@/components/ui";
-
-/** Só aceita voltar para caminhos do próprio site. */
-function destinoSeguro(voltar: string | null) {
-  return voltar && voltar.startsWith("/") && !voltar.startsWith("//") ? voltar : "/";
-}
 
 export function FormularioDeEntrada() {
   const parametros = useSearchParams();

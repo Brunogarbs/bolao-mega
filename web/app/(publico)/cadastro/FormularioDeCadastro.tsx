@@ -38,7 +38,7 @@ export function FormularioDeCadastro() {
       <div className="flex flex-col gap-4">
         <h1 className="text-lg font-semibold">Confira seu e-mail</h1>
         <p className="text-sm text-suave">
-          Enviamos um link de confirmação para <strong className="text-texto">{dados.email}</strong>. Depois de confirmar, é só entrar.
+          Enviamos um link de confirmação para <strong className="text-texto">{dados.email}</strong>. Abra o link e digite sua senha para entrar.
         </p>
         <ReenviarConfirmacao email={dados.email} convite={convite} />
         <Link href={entrar} className="inline-flex min-h-11 items-center text-sm font-semibold text-marca-700 dark:text-marca-200">

@@ -41,7 +41,7 @@ public static class ConfiguracaoDeAutenticacao
                     NameClaimType = JwtRegisteredClaimNames.UniqueName,
                     ClockSkew = TimeSpan.FromMinutes(1),
                 };
-                options.Events = new JwtBearerEvents { OnTokenValidated = RecusarContaExcluidaAsync };
+                options.Events = new JwtBearerEvents { OnTokenValidated = RecusarSessaoEncerradaAsync };
             });
 
         // Tudo exige login, a não ser que a rota diga AllowAnonymous.
@@ -77,12 +77,17 @@ public static class ConfiguracaoDeAutenticacao
         return services;
     }
 
-    /// <summary>O token vale por dias; sem isto, quem excluiu a conta continuaria entrando até ele vencer.</summary>
-    private static async Task RecusarContaExcluidaAsync(TokenValidatedContext contexto)
+    /// <summary>
+    /// O token vale por dias; sem isto, quem excluiu a conta, ou alguém com a sessão roubada depois de a senha ser
+    /// trocada, continuaria entrando até ele vencer.
+    /// </summary>
+    private static async Task RecusarSessaoEncerradaAsync(TokenValidatedContext contexto)
     {
         var db = contexto.HttpContext.RequestServices.GetRequiredService<BolaoDbContext>();
         var usuarioId = contexto.Principal!.UsuarioId();
-        if (!await db.Users.AnyAsync(u => u.Id == usuarioId && u.ExcluidaEm == null, contexto.HttpContext.RequestAborted))
-            contexto.Fail("Conta inexistente ou excluída.");
+        var conta = await db.Users.Where(u => u.Id == usuarioId && u.ExcluidaEm == null)
+            .Select(u => new { u.SecurityStamp }).SingleOrDefaultAsync(contexto.HttpContext.RequestAborted);
+        if (conta is null || contexto.Principal!.FindFirstValue(GeradorDeToken.Versao) != GeradorDeToken.VersaoDe(conta.SecurityStamp))
+            contexto.Fail("Conta inexistente ou excluída, ou sessão anterior à troca da senha.");
     }
 }

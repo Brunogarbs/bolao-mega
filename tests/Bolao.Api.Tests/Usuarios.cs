@@ -38,8 +38,8 @@ public static partial class Usuarios
         Assert.Equal(HttpStatusCode.Created, registro.StatusCode);
 
         var (usuarioId, token) = LerLink(api.Emails.Para(email).Last().Corpo);
-        var confirmacao = await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token });
-        Assert.Equal(HttpStatusCode.NoContent, confirmacao.StatusCode);
+        var confirmacao = await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token, senha = SenhaPadrao });
+        Assert.Equal(HttpStatusCode.OK, confirmacao.StatusCode);
 
         var login_ = await http.PostAsJsonAsync("/auth/login", new { login, senha = SenhaPadrao });
         Assert.Equal(HttpStatusCode.OK, login_.StatusCode);

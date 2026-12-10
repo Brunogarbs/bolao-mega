@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Bolao.Infra.Identidade;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -9,6 +11,13 @@ public sealed record TokenGerado(string Token, DateTimeOffset ExpiraEm);
 
 public sealed class GeradorDeToken(IOptions<OpcoesJwt> opcoes)
 {
+    /// <summary>Claim que amarra o token à senha atual: trocar a senha muda o SecurityStamp e derruba os tokens anteriores.</summary>
+    public const string Versao = "versao";
+
+    /// <summary>O SecurityStamp gera os links de e-mail, então só vai no token um resumo dele.</summary>
+    public static string VersaoDe(string? securityStamp) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(securityStamp ?? "")), 0, 16);
+
     private readonly JsonWebTokenHandler _handler = new();
 
     public TokenGerado Gerar(Usuario usuario)
@@ -32,6 +41,7 @@ public sealed class GeradorDeToken(IOptions<OpcoesJwt> opcoes)
                 [JwtRegisteredClaimNames.UniqueName] = usuario.UserName!,
                 [JwtRegisteredClaimNames.Email] = usuario.Email!,
                 [JwtRegisteredClaimNames.Name] = usuario.Nome,
+                [Versao] = VersaoDe(usuario.SecurityStamp),
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString(),
             },
             SigningCredentials = new SigningCredentials(jwt.ChaveDeAssinatura(), SecurityAlgorithms.HmacSha256),

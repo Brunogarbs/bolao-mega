@@ -17,7 +17,7 @@ Content-Type: application/json
 POST {{base}}/auth/confirm-email
 Content-Type: application/json
 
-{ "usuarioId": "00000000-0000-0000-0000-000000000000", "token": "token-do-link" }
+{ "usuarioId": "00000000-0000-0000-0000-000000000000", "token": "token-do-link", "senha": "senha-forte-123" }
 
 ### Login (usuário ou e-mail)
 POST {{base}}/auth/login

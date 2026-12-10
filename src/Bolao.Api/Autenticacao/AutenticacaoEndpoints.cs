@@ -11,7 +11,9 @@ public static class AutenticacaoEndpoints
 {
     public sealed record RegistrarRequest(string? Nome, string? Usuario, string? Email, string? Senha, string? Convite);
     public sealed record LoginRequest(string? Login, string? Senha);
-    public sealed record ConfirmarEmailRequest(Guid UsuarioId, string? Token);
+    public sealed record ConfirmarEmailRequest(Guid UsuarioId, string? Token, string? Senha);
+    /// <param name="Usuario">Para o site já entrar com a senha que a pessoa acabou de digitar.</param>
+    public sealed record EmailConfirmadoResponse(string Usuario);
     public sealed record EmailRequest(string? Email);
     public sealed record ReenviarConfirmacaoRequest(string? Email, string? Convite);
     public sealed record RedefinirSenhaRequest(Guid UsuarioId, string? Token, string? NovaSenha);
@@ -103,18 +105,33 @@ public static class AutenticacaoEndpoints
         return Results.Ok(new LoginResponse(token.Token, token.ExpiraEm, ParaResponse(usuario)));
     }
 
+    /// <summary>
+    /// Além do link, pede a senha: só ela prova que quem recebeu o e-mail é quem fez o cadastro. Sem isso, um clique
+    /// distraído ativaria uma conta criada por outra pessoa, que continuaria sabendo a senha. Idempotente.
+    /// </summary>
     private static async Task<IResult> ConfirmarEmail(ConfirmarEmailRequest req, UserManager<Usuario> usuarios)
     {
+        var validacao = new Validacao().Texto("senha", req.Senha, 128);
+        if (!validacao.Valida)
+            return validacao.Resultado();
+
         var usuario = await usuarios.FindByIdAsync(req.UsuarioId.ToString());
         var token = EmailsDeConta.Decodificar(req.Token);
-        if (usuario is null || token is null)
+        // O link antes da senha: sem ele, esta rota não serve para testar senhas.
+        if (usuario is null || token is null || !await usuarios.VerifyUserTokenAsync(
+                usuario, usuarios.Options.Tokens.EmailConfirmationTokenProvider, UserManager<Usuario>.ConfirmEmailTokenPurpose, token))
             return TokenInvalido();
 
-        if (usuario.EmailConfirmed)
-            return Results.NoContent();
+        if (await usuarios.IsLockedOutAsync(usuario))
+            return Problemas.Erro(StatusCodes.Status423Locked, "conta_bloqueada", "Muitas tentativas. Tente de novo em alguns minutos.");
+        if (!await usuarios.CheckPasswordAsync(usuario, req.Senha!))
+        {
+            await usuarios.AccessFailedAsync(usuario);
+            return validacao.Erro("senha", "Senha incorreta. Se não lembra dela ou não foi você quem criou a conta, use “Esqueci a senha”.").Resultado();
+        }
 
         var confirmacao = await usuarios.ConfirmEmailAsync(usuario, token);
-        return confirmacao.Succeeded ? Results.NoContent() : TokenInvalido();
+        return confirmacao.Succeeded ? Results.Ok(new EmailConfirmadoResponse(usuario.UserName!)) : TokenInvalido();
     }
 
     /// <summary>Sempre 202, exista ou não a conta (não revela e-mails cadastrados).</summary>
@@ -130,12 +147,15 @@ public static class AutenticacaoEndpoints
         return Results.Accepted();
     }
 
-    /// <summary>Sempre 202, exista ou não a conta (não revela e-mails cadastrados).</summary>
+    /// <summary>
+    /// Sempre 202, exista ou não a conta (não revela e-mails cadastrados). Vale também sem e-mail confirmado: é como o
+    /// dono do endereço assume uma conta que outra pessoa criou com ele.
+    /// </summary>
     private static async Task<IResult> EsqueciASenha(
         EmailRequest req, UserManager<Usuario> usuarios, EmailsDeConta emails, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(req.Email)
-            && await usuarios.FindByEmailAsync(req.Email.Trim()) is { EmailConfirmed: true } usuario)
+            && await usuarios.FindByEmailAsync(req.Email.Trim()) is { ExcluidaEm: null } usuario)
         {
             await emails.EnviarRedefinicaoDeSenhaAsync(usuario, ct);
         }
@@ -162,8 +182,11 @@ public static class AutenticacaoEndpoints
                 : ErrosDoIdentity(redefinicao);
         }
 
+        // O link chegou pelo e-mail: ele está confirmado, e só quem o recebeu sabe a senha nova.
+        usuario.EmailConfirmed = true;
         await usuarios.ResetAccessFailedCountAsync(usuario);
         await usuarios.SetLockoutEndDateAsync(usuario, null);
+        await usuarios.UpdateAsync(usuario);
         return Results.NoContent();
     }
 

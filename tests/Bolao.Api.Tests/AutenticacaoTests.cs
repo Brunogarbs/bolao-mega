@@ -181,7 +181,7 @@ public class AutenticacaoTests(ApiFixture api)
         await (await Usuarios.RegistrarAsync(http, "Teste", login, email)).Json(HttpStatusCode.Created);
         var (usuarioId, _) = Usuarios.LerLink(api.Emails.Para(email).Last().Corpo);
 
-        var resposta = await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token = "dG9rZW4tZmFsc28" });
+        var resposta = await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token = "dG9rZW4tZmFsc28", senha = Usuarios.SenhaPadrao });
 
         Assert.Equal("token_invalido", await resposta.Codigo(HttpStatusCode.BadRequest));
     }
@@ -222,7 +222,74 @@ public class AutenticacaoTests(ApiFixture api)
 
         Assert.Equal(2, api.Emails.Para(email).Count);
         var (usuarioId, token) = Usuarios.LerLink(api.Emails.Para(email).Last().Corpo);
-        await (await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token })).Json(HttpStatusCode.NoContent);
+        await (await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token, senha = Usuarios.SenhaPadrao })).Json(HttpStatusCode.OK);
         Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao })).StatusCode);
+    }
+
+    private static async Task<(Guid UsuarioId, string Token)> PedirNovaSenhaAsync(ApiFixture api, HttpClient http, string email)
+    {
+        await (await http.PostAsJsonAsync("/auth/forgot-password", new { email })).Json(HttpStatusCode.Accepted);
+        var mensagem = api.Emails.Para(email).Last();
+        Assert.Contains("/redefinir-senha?", mensagem.Corpo);
+        return Usuarios.LerLink(mensagem.Corpo);
+    }
+
+    [Fact]
+    public async Task Trocar_a_senha_derruba_as_sessoes_abertas()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+        var http = api.NovoCliente();
+        Assert.Equal(HttpStatusCode.OK, (await usuario.Http.GetAsync("/me")).StatusCode);
+
+        var (usuarioId, token) = await PedirNovaSenhaAsync(api, http, usuario.Email);
+        Assert.Equal(HttpStatusCode.OK, (await usuario.Http.GetAsync("/me")).StatusCode); // só pedir não derruba ninguém
+        await (await http.PostAsJsonAsync("/auth/reset-password", new { usuarioId, token, novaSenha = "nova-senha-456" })).Json(HttpStatusCode.NoContent);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.Http.GetAsync("/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await usuario.Http.GetAsync("/pools")).StatusCode);
+        var login = await (await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = "nova-senha-456" })).Json(HttpStatusCode.OK);
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("token").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Quem_cadastra_o_email_de_outra_pessoa_nao_fica_com_a_conta()
+    {
+        // O golpista cadastra o e-mail da vítima com uma senha dele.
+        var golpista = api.NovoCliente();
+        var vitima = api.NovoCliente();
+        var login = NovoLogin();
+        var email = login + "@exemplo.com";
+        await (await Usuarios.RegistrarAsync(golpista, "Golpista", login, email)).Json(HttpStatusCode.Created);
+        var (usuarioId, token) = Usuarios.LerLink(api.Emails.Para(email).Last().Corpo);
+
+        // A vítima abre o link, mas não sabe a senha: a conta não é ativada.
+        Assert.True((await (await vitima.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token })).Json(HttpStatusCode.BadRequest))
+            .GetProperty("errors").TryGetProperty("senha", out _));
+        Assert.True((await (await vitima.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token, senha = "nao-sei-123" })).Json(HttpStatusCode.BadRequest))
+            .GetProperty("errors").TryGetProperty("senha", out _));
+        Assert.Equal("email_nao_confirmado",
+            await (await golpista.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao })).Codigo(HttpStatusCode.Forbidden));
+
+        // Com "Esqueci a senha" ela assume a conta, já confirmada, e o golpista fica de fora.
+        (usuarioId, token) = await PedirNovaSenhaAsync(api, vitima, email);
+        await (await vitima.PostAsJsonAsync("/auth/reset-password", new { usuarioId, token, novaSenha = "senha-da-vitima-1" })).Json(HttpStatusCode.NoContent);
+        Assert.Equal(HttpStatusCode.OK, (await vitima.PostAsJsonAsync("/auth/login", new { login, senha = "senha-da-vitima-1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await golpista.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Confirmar_o_email_devolve_o_usuario_e_pode_repetir()
+    {
+        var http = api.NovoCliente();
+        var login = NovoLogin();
+        await (await Usuarios.RegistrarAsync(http, "Teste", login, login + "@exemplo.com")).Json(HttpStatusCode.Created);
+        var (usuarioId, token) = Usuarios.LerLink(api.Emails.Para(login + "@exemplo.com").Last().Corpo);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var corpo = await (await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token, senha = Usuarios.SenhaPadrao })).Json(HttpStatusCode.OK);
+            Assert.Equal(login, corpo.GetProperty("usuario").GetString());
+        }
     }
 }
