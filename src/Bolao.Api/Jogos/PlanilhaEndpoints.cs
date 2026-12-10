@@ -64,10 +64,8 @@ public static class PlanilhaEndpoints
         if (arquivo.Length > TamanhoMaximo)
             return ArquivoInvalido("O arquivo deve ter no máximo 2 MB.");
         var agora = relogio.GetUtcNow();
-        if (!bolao.AceitaJogos(agora))
-            return JogosEndpoints.JogoInvalido([ErroDeJogo.PrazoEncerrado]);
-        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
-            return sorteado;
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } travado)
+            return travado;
 
         var participantes = await ParticipantesAsync(db, id, ct);
         var permitidos = QuemPodeReceber(participantes, acessoAoBolao, usuarioId);
@@ -157,10 +155,8 @@ public static class PlanilhaEndpoints
             return new Validacao().Erro("jogos", "Todo jogo precisa das dezenas.").Resultado();
 
         var agora = relogio.GetUtcNow();
-        if (!bolao.AceitaJogos(agora))
-            return JogosEndpoints.JogoInvalido([ErroDeJogo.PrazoEncerrado]);
-        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
-            return sorteado;
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } travado)
+            return travado;
 
         var participantes = await ParticipantesAsync(db, id, ct);
         var permitidos = QuemPodeReceber(participantes, acessoAoBolao, usuarioId).Select(p => p.ParticipacaoId).ToHashSet();

@@ -2,6 +2,7 @@
 
 import { useId, useRef, type ReactNode } from "react";
 import type { ErroDaApi } from "@/lib/erros";
+import { Dialogo } from "./Dialogo";
 import { Aviso, Botao } from "./ui";
 
 /** Botão que pede confirmação em um diálogo antes de agir. `aoConfirmar` devolve true quando deu certo, e o diálogo fecha. */
@@ -44,14 +45,7 @@ export function Confirmacao({
       <Botao variante="fantasma" className={className} aria-label={rotuloAcessivel} onClick={abrir}>
         {rotulo}
       </Botao>
-      <dialog
-        ref={dialogo}
-        aria-labelledby={idDoTitulo}
-        onCancel={(e) => {
-          if (carregando) e.preventDefault();
-        }}
-        className="dialogo m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-borda bg-superficie p-5 text-texto shadow-2xl"
-      >
+      <Dialogo ref={dialogo} idDoTitulo={idDoTitulo} travado={carregando}>
         <h2 id={idDoTitulo} className="text-lg font-bold break-words">
           {titulo}
         </h2>
@@ -72,7 +66,7 @@ export function Confirmacao({
             {acao}
           </Botao>
         </div>
-      </dialog>
+      </Dialogo>
     </>
   );
 }

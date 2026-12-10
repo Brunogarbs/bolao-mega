@@ -71,14 +71,11 @@ public static class JogosEndpoints
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
         var agora = relogio.GetUtcNow();
-        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
-            return sorteado;
-        var chaves = await ChavesDoBolaoAsync(db, id, excetoJogoId: null, ct);
-        var validacao = ValidadorDeJogo.Validar(req.Dezenas, bolao.DezenasPorJogo, bolao.PrazoParaJogos, agora, chaves);
-        if (!validacao.Valido)
-            return JogoInvalido(validacao.Erros);
+        var (jogosNoBolao, recusa) = await ValidarAsync(db, bolao, req.Dezenas, excetoJogoId: null, agora, ct);
+        if (recusa is not null)
+            return recusa;
 
-        BolaoDoGrupo.GarantirQueJogosCabem(chaves.Count, 1);
+        BolaoDoGrupo.GarantirQueJogosCabem(jogosNoBolao, 1);
 
         var jogo = new Jogo(id, participacaoId.Value, await ProximoNumeroAsync(db, id, ct), req.Dezenas, bolao.DezenasPorJogo, agora);
         db.Jogos.Add(jogo);
@@ -105,12 +102,9 @@ public static class JogosEndpoints
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
         var agora = relogio.GetUtcNow();
-        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
-            return sorteado;
-        var chaves = await ChavesDoBolaoAsync(db, id, excetoJogoId: jogoId, ct);
-        var validacao = ValidadorDeJogo.Validar(req.Dezenas, bolao.DezenasPorJogo, bolao.PrazoParaJogos, agora, chaves);
-        if (!validacao.Valido)
-            return JogoInvalido(validacao.Erros);
+        var (_, recusa) = await ValidarAsync(db, bolao, req.Dezenas, excetoJogoId: jogoId, agora, ct);
+        if (recusa is not null)
+            return recusa;
 
         jogo.AlterarDezenas(req.Dezenas, bolao.DezenasPorJogo, agora);
         await db.SaveChangesAsync(ct);
@@ -131,10 +125,8 @@ public static class JogosEndpoints
         if (!acessoAoBolao.PodeOrganizar && !await EhAutorAsync(db, jogo, usuarioId, ct))
             return Problemas.SemPermissao("Só o autor do jogo ou um organizador pode removê-lo.");
         var agora = relogio.GetUtcNow();
-        if (!acessoAoBolao.Bolao.AceitaJogos(agora))
-            return JogoInvalido([ErroDeJogo.PrazoEncerrado]);
-        if (await ResultadoDoBolao.TravaDosJogosAsync(db, acessoAoBolao.Bolao, agora, ct) is { } sorteado)
-            return sorteado;
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, acessoAoBolao.Bolao, agora, ct) is { } travado)
+            return travado;
 
         db.Jogos.Remove(jogo);
         await db.SaveChangesAsync(ct);
@@ -165,10 +157,8 @@ public static class JogosEndpoints
             return Problemas.Regra("participacao_necessaria", "Entre no bolão antes de importar jogos.");
 
         var agora = relogio.GetUtcNow();
-        if (!bolao.AceitaJogos(agora))
-            return JogoInvalido([ErroDeJogo.PrazoEncerrado]);
-        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } sorteado)
-            return sorteado;
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } travado)
+            return travado;
 
         var distintos = ids.Distinct().ToArray();
         var origens = await db.Jogos.AsNoTracking()
@@ -242,6 +232,17 @@ public static class JogosEndpoints
 
     private static Task<bool> EhAutorAsync(BolaoDbContext db, Jogo jogo, Guid usuarioId, CancellationToken ct) =>
         db.Participacoes.AnyAsync(p => p.Id == jogo.ParticipacaoId && p.UsuarioId == usuarioId, ct);
+
+    /// <summary>Trava dos jogos e regras das dezenas. Devolve quantos outros jogos o bolão tem ou a resposta de recusa.</summary>
+    private static async Task<(int OutrosJogos, IResult? Recusa)> ValidarAsync(
+        BolaoDbContext db, BolaoDoGrupo bolao, int[] dezenas, Guid? excetoJogoId, DateTimeOffset agora, CancellationToken ct)
+    {
+        if (await ResultadoDoBolao.TravaDosJogosAsync(db, bolao, agora, ct) is { } travado)
+            return (0, travado);
+        var chaves = await ChavesDoBolaoAsync(db, bolao.Id, excetoJogoId, ct);
+        var validacao = ValidadorDeJogo.Validar(dezenas, bolao.DezenasPorJogo, bolao.PrazoParaJogos, agora, chaves);
+        return (chaves.Count, validacao.Valido ? null : JogoInvalido(validacao.Erros));
+    }
 
     internal static async Task<HashSet<string>> ChavesDoBolaoAsync(BolaoDbContext db, Guid bolaoId, Guid? excetoJogoId, CancellationToken ct) =>
         (await db.Jogos.Where(j => j.BolaoId == bolaoId && j.Id != excetoJogoId).Select(j => j.Chave).ToListAsync(ct)).ToHashSet();

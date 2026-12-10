@@ -29,7 +29,7 @@ Content-Type: application/json
 GET {{base}}/me
 Authorization: Bearer {{token}}
 
-### Criar bolão (preço da aposta simples vem da configuração se omitido)
+### Criar bolão
 POST {{base}}/pools
 Authorization: Bearer {{token}}
 Content-Type: application/json

@@ -6,6 +6,9 @@ namespace Bolao.Api.Comum;
 
 public static partial class CodigoDeConvite
 {
+    /// <summary>Vale para o link e para o convite por e-mail.</summary>
+    public const int ValidadeEmDias = 7;
+
     [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$")]
     private static partial Regex Formato();
 

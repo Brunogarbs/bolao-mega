@@ -125,10 +125,9 @@ public static class BoloesEndpoints
     private static async Task<IResult> Editar(
         Guid id, DadosDoBolaoRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
     {
-        if (await acesso.BolaoAsync(id, principal.UsuarioId(), ct, rastrear: true) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, principal.UsuarioId(), ct, rastrear: true);
+        if (acessoAoBolao is null)
+            return recusa!;
         var validacao = Validar(req);
         if (!validacao.Valida)
             return validacao.Resultado();
@@ -258,10 +257,9 @@ public static class BoloesEndpoints
         Guid id, Guid participacaoId, MarcarPagamentoRequest req, ClaimsPrincipal principal,
         BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
     {
-        if (await acesso.BolaoAsync(id, principal.UsuarioId(), ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, principal.UsuarioId(), ct);
+        if (acessoAoBolao is null)
+            return recusa!;
         if (req.Pago is null)
             return new Validacao().Erro("pago", "Obrigatório.").Resultado();
 
@@ -282,10 +280,9 @@ public static class BoloesEndpoints
         Guid id, InformarPremioRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
         TimeProvider relogio, CancellationToken ct)
     {
-        if (await acesso.BolaoAsync(id, principal.UsuarioId(), ct, rastrear: true) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, principal.UsuarioId(), ct, rastrear: true);
+        if (acessoAoBolao is null)
+            return recusa!;
         if (req.Valor is null)
             return new Validacao().Erro("valor", "Obrigatório.").Resultado();
 
@@ -325,10 +322,9 @@ public static class BoloesEndpoints
         Guid id, Guid participacaoId, MarcarRecebimentoRequest req, ClaimsPrincipal principal,
         BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
     {
-        if (await acesso.BolaoAsync(id, principal.UsuarioId(), ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, principal.UsuarioId(), ct);
+        if (acessoAoBolao is null)
+            return recusa!;
         if (acessoAoBolao.Bolao.ValorDoPremio is null)
             return Problemas.Conflito("premio_nao_informado", "Informe o valor do prêmio antes de registrar recebimentos.");
         if (req.Recebeu is null)

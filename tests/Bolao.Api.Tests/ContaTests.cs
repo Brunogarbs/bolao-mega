@@ -104,4 +104,16 @@ public class ContaTests(ApiFixture api)
         await Tentar("198.51.100.2", "errado");
         Assert.Equal(HttpStatusCode.TooManyRequests, await Tentar("198.51.100.3", "errado"));
     }
+
+    [Fact]
+    public async Task Dez_senhas_erradas_ao_excluir_bloqueiam_ate_a_senha_certa()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+
+        for (var i = 0; i < 10; i++)
+            Assert.True((await (await ExcluirAsync(usuario, "senha-errada-1")).Json(HttpStatusCode.BadRequest)).GetProperty("errors").TryGetProperty("senha", out _));
+
+        Assert.Equal("conta_bloqueada", await (await ExcluirAsync(usuario)).Codigo(HttpStatusCode.Locked));
+        await (await usuario.Http.GetAsync("/me")).Json(HttpStatusCode.OK);
+    }
 }

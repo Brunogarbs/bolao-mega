@@ -16,8 +16,6 @@ public static class PessoasEndpoints
     public sealed record ConviteResponse(string Codigo, string Link, DateTimeOffset ExpiraEm);
     public sealed record ConviteAceitoResponse(Guid BolaoId, string Nome);
 
-    private const int ValidadeDoConviteEmDias = 7;
-
     public static void MapPessoas(this IEndpointRouteBuilder app)
     {
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Pessoas");
@@ -33,14 +31,13 @@ public static class PessoasEndpoints
         TimeProvider relogio, IOptions<OpcoesDoApp> app, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
+        if (acessoAoBolao is null)
+            return recusa!;
 
         var agora = relogio.GetUtcNow();
         var codigo = CodigoDeConvite.Gerar();
-        var convite = new Convite(acessoAoBolao.Bolao.GrupoId, codigo, usuarioId, agora, agora.AddDays(ValidadeDoConviteEmDias));
+        var convite = new Convite(acessoAoBolao.Bolao.GrupoId, codigo, usuarioId, agora, agora.AddDays(CodigoDeConvite.ValidadeEmDias));
         db.Convites.Add(convite);
         await db.SaveChangesAsync(ct);
 

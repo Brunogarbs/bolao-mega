@@ -32,13 +32,8 @@ public static class ContaEndpoints
         var usuario = await usuarios.FindByIdAsync(principal.UsuarioId().ToString());
         if (usuario is null)
             return Results.Unauthorized();
-        if (await usuarios.IsLockedOutAsync(usuario))
-            return Problemas.Erro(StatusCodes.Status423Locked, "conta_bloqueada", "Muitas tentativas. Tente de novo em alguns minutos.");
-        if (!await usuarios.CheckPasswordAsync(usuario, req.Senha!))
-        {
-            await usuarios.AccessFailedAsync(usuario);
-            return new Validacao().Erro("senha", "Senha incorreta.").Resultado();
-        }
+        if (await SenhaDaConta.ConferirAsync(usuarios, usuario, req.Senha!) is { } recusa)
+            return recusa;
 
         // Ninguém entra nos bolões da pessoa entre a checagem e a exclusão. Em ordem, para duas travas não se cruzarem.
         await using var transacao = await db.Database.BeginTransactionAsync(ct);

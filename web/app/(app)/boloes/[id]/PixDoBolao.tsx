@@ -41,17 +41,15 @@ export function PixDoBolao({ bolao, faltaPagar, aoMudar }: { bolao: Bolao; falta
       <CartaoRecolhivel titulo="Pix para receber" abrir="Ver" abertoNoInicio={salvou}>
         {editando ? (
           <FormularioDoPix bolao={bolao} pix={pix} aoSalvar={depoisDeMudar} cancelar={() => setEditando(false)} />
-        ) : pix ? (
-          <div className="flex flex-col gap-3">
-            <Pagamento pix={pix} />
-            <Botao variante="fantasma" onClick={() => setEditando(true)}>
-              Trocar chave
-            </Botao>
-          </div>
-        ) : error ? (
-          <Aviso tom="erro">{error.message}</Aviso>
         ) : (
-          <div className="esqueleto h-24 rounded-xl" />
+          <div className="flex flex-col gap-3">
+            <Pagamento pix={pix} erro={error} />
+            {pix && (
+              <Botao variante="fantasma" onClick={() => setEditando(true)}>
+                Trocar chave
+              </Botao>
+            )}
+          </div>
         )}
       </CartaoRecolhivel>
     );
@@ -79,18 +77,17 @@ export function PixDoBolao({ bolao, faltaPagar, aoMudar }: { bolao: Bolao; falta
             Informar chave Pix
           </Botao>
         </div>
-      ) : pix ? (
-        <Pagamento pix={pix} />
-      ) : error ? (
-        <Aviso tom="erro">{error.message}</Aviso>
       ) : (
-        <div className="esqueleto h-24 rounded-xl" />
+        <Pagamento pix={pix} erro={error} />
       )}
     </Cartao>
   );
 }
 
-function Pagamento({ pix }: { pix: Pix }) {
+/** Dados para pagar ou, enquanto não chegam, o erro ou o carregamento. */
+function Pagamento({ pix, erro }: { pix?: Pix; erro?: Error }) {
+  if (!pix) return erro ? <Aviso tom="erro">{erro.message}</Aviso> : <div className="esqueleto h-24 rounded-xl" />;
+
   return (
     <div className="flex flex-col gap-3">
       <dl className="text-sm">

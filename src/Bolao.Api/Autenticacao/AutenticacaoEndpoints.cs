@@ -131,13 +131,9 @@ public static class AutenticacaoEndpoints
                 usuario, usuarios.Options.Tokens.EmailConfirmationTokenProvider, UserManager<Usuario>.ConfirmEmailTokenPurpose, token))
             return TokenInvalido();
 
-        if (await usuarios.IsLockedOutAsync(usuario))
-            return Problemas.Erro(StatusCodes.Status423Locked, "conta_bloqueada", "Muitas tentativas. Tente de novo em alguns minutos.");
-        if (!await usuarios.CheckPasswordAsync(usuario, req.Senha!))
-        {
-            await usuarios.AccessFailedAsync(usuario);
-            return validacao.Erro("senha", "Senha incorreta. Se não lembra dela ou não foi você quem criou a conta, use “Esqueci a senha”.").Resultado();
-        }
+        if (await SenhaDaConta.ConferirAsync(usuarios, usuario, req.Senha!,
+                "Senha incorreta. Se não lembra dela ou não foi você quem criou a conta, use “Esqueci a senha”.") is { } recusa)
+            return recusa;
 
         var confirmacao = await usuarios.ConfirmEmailAsync(usuario, token);
         return confirmacao.Succeeded ? Results.Ok(new EmailConfirmadoResponse(usuario.UserName!)) : TokenInvalido();

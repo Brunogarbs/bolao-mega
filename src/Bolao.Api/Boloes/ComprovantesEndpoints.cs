@@ -45,10 +45,9 @@ public static class ComprovantesEndpoints
         Guid id, IFormFile? arquivo, [FromForm] Guid? chaveDeEnvio, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
+        if (acessoAoBolao is null)
+            return recusa!;
         if (arquivo is null || arquivo.Length == 0)
             return new Validacao().Erro("arquivo", "Escolha uma foto ou um PDF.").Resultado();
         if (arquivo.Length > Comprovante.TamanhoMaximoEmBytes)
@@ -105,10 +104,9 @@ public static class ComprovantesEndpoints
         Guid id, Guid comprovanteId, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
+        if (acessoAoBolao is null)
+            return recusa!;
         if (await db.Comprovantes.SingleOrDefaultAsync(c => c.Id == comprovanteId && c.BolaoId == id, ct) is not { } comprovante)
             return NaoEncontrado();
         if (!comprovante.PodeSerExcluidoPor(usuarioId, acessoAoBolao.Bolao.CriadoPorId))

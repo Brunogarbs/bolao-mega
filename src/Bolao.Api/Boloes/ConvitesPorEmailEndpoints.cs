@@ -23,7 +23,6 @@ public static partial class ConvitesPorEmailEndpoints
         string Codigo, Guid BolaoId, string Bolao, Loteria Loteria, int Concurso, decimal ValorPorPessoa,
         string ConvidadoPor, DateTimeOffset ExpiraEm);
 
-    private const int ValidadeEmDias = 7;
 
     /// <summary>Os e-mails saem todos da mesma conta, que tem limite diário no provedor e reputação a zelar.</summary>
     public const int MaximoPorDia = 50;
@@ -50,10 +49,9 @@ public static partial class ConvitesPorEmailEndpoints
         IntervaloEntreEmails intervalo, IEnviadorDeEmail enviador, TimeProvider relogio, IOptions<OpcoesDoApp> app, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
+        if (acessoAoBolao is null)
+            return recusa!;
 
         var validacao = new Validacao().Texto("destinatario", req.Destinatario, 254);
         if (!validacao.Valida)
@@ -85,7 +83,7 @@ public static partial class ConvitesPorEmailEndpoints
         if (!intervalo.Reservar(id, "convite:" + para.ToUpperInvariant()))
             return Problemas.Erro(StatusCodes.Status429TooManyRequests, "convite_recente", "Você acabou de convidar essa pessoa. Espere um minuto para mandar de novo.");
 
-        var convite = Convite.PorEmail(bolao.GrupoId, CodigoDeConvite.Gerar(), usuarioId, convidado?.Id, agora, agora.AddDays(ValidadeEmDias));
+        var convite = Convite.PorEmail(bolao.GrupoId, CodigoDeConvite.Gerar(), usuarioId, convidado?.Id, agora, agora.AddDays(CodigoDeConvite.ValidadeEmDias));
         db.Convites.Add(convite);
         await db.SaveChangesAsync(ct);
 
@@ -107,7 +105,7 @@ public static partial class ConvitesPorEmailEndpoints
             Pedido: $"{quem} chamou você para {qual}, da {loteria} (concurso {bolao.Concurso}), com R$ {valor} por pessoa. Se ainda não tem conta, dá para criar na hora.",
             Botao: "Ver o convite",
             Link: link,
-            Validade: $"O convite vale por {ValidadeEmDias} dias.",
+            Validade: $"O convite vale por {CodigoDeConvite.ValidadeEmDias} dias.",
             Ressalva: "Se você não conhece quem convidou, ignore este e-mail.").Montar();
     }
 

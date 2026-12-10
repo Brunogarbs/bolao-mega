@@ -34,6 +34,17 @@ public sealed class Acesso(BolaoDbContext db)
         return papel is null ? null : new BolaoComPapel(bolao, papel.Value);
     }
 
+    /// <summary>O bolão para quem organiza (dono ou admin) ou, no lugar dele, a resposta de recusa.</summary>
+    /// <param name="rastrear">true quando o bolão vai ser alterado e salvo.</param>
+    public async Task<(BolaoComPapel? Bolao, IResult? Recusa)> ParaOrganizarAsync(
+        Guid bolaoId, Guid usuarioId, CancellationToken ct, bool rastrear = false)
+    {
+        var bolao = await BolaoAsync(bolaoId, usuarioId, ct, rastrear);
+        if (bolao is null)
+            return (null, BolaoNaoEncontrado());
+        return bolao.PodeOrganizar ? (bolao, null) : (null, SomenteOrganizador());
+    }
+
     public static IResult BolaoNaoEncontrado() => Problemas.NaoEncontrado("Bolão não encontrado.");
 
     public static IResult SomenteOrganizador() => Problemas.SemPermissao("Somente o dono ou um admin do bolão pode fazer isso.");

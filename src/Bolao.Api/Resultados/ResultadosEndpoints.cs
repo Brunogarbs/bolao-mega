@@ -49,10 +49,9 @@ public static class ResultadosEndpoints
         TimeProvider relogio, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
+        if (acessoAoBolao is null)
+            return recusa!;
         if (req.Dezenas is null)
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
@@ -86,10 +85,9 @@ public static class ResultadosEndpoints
     private static async Task<IResult> Limpar(Guid id, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
-        if (await acesso.BolaoAsync(id, usuarioId, ct) is not { } acessoAoBolao)
-            return Acesso.BolaoNaoEncontrado();
-        if (!acessoAoBolao.PodeOrganizar)
-            return Acesso.SomenteOrganizador();
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
+        if (acessoAoBolao is null)
+            return recusa!;
 
         if ((await ResultadoDoBolao.ObterAsync(db, acessoAoBolao.Bolao, ct)).QueVale is { } resultado)
         {

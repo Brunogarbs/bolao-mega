@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import type { Bolao } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
+import { Dialogo } from "@/components/Dialogo";
 import { Aviso, Botao } from "@/components/ui";
 
 /** Tempo do bilhete se rasgando antes de voltar para a lista (igual ao `.rasgado` do CSS). */
@@ -43,15 +44,8 @@ export function ExcluirBolao({ bolao }: { bolao: Bolao }) {
       >
         Excluir bolão
       </Botao>
-      <dialog
-        ref={dialogo}
-        aria-labelledby="titulo-excluir"
-        // Depois de confirmado, Esc não fecha: a exclusão já foi.
-        onCancel={(e) => {
-          if (carregando || rasgado) e.preventDefault();
-        }}
-        className="dialogo m-auto w-[min(26rem,calc(100vw-2rem))] overflow-visible rounded-2xl border border-borda bg-superficie p-5 text-texto shadow-2xl"
-      >
+      {/* Depois de confirmado, Esc não fecha: a exclusão já foi. */}
+      <Dialogo ref={dialogo} idDoTitulo="titulo-excluir" travado={carregando || rasgado} className="overflow-visible">
         <div aria-hidden className={`relative mb-4 ${rasgado ? "rasgado" : ""}`}>
           <MeiaFolha bolao={bolao} lado="esquerda" />
           <MeiaFolha bolao={bolao} lado="direita" />
@@ -72,7 +66,7 @@ export function ExcluirBolao({ bolao }: { bolao: Bolao }) {
             Excluir
           </Botao>
         </div>
-      </dialog>
+      </Dialogo>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { api, useApi } from "@/lib/api";
 import { plural } from "@/lib/formatos";
 import type { Bolao, Jogo, Membro } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
+import { Dialogo } from "@/components/Dialogo";
 import { Aviso, Botao } from "@/components/ui";
 
 /** Sair do bolão (`souEu`) ou remover alguém: o botão e a confirmação com o que vai embora. Quem decide se pode é a Api. */
@@ -69,15 +70,7 @@ export function SaidaDoBolao({ bolao, membro, souEu, aoMudar }: { bolao: Bolao; 
           Remover
         </Botao>
       )}
-      <dialog
-        ref={dialogo}
-        aria-labelledby={idDoTitulo}
-        onCancel={(e) => {
-          if (carregando) e.preventDefault();
-        }}
-        onClose={() => setAberto(false)}
-        className="dialogo m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-borda bg-superficie p-5 text-texto shadow-2xl"
-      >
+      <Dialogo ref={dialogo} idDoTitulo={idDoTitulo} travado={carregando} aoFechar={() => setAberto(false)}>
         <h2 id={idDoTitulo} className="text-lg font-bold break-words">
           {souEu ? `Sair de “${bolao.nome}”?` : `Remover ${membro.nome}?`}
         </h2>
@@ -104,7 +97,7 @@ export function SaidaDoBolao({ bolao, membro, souEu, aoMudar }: { bolao: Bolao; 
             </Botao>
           )}
         </div>
-      </dialog>
+      </Dialogo>
     </>
   );
 }

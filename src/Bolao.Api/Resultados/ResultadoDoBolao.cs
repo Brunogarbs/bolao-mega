@@ -1,5 +1,7 @@
 using Bolao.Api.Comum;
+using Bolao.Api.Jogos;
 using Bolao.Domain.Boloes;
+using Bolao.Domain.Jogos;
 using Bolao.Domain.Loterias;
 using Bolao.Domain.Resultados;
 using Bolao.Infra.Persistencia;
@@ -24,10 +26,17 @@ internal sealed record ResultadoDoBolao(Resultado? Buscado, Resultado? Digitado)
         return new(resultados.SingleOrDefault(r => r.BolaoId is null), resultados.SingleOrDefault(r => r.BolaoId is not null));
     }
 
-    /// <summary>Com o resultado conhecido ninguém mexe nos jogos, mesmo que o prazo ainda corra. Nulo = pode mexer.</summary>
-    public static async Task<IResult?> TravaDosJogosAsync(BolaoDbContext db, BolaoDoGrupo bolao, DateTimeOffset agora, CancellationToken ct) =>
-        bolao.AceitaJogos(agora) && (await ObterAsync(db, bolao, ct)).QueVale is not null
+    /// <summary>
+    /// Ninguém mexe nos jogos depois do prazo nem com o resultado conhecido, mesmo que o prazo ainda corra.
+    /// Toda rota que grava jogo passa por aqui. Nulo = pode mexer.
+    /// </summary>
+    public static async Task<IResult?> TravaDosJogosAsync(BolaoDbContext db, BolaoDoGrupo bolao, DateTimeOffset agora, CancellationToken ct)
+    {
+        if (!bolao.AceitaJogos(agora))
+            return JogosEndpoints.JogoInvalido([ErroDeJogo.PrazoEncerrado]);
+        return (await ObterAsync(db, bolao, ct)).QueVale is not null
             ? Problemas.Regra("concurso_sorteado",
                 $"O concurso {bolao.Concurso} já tem resultado, então os jogos não mudam mais. Se o número estiver errado, o organizador corrige em Editar.")
             : null;
+    }
 }
