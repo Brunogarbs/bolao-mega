@@ -59,16 +59,56 @@ public class AutenticacaoTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Conta_e_bloqueada_apos_cinco_senhas_erradas()
+    public async Task Login_de_conta_inexistente_demora_tanto_quanto_o_de_senha_errada()
+    {
+        var usuario = await Usuarios.CriarAsync(api);
+        var http = api.NovoCliente();
+        async Task<double> MenorTempo(string login)
+        {
+            var tempos = new List<double>();
+            for (var i = 0; i < 7; i++)
+            {
+                var inicio = System.Diagnostics.Stopwatch.GetTimestamp();
+                await http.PostAsJsonAsync("/auth/login", new { login, senha = "errada-123" });
+                tempos.Add(System.Diagnostics.Stopwatch.GetElapsedTime(inicio).TotalMilliseconds);
+            }
+            return tempos.Min();
+        }
+
+        var existente = await MenorTempo(usuario.Login);
+        var inexistente = await MenorTempo(NovoLogin());
+
+        // O cálculo da senha domina o tempo; sem ele a resposta sairia muitas vezes mais rápido.
+        Assert.True(inexistente > existente / 2, $"inexistente {inexistente:0.0} ms, existente {existente:0.0} ms");
+    }
+
+    [Fact]
+    public async Task Conta_e_bloqueada_apos_dez_senhas_erradas_sem_revelar_que_existe()
     {
         var usuario = await Usuarios.CriarAsync(api);
         var http = api.NovoCliente();
 
-        for (var i = 0; i < 5; i++)
-            await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = "errada-123" });
-        var comSenhaCerta = await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = usuario.Senha });
+        async Task<string> Entrar(string login, string senha)
+        {
+            var json = await (await http.PostAsJsonAsync("/auth/login", new { login, senha })).Json(HttpStatusCode.Unauthorized);
+            return json.GetProperty("codigo").GetString() + json.GetProperty("detail").GetString();
+        }
+        var inexistente = await Entrar(NovoLogin(), "errada-123");
 
-        Assert.Equal("conta_bloqueada", await comSenhaCerta.Codigo(HttpStatusCode.Locked));
+        for (var i = 0; i < 9; i++)
+            Assert.Equal(inexistente, await Entrar(usuario.Login, "errada-123"));
+        // Nove erros ainda não bloqueiam, e acertar zera a conta.
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = usuario.Senha })).StatusCode);
+
+        for (var i = 0; i < 10; i++)
+            Assert.Equal(inexistente, await Entrar(usuario.Login, "errada-123"));
+        // Bloqueada: nem a senha certa muda a resposta, senão daria para continuar testando senhas.
+        Assert.Equal(inexistente, await Entrar(usuario.Login, usuario.Senha));
+
+        // Quem recebe o e-mail não fica preso: redefinir a senha libera.
+        var (usuarioId, token) = await PedirNovaSenhaAsync(api, http, usuario.Email);
+        await (await http.PostAsJsonAsync("/auth/reset-password", new { usuarioId, token, novaSenha = "nova-senha-456" })).Json(HttpStatusCode.NoContent);
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/auth/login", new { login = usuario.Login, senha = "nova-senha-456" })).StatusCode);
     }
 
     [Fact]

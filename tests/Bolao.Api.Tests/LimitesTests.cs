@@ -43,6 +43,47 @@ public class LimitesTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Premio_de_um_bilhao_e_dividido_em_centavos_exatos()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        var dono = turma.Dono.Http;
+        var participacao = (await (await dono.PostAsync($"/pools/{bolaoId}/shares", null)).Json(HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        await (await dono.PatchAsJsonAsync($"/pools/{bolaoId}/shares/{participacao}", new { pago = true })).Json(HttpStatusCode.OK);
+
+        await (await dono.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor = 1_000_000_000.01m })).Json(HttpStatusCode.NoContent);
+
+        var rateio = await (await dono.GetAsync($"/pools/{bolaoId}/split")).Json(HttpStatusCode.OK);
+        Assert.Equal(1_000_000_000.01m, rateio.GetProperty("valorPorPessoa").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Maiores_valores_aceitos_cabem_no_banco_e_acima_deles_e_422()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma, dezenasPorJogo: 20, valorPorPessoa: 9_999_999_999.99m);
+        Task<HttpResponseMessage> Premio(decimal valor) => turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/prize", new { valor });
+
+        await (await Premio(9_999_999_999.99m)).Json(HttpStatusCode.NoContent);
+        await (await turma.Dono.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
+        Assert.Equal("regra_de_negocio", await (await Premio(10_000_000_000m)).Codigo(HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("regra_de_negocio", await (await Premio(decimal.MaxValue)).Codigo(HttpStatusCode.UnprocessableEntity));
+    }
+
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData("/pools")]
+    [InlineData("/nao-existe")]
+    [InlineData("/draws/MegaSena/1")]
+    public async Task Toda_resposta_leva_os_cabecalhos_de_seguranca(string rota)
+    {
+        var resposta = await api.NovoCliente().GetAsync(rota);
+
+        Assert.Equal("nosniff", Assert.Single(resposta.Headers.GetValues("X-Content-Type-Options")));
+        Assert.StartsWith("max-age=", Assert.Single(resposta.Headers.GetValues("Strict-Transport-Security")));
+    }
+
+    [Fact]
     public async Task Bolao_cheio_recusa_jogo_avulso_lote_e_importacao()
     {
         var turma = await Cenarios.TurmaAsync(api);

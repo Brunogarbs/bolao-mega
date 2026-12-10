@@ -36,6 +36,7 @@ builder.Services.AddHealthChecks().AddDbContextCheck<BolaoDbContext>("postgres")
 
 var app = builder.Build();
 
+app.UseCabecalhosDeSeguranca();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();

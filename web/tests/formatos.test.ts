@@ -31,6 +31,7 @@ describe("digitarMoeda", () => {
   });
   it("Nao_passa_do_limite_do_banco", () => {
     expect(digitarMoeda("9".repeat(20), null)).toBe(9_999_999_999.99);
+    expect(digitarMoeda("R$ 1.000.000.000,00", null)).toBe(1_000_000_000);
   });
 });
 

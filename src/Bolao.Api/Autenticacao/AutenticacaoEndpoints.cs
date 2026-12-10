@@ -21,6 +21,10 @@ public static class AutenticacaoEndpoints
     public sealed record UsuarioResponse(Guid Id, string Nome, string Usuario, string Email);
     public sealed record LoginResponse(string Token, DateTimeOffset ExpiraEm, UsuarioResponse Usuario);
 
+    private static readonly Usuario SemConta = new();
+    /// <summary>De uma senha aleatória que ninguém sabe; serve só para gastar o mesmo tempo.</summary>
+    private static string? _hashDeNinguem;
+
     public static void MapAutenticacao(this IEndpointRouteBuilder app)
     {
         var auth = app.MapGroup("/auth")
@@ -69,8 +73,13 @@ public static class AutenticacaoEndpoints
         return Results.Created("/me", ParaResponse(usuario));
     }
 
-    /// <summary>Login por nome de usuário ou e-mail. O e-mail precisa estar confirmado.</summary>
-    private static async Task<IResult> Entrar(LoginRequest req, UserManager<Usuario> usuarios, GeradorDeToken tokens)
+    /// <summary>
+    /// Login por nome de usuário ou e-mail. O e-mail precisa estar confirmado. Conta inexistente, senha errada e conta
+    /// bloqueada têm a mesma resposta e fazem o mesmo cálculo demorado de senha, para não revelar quem tem conta.
+    /// Durante o bloqueio nem a senha certa muda a resposta: se mudasse, daria para continuar testando senhas.
+    /// </summary>
+    private static async Task<IResult> Entrar(
+        LoginRequest req, UserManager<Usuario> usuarios, IPasswordHasher<Usuario> embaralhador, GeradorDeToken tokens)
     {
         var validacao = new Validacao().Texto("login", req.Login, 256).Texto("senha", req.Senha, 128);
         if (!validacao.Valida)
@@ -81,13 +90,13 @@ public static class AutenticacaoEndpoints
             ? await usuarios.FindByEmailAsync(login)
             : await usuarios.FindByNameAsync(login);
 
-        var credenciaisInvalidas = Problemas.Erro(StatusCodes.Status401Unauthorized, "credenciais_invalidas", "Usuário ou senha incorretos.");
-        if (usuario is null)
+        var credenciaisInvalidas = Problemas.Erro(StatusCodes.Status401Unauthorized, "credenciais_invalidas",
+            "Usuário ou senha incorretos. Depois de várias tentativas erradas, a entrada fica bloqueada por alguns minutos; redefinir a senha libera na hora.");
+        if (usuario is null || await usuarios.IsLockedOutAsync(usuario))
+        {
+            embaralhador.VerifyHashedPassword(SemConta, _hashDeNinguem ??= embaralhador.HashPassword(SemConta, Guid.NewGuid().ToString()), req.Senha!);
             return credenciaisInvalidas;
-
-        if (await usuarios.IsLockedOutAsync(usuario))
-            return Problemas.Erro(StatusCodes.Status423Locked, "conta_bloqueada",
-                "Muitas tentativas de login. Tente de novo em alguns minutos ou redefina a senha.");
+        }
 
         if (!await usuarios.CheckPasswordAsync(usuario, req.Senha!))
         {

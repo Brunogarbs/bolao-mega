@@ -114,9 +114,11 @@ public sealed class BolaoDoGrupo : Entidade
             throw new RegraDeNegocioException("Número do concurso inválido.");
         if (!MegaSena.QuantidadeDeDezenasPorJogoValida(dados.DezenasPorJogo))
             throw new RegraDeNegocioException($"O bolão deve ter entre {MegaSena.MinimoDezenasPorJogo} e {MegaSena.MaximoDezenasPorJogo} dezenas por jogo.");
-        if (dados.PrecoDaApostaSimples <= 0 || !Dinheiro.EstaEmCentavos(dados.PrecoDaApostaSimples))
+        if (dados.PrecoDaApostaSimples is <= 0 or > Dinheiro.MaximoDoPrecoDaAposta || !Dinheiro.EstaEmCentavos(dados.PrecoDaApostaSimples))
             throw new RegraDeNegocioException("Preço da aposta simples inválido.");
         Arrecadacao.GarantirValorPorPessoa(dados.ValorPorPessoa);
+        if (dados.ValorPorPessoa > Dinheiro.Maximo)
+            throw new RegraDeNegocioException("Valor por pessoa inválido.");
 
         Nome = nome;
         NomeDeBusca = BuscaDeNome.Normalizar(nome);
@@ -200,7 +202,7 @@ public sealed class BolaoDoGrupo : Entidade
 
     public void InformarPremio(decimal valorTotalRecebido, DateTimeOffset agora)
     {
-        if (valorTotalRecebido < 0 || !Dinheiro.EstaEmCentavos(valorTotalRecebido))
+        if (valorTotalRecebido is < 0 or > Dinheiro.Maximo || !Dinheiro.EstaEmCentavos(valorTotalRecebido))
             throw new RegraDeNegocioException("Valor do prêmio inválido.");
 
         ValorDoPremio = valorTotalRecebido;

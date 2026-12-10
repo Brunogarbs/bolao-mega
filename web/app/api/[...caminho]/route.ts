@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { ehLoginDireto } from "@/lib/rotas";
 import { cabecalhosDoCliente, chamarApi, COOKIE_DA_SESSAO, origemPermitida, respostaDeErro } from "@/lib/servidor";
 
 /**
@@ -9,8 +10,7 @@ async function encaminhar(request: Request, ctx: RouteContext<"/api/[...caminho]
   const { caminho } = await ctx.params;
   const rota = caminho.map(encodeURIComponent).join("/");
 
-  // O login devolve o token: só pode passar por /api/sessao, que o guarda no cookie.
-  if (rota === "auth/login") return respostaDeErro(404, "nao_encontrado", "Use /api/sessao para entrar.");
+  if (ehLoginDireto(rota)) return respostaDeErro(404, "nao_encontrado", "Use /api/sessao para entrar.");
 
   const metodo = request.method.toUpperCase();
   if (metodo !== "GET" && metodo !== "HEAD" && !origemPermitida(request))
@@ -35,7 +35,11 @@ async function encaminhar(request: Request, ctx: RouteContext<"/api/[...caminho]
   if (resposta.status === 401 && token && !rota.startsWith("auth/")) (await cookies()).delete(COOKIE_DA_SESSAO);
 
   const vazio = resposta.status === 204 || resposta.status === 304;
-  const devolvidos = new Headers({ "content-type": resposta.headers.get("content-type") ?? "application/json" });
+  const devolvidos = new Headers({
+    "content-type": resposta.headers.get("content-type") ?? "application/json",
+    // Dados de uma pessoa: nem o navegador nem um intermediário guardam cópia.
+    "cache-control": "private, no-store",
+  });
   // Nome do arquivo, para quem salvar o bilhete.
   const disposicao = resposta.headers.get("content-disposition");
   if (disposicao) devolvidos.set("content-disposition", disposicao);

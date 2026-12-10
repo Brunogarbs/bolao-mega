@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 
   const { token, expiraEm, usuario } = (await resposta.json()) as { token: string; expiraEm: string; usuario: unknown };
   (await cookies()).set(COOKIE_DA_SESSAO, token, opcoesDoCookie(new Date(expiraEm)));
-  return Response.json({ usuario, expiraEm });
+  return Response.json({ usuario, expiraEm }, { headers: { "cache-control": "private, no-store" } });
 }
 
 /** Logout: apaga o cookie. */

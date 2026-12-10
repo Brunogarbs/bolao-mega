@@ -28,6 +28,18 @@ public class BolaoDoGrupoTests
     }
 
     [Fact]
+    public void So_e_recusado_o_valor_que_o_banco_nao_guarda()
+    {
+        Assert.Equal(9_999_999_999.99m, Criar(valorPorPessoa: 9_999_999_999.99m).ValorPorPessoa);
+        Assert.Throws<RegraDeNegocioException>(() => Criar(valorPorPessoa: 10_000_000_000m));
+        Assert.Throws<RegraDeNegocioException>(() => Criar(preco: 100_000_000m));
+
+        var bolao = Criar();
+        bolao.InformarPremio(9_999_999_999.99m, Agora);
+        Assert.Throws<RegraDeNegocioException>(() => bolao.InformarPremio(10_000_000_000m, Agora));
+    }
+
+    [Fact]
     public void Jogos_cabem_ate_o_teto_do_bolao()
     {
         BolaoDoGrupo.GarantirQueJogosCabem(0, BolaoDoGrupo.MaximoDeJogos);

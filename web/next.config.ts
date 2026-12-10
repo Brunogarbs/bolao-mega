@@ -1,13 +1,21 @@
 import type { NextConfig } from "next";
+import { politicaDeConteudo } from "./lib/csp";
 
 const nextConfig: NextConfig = {
-  // Ninguém pode abrir o site dentro de outro (clique enganoso em "Excluir", por exemplo).
   async headers() {
     return [
       {
+        source: "/((?!api/).*)",
+        headers: [{ key: "Content-Security-Policy", value: politicaDeConteudo(process.env.NODE_ENV !== "production") }],
+      },
+      {
+        // Só dados e bilhetes: a regra completa poderia impedir o leitor de PDF do navegador.
+        source: "/api/:caminho*",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],
+      },
+      {
         source: "/:caminho*",
         headers: [
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],

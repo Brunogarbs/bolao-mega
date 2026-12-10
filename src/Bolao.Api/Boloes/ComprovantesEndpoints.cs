@@ -98,7 +98,6 @@ public static class ComprovantesEndpoints
         var disposicao = new ContentDispositionHeaderValue("inline");
         disposicao.SetHttpFileName(arquivo.NomeDoArquivo);
         contexto.Response.Headers.ContentDisposition = disposicao.ToString();
-        contexto.Response.Headers.XContentTypeOptions = "nosniff";
         return Results.Bytes(arquivo.Conteudo, arquivo.TipoDeConteudo);
     }
 
