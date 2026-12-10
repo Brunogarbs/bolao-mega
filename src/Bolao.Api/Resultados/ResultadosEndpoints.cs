@@ -36,26 +36,11 @@ public static class ResultadosEndpoints
 
     public static void MapResultados(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/draws/{loteria}/{concurso:int}", Obter).AllowAnonymous().WithTags("Resultados");
-
         var bolao = app.MapGroup("/pools/{id:guid}").WithTags("Resultados");
         bolao.MapPut("/result", InformarManualmente).UmaGravacaoPorVez();
         bolao.MapDelete("/result", Limpar).UmaGravacaoPorVez();
         bolao.MapPost("/result/official", BuscarOficial);
         bolao.MapGet("/check", Conferir);
-    }
-
-    /// <summary>Resultado buscado do concurso, nunca o digitado em um bolão. Rota pública: não consulta a Caixa.</summary>
-    private static async Task<IResult> Obter(string loteria, int concurso, BolaoDbContext db, CancellationToken ct)
-    {
-        if (!Enum.TryParse<Loteria>(loteria, ignoreCase: true, out var loteriaValida) || !Enum.IsDefined(loteriaValida))
-            return Problemas.NaoEncontrado($"Loteria desconhecida. Use: {string.Join(", ", Enum.GetNames<Loteria>())}.");
-
-        var resultado = await db.Resultados.AsNoTracking().SingleOrDefaultAsync(
-            r => r.Loteria == loteriaValida && r.Concurso == concurso && r.BolaoId == null && r.Fonte != FonteDoResultado.Manual, ct);
-        return resultado is null
-            ? Problemas.Erro(StatusCodes.Status404NotFound, "resultado_indisponivel", "Resultado ainda não disponível para este concurso.")
-            : Results.Ok(ParaResponse(resultado));
     }
 
     /// <summary>Organizador digita as dezenas sorteadas. Vale só neste bolão, e nunca sobre o oficial.</summary>

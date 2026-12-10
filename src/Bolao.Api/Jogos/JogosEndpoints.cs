@@ -18,10 +18,10 @@ public static class JogosEndpoints
 
     public sealed record JogoResponse(
         Guid Id, int Numero, int[] Dezenas, string Chave,
-        Guid ParticipacaoId, Guid AutorId, string AutorNome, Guid? CopiadoDeJogoId, DateTimeOffset CriadoEm);
+        Guid ParticipacaoId, Guid AutorId, string AutorNome, Guid? CopiadoDeJogoId);
     public sealed record MeuJogoResponse(
         Guid JogoId, Guid BolaoId, string BolaoNome, Loteria Loteria, int Concurso, int Numero, int[] Dezenas);
-    public sealed record ImportacaoResponse(Guid JogoId, string Situacao, Guid? NovoJogoId);
+    public sealed record ImportacaoResponse(Guid JogoId, string Situacao);
 
     /// <summary>Situações de cada jogo na importação.</summary>
     public static class SituacaoDaImportacao
@@ -185,23 +185,22 @@ public static class JogosEndpoints
         {
             if (!origens.TryGetValue(jogoId, out var origem))
             {
-                resultado.Add(new(jogoId, SituacaoDaImportacao.NaoEncontrado, null));
+                resultado.Add(new(jogoId, SituacaoDaImportacao.NaoEncontrado));
                 continue;
             }
             if (origem.Dezenas.Length != bolao.DezenasPorJogo)
             {
-                resultado.Add(new(jogoId, SituacaoDaImportacao.OutroTamanho, null));
+                resultado.Add(new(jogoId, SituacaoDaImportacao.OutroTamanho));
                 continue;
             }
             if (!chaves.Add(origem.Chave))
             {
-                resultado.Add(new(jogoId, SituacaoDaImportacao.Repetido, null));
+                resultado.Add(new(jogoId, SituacaoDaImportacao.Repetido));
                 continue;
             }
 
-            var copia = new Jogo(id, participacaoId.Value, proximoNumero++, origem.Dezenas, bolao.DezenasPorJogo, agora, copiadoDeJogoId: origem.Id);
-            db.Jogos.Add(copia);
-            resultado.Add(new(jogoId, SituacaoDaImportacao.Importado, copia.Id));
+            db.Jogos.Add(new Jogo(id, participacaoId.Value, proximoNumero++, origem.Dezenas, bolao.DezenasPorJogo, agora, copiadoDeJogoId: origem.Id));
+            resultado.Add(new(jogoId, SituacaoDaImportacao.Importado));
         }
 
         BolaoDoGrupo.GarantirQueJogosCabem(existentes, chaves.Count - existentes);
@@ -233,7 +232,7 @@ public static class JogosEndpoints
             .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { Jogo = j, p.UsuarioId })
             .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new JogoResponse(
                 x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.Chave,
-                x.Jogo.ParticipacaoId, u.Id, u.Nome, x.Jogo.CopiadoDeJogoId, x.Jogo.CriadoEm));
+                x.Jogo.ParticipacaoId, u.Id, u.Nome, x.Jogo.CopiadoDeJogoId));
 
     private static Task<JogoResponse> ObterAsync(BolaoDbContext db, Guid jogoId, CancellationToken ct) =>
         ConsultarJogos(db, j => j.Id == jogoId).SingleAsync(ct);

@@ -68,11 +68,11 @@ public class PessoasTests(ApiFixture api)
         var bolaoId = await Cenarios.BolaoAsync(api, turma);
         var convidado = await Usuarios.CriarAsync(api);
 
-        var convite = await (await turma.Dono.Http.PostAsJsonAsync($"/pools/{bolaoId}/invites", new { validadeEmDias = 1 })).Json(HttpStatusCode.Created);
+        var convite = await (await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/invites", null)).Json(HttpStatusCode.Created);
         var codigo = convite.GetProperty("codigo").GetString()!;
         Assert.Equal($"https://app.teste/convite/{codigo}", convite.GetProperty("link").GetString());
 
-        api.Relogio.Advance(TimeSpan.FromDays(1));
+        api.Relogio.Advance(TimeSpan.FromDays(7));
 
         Assert.Equal("convite_invalido", await (await convidado.Http.PostAsync($"/invites/{codigo}/accept", null)).Codigo(HttpStatusCode.NotFound));
     }
@@ -99,9 +99,8 @@ public class PessoasTests(ApiFixture api)
         var atrasado = await Usuarios.CriarAsync(api, "Caio");
         api.Relogio.Advance(TimeSpan.FromDays(9));
 
-        var aceite = await Cenarios.ConvidarAsync(turma.Dono, bolaoId, atrasado);
+        await Cenarios.ConvidarAsync(turma.Dono, bolaoId, atrasado);
 
-        Assert.False(aceite.GetProperty("participando").GetBoolean());
         var bolao = await (await atrasado.Http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, bolao.GetProperty("minhaParticipacaoId").ValueKind);
     }

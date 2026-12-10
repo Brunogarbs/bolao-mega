@@ -74,7 +74,6 @@ public class LimitesTests(ApiFixture api)
     [InlineData("/health/live")]
     [InlineData("/pools")]
     [InlineData("/nao-existe")]
-    [InlineData("/draws/MegaSena/1")]
     public async Task Toda_resposta_leva_os_cabecalhos_de_seguranca(string rota)
     {
         var resposta = await api.NovoCliente().GetAsync(rota);

@@ -24,7 +24,6 @@ public static class BoloesEndpoints
         decimal? ValorPorPessoa,
         DateTimeOffset? PrazoParaJogos,
         DateTimeOffset? PrazoParaPagamento,
-        decimal? PrecoDaApostaSimples,
         bool? ApareceNaBusca,
         Guid? ChaveDeEnvio = null);
     public sealed record MarcarPagamentoRequest(bool? Pago);
@@ -32,13 +31,13 @@ public static class BoloesEndpoints
     public sealed record MarcarRecebimentoRequest(bool? Recebeu);
 
     public sealed record ParticipanteResponse(Guid ParticipacaoId, Guid UsuarioId, string Nome, bool Pagou, DateTimeOffset? PagoEm);
-    public sealed record MembroResponse(Guid UsuarioId, string Nome, string Usuario, Papel Papel, DateTimeOffset EntrouEm);
+    public sealed record MembroResponse(Guid UsuarioId, string Nome, string Usuario, Papel Papel);
     public sealed record BolaoResumoResponse(
         Guid Id, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo, decimal ValorPorPessoa,
         DateTimeOffset PrazoParaJogos, Papel MeuPapel, int Participantes, int JogosCadastrados);
     public sealed record BolaoResponse(
         Guid Id, string Codigo, bool ApareceNaBusca, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo,
-        decimal PrecoDaApostaSimples, decimal PrecoPorJogo, decimal ValorPorPessoa,
+        decimal PrecoPorJogo, decimal ValorPorPessoa,
         DateTimeOffset PrazoParaJogos, DateTimeOffset PrazoParaPagamento, bool AceitaJogos,
         Papel MeuPapel, bool PossoExcluir, bool TemPix, Guid? MinhaParticipacaoId,
         IReadOnlyList<MembroResponse> Membros,
@@ -97,9 +96,7 @@ public static class BoloesEndpoints
         if (!validacao.Valida)
             return validacao.Resultado();
 
-        // Sem valor informado, usa o preço vigente da tabela de configuração.
-        var precoDaApostaSimples = req.PrecoDaApostaSimples ?? await PrecoVigenteAsync(db, req.Loteria!.Value, ct);
-        if (precoDaApostaSimples is null)
+        if (await PrecoVigenteAsync(db, req.Loteria!.Value, ct) is not { } precoDaApostaSimples)
             return PrecoNaoConfigurado();
 
         // Trava a linha da pessoa até gravar: pedidos simultâneos contariam o mesmo total e passariam do teto.
@@ -114,7 +111,7 @@ public static class BoloesEndpoints
         var grupo = Grupo.Criar(req.Nome!, usuarioId, agora);
         var bolao = BolaoDoGrupo.Criar(
             grupo.Id, req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value,
-            precoDaApostaSimples.Value, req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
+            precoDaApostaSimples, req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
             usuarioId, agora, req.ApareceNaBusca ?? false, req.ChaveDeEnvio);
         db.Grupos.Add(grupo);
         db.Boloes.Add(bolao);
@@ -136,10 +133,11 @@ public static class BoloesEndpoints
         if (!validacao.Valida)
             return validacao.Resultado();
 
-        // Sem preço informado, mantém o do bolão; se trocou de loteria, usa o vigente dela.
+        // Mantém o preço do bolão; se trocou de loteria, usa o vigente dela.
         var bolao = acessoAoBolao.Bolao;
-        var precoDaApostaSimples = req.PrecoDaApostaSimples
-            ?? (req.Loteria == bolao.Loteria ? bolao.PrecoDaApostaSimples : await PrecoVigenteAsync(db, req.Loteria!.Value, ct));
+        var precoDaApostaSimples = req.Loteria == bolao.Loteria
+            ? bolao.PrecoDaApostaSimples
+            : await PrecoVigenteAsync(db, req.Loteria!.Value, ct);
         if (precoDaApostaSimples is null)
             return PrecoNaoConfigurado();
 
@@ -173,7 +171,7 @@ public static class BoloesEndpoints
         db.PrecosDaAposta.Where(p => p.Loteria == loteria).Select(p => (decimal?)p.PrecoDaApostaSimples).SingleOrDefaultAsync(ct);
 
     private static IResult PrecoNaoConfigurado() =>
-        Problemas.Regra("preco_nao_configurado", "Não há preço de aposta configurado para esta loteria; informe precoDaApostaSimples.");
+        Problemas.Regra("preco_nao_configurado", "Não há preço de aposta configurado para esta loteria.");
 
     /// <summary>
     /// Exclui o bolão com tudo que é dele (pessoas, convites, participações, jogos e comprovantes). Só o criador.
@@ -211,9 +209,9 @@ public static class BoloesEndpoints
             .ToListAsync(ct);
         var membros = await db.MembrosDoGrupo
             .Where(m => m.GrupoId == bolao.GrupoId)
-            .Join(db.Users, m => m.UsuarioId, u => u.Id, (m, u) => new { u.Id, u.Nome, u.UserName, m.Papel, m.EntrouEm })
+            .Join(db.Users, m => m.UsuarioId, u => u.Id, (m, u) => new { u.Id, u.Nome, u.UserName, m.Papel })
             .OrderBy(m => m.Nome)
-            .Select(m => new MembroResponse(m.Id, m.Nome, m.UserName!, m.Papel, m.EntrouEm))
+            .Select(m => new MembroResponse(m.Id, m.Nome, m.UserName!, m.Papel))
             .ToListAsync(ct);
         var jogos = await db.Jogos.CountAsync(j => j.BolaoId == id, ct);
 
@@ -223,7 +221,7 @@ public static class BoloesEndpoints
 
         return Results.Ok(new BolaoResponse(
             bolao.Id, bolao.Codigo, bolao.ApareceNaBusca, bolao.Nome, bolao.Loteria, bolao.Concurso, bolao.DezenasPorJogo,
-            bolao.PrecoDaApostaSimples, bolao.PrecoPorJogo, bolao.ValorPorPessoa,
+            bolao.PrecoPorJogo, bolao.ValorPorPessoa,
             bolao.PrazoParaJogos, bolao.PrazoParaPagamento, bolao.AceitaJogos(relogio.GetUtcNow()),
             acessoAoBolao.Papel, bolao.PodeSerExcluidoPor(usuarioId), bolao.ChavePix is not null, participantes.FirstOrDefault(p => p.UsuarioId == usuarioId)?.Id,
             membros,

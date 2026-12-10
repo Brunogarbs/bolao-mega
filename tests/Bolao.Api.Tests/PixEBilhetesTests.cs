@@ -80,10 +80,11 @@ public class PixEBilhetesTests(ApiFixture api)
         var id = (await (await AnexarAsync(turma.Dono, bolaoId, Jpeg, "../foto do bilhete ção.jpg")).Json(HttpStatusCode.Created)).Id();
 
         var bilhete = Assert.Single(await ListarAsync(turma.Membro, bolaoId));
-        Assert.Equal(("foto do bilhete ção.jpg", "image/jpeg", "Dona Ana", false),
-            (bilhete.GetProperty("nomeDoArquivo").GetString(), bilhete.GetProperty("tipoDeConteudo").GetString(), bilhete.GetProperty("enviadoPor").GetString(), bilhete.GetProperty("possoExcluir").GetBoolean()));
+        Assert.Equal(("image/jpeg", "Dona Ana", false),
+            (bilhete.GetProperty("tipoDeConteudo").GetString(), bilhete.GetProperty("enviadoPor").GetString(), bilhete.GetProperty("possoExcluir").GetBoolean()));
         var aberto = await turma.Membro.Http.GetAsync($"/pools/{bolaoId}/tickets/{id}");
         Assert.Equal((HttpStatusCode.OK, "image/jpeg", "inline"), (aberto.StatusCode, aberto.Content.Headers.ContentType?.MediaType, aberto.Content.Headers.ContentDisposition?.DispositionType));
+        Assert.Equal("foto do bilhete ção.jpg", aberto.Content.Headers.ContentDisposition?.FileNameStar);
         Assert.Equal(Jpeg, await aberto.Content.ReadAsByteArrayAsync());
 
         var estranho = await Usuarios.CriarAsync(api);

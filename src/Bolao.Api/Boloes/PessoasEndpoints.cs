@@ -11,14 +11,12 @@ namespace Bolao.Api.Boloes;
 /// <summary>Convites, papéis e saída das pessoas do bolão.</summary>
 public static class PessoasEndpoints
 {
-    public sealed record CriarConviteRequest(int? ValidadeEmDias);
     public sealed record DefinirPapelRequest(Papel? Papel);
 
     public sealed record ConviteResponse(string Codigo, string Link, DateTimeOffset ExpiraEm);
-    public sealed record ConviteAceitoResponse(Guid BolaoId, string Nome, bool Participando);
+    public sealed record ConviteAceitoResponse(Guid BolaoId, string Nome);
 
-    private const int ValidadePadraoDoConviteEmDias = 7;
-    private const int ValidadeMaximaDoConviteEmDias = 30;
+    private const int ValidadeDoConviteEmDias = 7;
 
     public static void MapPessoas(this IEndpointRouteBuilder app)
     {
@@ -31,7 +29,7 @@ public static class PessoasEndpoints
     }
 
     private static async Task<IResult> CriarConvite(
-        Guid id, CriarConviteRequest? req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
+        Guid id, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
         TimeProvider relogio, IOptions<OpcoesDoApp> app, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
@@ -40,13 +38,9 @@ public static class PessoasEndpoints
         if (!acessoAoBolao.PodeOrganizar)
             return Acesso.SomenteOrganizador();
 
-        var dias = req?.ValidadeEmDias ?? ValidadePadraoDoConviteEmDias;
-        if (dias is < 1 or > ValidadeMaximaDoConviteEmDias)
-            return new Validacao().Erro("validadeEmDias", $"Deve estar entre 1 e {ValidadeMaximaDoConviteEmDias}.").Resultado();
-
         var agora = relogio.GetUtcNow();
         var codigo = CodigoDeConvite.Gerar();
-        var convite = new Convite(acessoAoBolao.Bolao.GrupoId, codigo, usuarioId, agora, agora.AddDays(dias));
+        var convite = new Convite(acessoAoBolao.Bolao.GrupoId, codigo, usuarioId, agora, agora.AddDays(ValidadeDoConviteEmDias));
         db.Convites.Add(convite);
         await db.SaveChangesAsync(ct);
 
@@ -67,14 +61,14 @@ public static class PessoasEndpoints
         if (bolao is null)
             return Problemas.Erro(StatusCodes.Status404NotFound, "convite_invalido", "Convite inválido ou expirado. Peça um novo link ao organizador.");
 
-        var participando = await EntradaNoBolao.EntrarAsync(db, bolao, usuarioId, agora, ct);
+        await EntradaNoBolao.EntrarAsync(db, bolao, usuarioId, agora, ct);
         // Se também tinha pedido para entrar, não há mais o que responder.
         var pedido = await db.PedidosDeEntrada.SingleOrDefaultAsync(
             p => p.GrupoId == bolao.GrupoId && p.UsuarioId == usuarioId && p.Situacao == SituacaoDoPedido.Pendente, ct);
         pedido?.Cancelar(agora);
         await db.SaveChangesAsync(ct);
 
-        return Results.Ok(new ConviteAceitoResponse(bolao.Id, bolao.Nome, participando));
+        return Results.Ok(new ConviteAceitoResponse(bolao.Id, bolao.Nome));
     }
 
     /// <summary>Só o dono promove ou rebaixa admins.</summary>

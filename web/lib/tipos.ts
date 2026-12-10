@@ -16,7 +16,6 @@ export interface Membro {
   nome: string;
   usuario: string;
   papel: Papel;
-  entrouEm: string;
 }
 
 export interface BolaoResumo {
@@ -102,7 +101,6 @@ export interface Bolao {
   loteria: Loteria;
   concurso: number;
   dezenasPorJogo: number;
-  precoDaApostaSimples: number;
   precoPorJogo: number;
   valorPorPessoa: number;
   prazoParaJogos: string;
@@ -136,9 +134,7 @@ export interface Pix {
 /** Foto ou PDF de um bilhete apostado (GET /pools/{id}/tickets). */
 export interface Bilhete {
   id: string;
-  nomeDoArquivo: string;
   tipoDeConteudo: string;
-  tamanhoEmBytes: number;
   enviadoPor: string;
   enviadoEm: string;
   possoExcluir: boolean;
@@ -153,7 +149,6 @@ export interface Jogo {
   autorId: string;
   autorNome: string;
   copiadoDeJogoId: string | null;
-  criadoEm: string;
 }
 
 export interface MeuJogo {
@@ -171,7 +166,6 @@ type SituacaoDaImportacao = "importado" | "outro_tamanho" | "repetido" | "nao_en
 export interface ItemImportado {
   jogoId: string;
   situacao: SituacaoDaImportacao;
-  novoJogoId: string | null;
 }
 
 export interface JogoDaPlanilha {

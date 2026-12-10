@@ -35,7 +35,6 @@ public class ResultadosTests(ApiFixture api)
         await (await DigitarAsync(golpista.Dono, bolaoDoGolpista, 1, 2, 3, 4, 5, 6)).Json(HttpStatusCode.OK);
 
         Assert.Equal("resultado_indisponivel", await (await vitima.Dono.Http.GetAsync($"/pools/{bolaoDaVitima}/check")).Codigo(HttpStatusCode.NotFound));
-        Assert.Equal("resultado_indisponivel", await (await api.NovoCliente().GetAsync($"/draws/megasena/{concurso}")).Codigo(HttpStatusCode.NotFound));
         await (await DigitarAsync(vitima.Dono, bolaoDaVitima, 7, 8, 9, 10, 11, 12)).Json(HttpStatusCode.OK);
         Assert.Equal([7, 8, 9, 10, 11, 12], Sorteadas(await ConferirAsync(vitima.Dono, bolaoDaVitima)));
         Assert.Equal([1, 2, 3, 4, 5, 6], Sorteadas(await ConferirAsync(golpista.Dono, bolaoDoGolpista)));
@@ -199,11 +198,5 @@ public class ResultadosTests(ApiFixture api)
         var resposta = await DigitarAsync(turma.Dono, bolaoId, 1, 2, 3, 4, 5);
 
         Assert.Equal("regra_de_negocio", await resposta.Codigo(HttpStatusCode.UnprocessableEntity));
-    }
-
-    [Fact]
-    public async Task Loteria_desconhecida_em_draws_e_404()
-    {
-        Assert.Equal("nao_encontrado", await (await api.NovoCliente().GetAsync("/draws/lotofacil/1")).Codigo(HttpStatusCode.NotFound));
     }
 }

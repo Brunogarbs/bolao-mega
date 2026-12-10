@@ -16,7 +16,7 @@ export function Convidar({ bolao }: { bolao: Bolao }) {
 
   async function gerar() {
     setCopiado(false);
-    const novo = await enviar(() => api<Convite>(`pools/${bolao.id}/invites`, "POST", {}));
+    const novo = await enviar(() => api<Convite>(`pools/${bolao.id}/invites`, "POST"));
     if (novo) setConvite(novo);
   }
 

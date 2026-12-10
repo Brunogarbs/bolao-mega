@@ -13,7 +13,7 @@ namespace Bolao.Api.Boloes;
 public static class ComprovantesEndpoints
 {
     public sealed record ComprovanteResponse(
-        Guid Id, string NomeDoArquivo, string TipoDeConteudo, long TamanhoEmBytes, string EnviadoPor, DateTimeOffset EnviadoEm, bool PossoExcluir);
+        Guid Id, string TipoDeConteudo, string EnviadoPor, DateTimeOffset EnviadoEm, bool PossoExcluir);
 
     public static void MapComprovantes(this IEndpointRouteBuilder app)
     {
@@ -37,7 +37,7 @@ public static class ComprovantesEndpoints
             .OrderBy(x => x.Comprovante.EnviadoEm).ThenBy(x => x.Comprovante.Id)
             .ToListAsync(ct);
         return Results.Ok(comprovantes.Select(x => new ComprovanteResponse(
-            x.Comprovante.Id, x.Comprovante.NomeDoArquivo, x.Comprovante.TipoDeConteudo, x.Comprovante.TamanhoEmBytes, x.Nome, x.Comprovante.EnviadoEm,
+            x.Comprovante.Id, x.Comprovante.TipoDeConteudo, x.Nome, x.Comprovante.EnviadoEm,
             acessoAoBolao.PodeOrganizar && x.Comprovante.PodeSerExcluidoPor(usuarioId, acessoAoBolao.Bolao.CriadoPorId))));
     }
 

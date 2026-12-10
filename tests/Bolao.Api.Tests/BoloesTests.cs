@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using Bolao.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bolao.Api.Tests;
 
@@ -169,23 +172,24 @@ public class BoloesTests(ApiFixture api)
         Assert.Equal(outro, Assert.Single((await (await turma.Membro.Http.GetAsync("/pools")).Json(HttpStatusCode.OK)).EnumerateArray()).Id());
         // O jogo copiado para o outro bolão e o resultado compartilhado continuam.
         Assert.Single((await (await turma.Membro.Http.GetAsync($"/pools/{outro}/games")).Json(HttpStatusCode.OK)).EnumerateArray());
-        Assert.Equal(HttpStatusCode.OK, (await api.NovoCliente().GetAsync($"/draws/megasena/{concurso}")).StatusCode);
+        using var escopo = api.Fabrica.Services.CreateScope();
+        Assert.True(await escopo.ServiceProvider.GetRequiredService<BolaoDbContext>().Resultados.AnyAsync(r => r.Concurso == concurso && r.BolaoId == null));
     }
 
     [Fact]
-    public async Task Bolao_usa_o_preco_configurado_ou_o_informado()
+    public async Task Preco_da_aposta_vem_da_configuracao_mesmo_se_outro_for_informado()
     {
         var turma = await Cenarios.TurmaAsync(api);
         var padrao = await Cenarios.BolaoAsync(api, turma, dezenasPorJogo: 8);
         var agora = api.Relogio.GetUtcNow();
-        var sobrescrito = await (await turma.Dono.Http.PostAsJsonAsync($"/pools", new
+        var informado = await (await turma.Dono.Http.PostAsJsonAsync($"/pools", new
         {
-            nome = "Preço antigo", loteria = "MegaDaVirada", concurso = 2955, dezenasPorJogo = 7, valorPorPessoa = 100m,
+            nome = "Preço inventado", loteria = "MegaDaVirada", concurso = 2955, dezenasPorJogo = 7, valorPorPessoa = 100m,
             precoDaApostaSimples = 5m, prazoParaJogos = agora.AddDays(5), prazoParaPagamento = agora.AddDays(5),
         })).Json(HttpStatusCode.Created);
 
         Assert.Equal(168m, (await (await turma.Dono.Http.GetAsync($"/pools/{padrao}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
-        Assert.Equal(35m, (await (await turma.Dono.Http.GetAsync($"/pools/{sobrescrito.Id()}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
+        Assert.Equal(42m, (await (await turma.Dono.Http.GetAsync($"/pools/{informado.Id()}")).Json(HttpStatusCode.OK)).GetProperty("precoPorJogo").GetDecimal());
     }
 
     [Fact]

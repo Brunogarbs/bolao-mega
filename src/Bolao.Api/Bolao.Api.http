@@ -96,9 +96,6 @@ Authorization: Bearer {{token}}
 ### Gerar convite do bolão
 POST {{base}}/pools/{{bolaoId}}/invites
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{ "validadeEmDias": 7 }
 
 ### Entrar no bolão (quem criou; convidado já entra ao aceitar o convite)
 POST {{base}}/pools/{{bolaoId}}/shares

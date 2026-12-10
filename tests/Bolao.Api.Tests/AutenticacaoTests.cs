@@ -181,7 +181,7 @@ public class AutenticacaoTests(ApiFixture api)
         var http = api.NovoCliente();
 
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health")).StatusCode);
-        Assert.Equal("resultado_indisponivel", await (await http.GetAsync("/draws/MegaSena/1")).Codigo(HttpStatusCode.NotFound));
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health/live")).StatusCode);
     }
 
     [Fact]
