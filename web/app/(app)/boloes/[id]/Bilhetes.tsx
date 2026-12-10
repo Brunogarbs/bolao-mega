@@ -34,7 +34,7 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
   return (
     <Cartao>
       <TituloDoCartao>Bilhetes da lotérica{bilhetes && bilhetes.length > 0 ? ` (${bilhetes.length})` : ""}</TituloDoCartao>
-      {error && <Aviso tom="erro">{error.message}</Aviso>}
+      {error && !bilhetes && <Aviso tom="erro">{error.message}</Aviso>}
       {bilhetes?.length === 0 && (
         <p className="text-sm text-suave">
           {organiza ? "Depois de apostar, anexe a foto ou o PDF de cada bilhete para todo mundo ver." : "O organizador ainda não anexou nenhum bilhete."}

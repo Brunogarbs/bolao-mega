@@ -57,6 +57,18 @@ export function erroDaResposta(status: number, corpo: unknown): ErroDaApi {
   return new ErroDaApi(status, problema.codigo, mensagem, campos, errosDeJogo);
 }
 
+/** O pedido nem chegou ao site: sem internet ou sinal ruim. */
+export const semConexao = () => new ErroDaApi(0, "sem_conexao", "Sem conexão. Confira sua internet e tente de novo.");
+
+/**
+ * O erro que deve tomar o lugar da tela. Com dados já carregados, uma falha passageira (rede, servidor) não apaga a
+ * tela, para não perder o que a pessoa está preenchendo; só apaga se ela perdeu o acesso ou o bolão sumiu.
+ */
+export function erroQueImpede(erro: ErroDaApi | undefined, dados: unknown): ErroDaApi | undefined {
+  if (!erro || dados === undefined) return erro;
+  return [401, 403, 404].includes(erro.status) ? erro : undefined;
+}
+
 export function mensagemDe(erro: unknown): string {
   if (erro instanceof ErroDaApi) return erro.message;
   if (erro instanceof Error) return erro.message;

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useEnvio } from "@/lib/useEnvio";
 import { CamposDeSenha, SENHA_VAZIA, senhasConferem } from "@/components/CamposDeSenha";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao } from "@/components/ui";
 
 export function FormularioDeNovaSenha() {
@@ -40,7 +41,7 @@ export function FormularioDeNovaSenha() {
 
   const erroDoCampo = erro?.campo("novaSenha") ?? erro?.campo("senha");
   return (
-    <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
+    <Formulario erro={erro} onSubmit={aoEnviar} className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold">Criar nova senha</h1>
       {erro && !erroDoCampo && (
         <Aviso tom="erro">
@@ -56,6 +57,6 @@ export function FormularioDeNovaSenha() {
       <Botao type="submit" carregando={carregando}>
         Salvar nova senha
       </Botao>
-    </form>
+    </Formulario>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useEnvio } from "@/lib/useEnvio";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo } from "@/components/ui";
 
 /** Convite direto: vai por e-mail e, para quem já tem conta, aparece também na tela inicial. */
@@ -24,7 +25,7 @@ export function ConvidarPorNome({ bolaoId }: { bolaoId: string }) {
   }
 
   return (
-    <form onSubmit={convidar} className="flex flex-col gap-3" noValidate>
+    <Formulario erro={erro} onSubmit={convidar} className="flex flex-col gap-3">
       {erro && !erro.campo("destinatario") && <Aviso tom="erro">{erro.message}</Aviso>}
       {mensagem && <Aviso tom="sucesso">{mensagem}</Aviso>}
       <Campo
@@ -44,6 +45,6 @@ export function ConvidarPorNome({ bolaoId }: { bolaoId: string }) {
       <Botao type="submit" carregando={carregando} disabled={destinatario.trim().length === 0}>
         Enviar convite
       </Botao>
-    </form>
+    </Formulario>
   );
 }

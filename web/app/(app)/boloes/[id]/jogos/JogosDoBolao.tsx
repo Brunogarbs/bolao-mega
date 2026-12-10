@@ -3,13 +3,14 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
+import { erroQueImpede } from "@/lib/erros";
 import { formatarDataHora, formatarDezena, formatarMoeda, plural } from "@/lib/formatos";
 import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
 import { Dezenas } from "@/components/dezenas";
-import { ErroAoCarregar } from "@/components/Erro";
+import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { FiltroPorPessoa } from "@/components/FiltroPorPessoa";
 import { SeletorDeDezenas } from "@/components/SeletorDeDezenas";
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, TituloDoCartao, Vazio } from "@/components/ui";
@@ -24,8 +25,9 @@ export function JogosDoBolao() {
   const [editando, setEditando] = useState<string | null>(null);
   const [pessoa, setPessoa] = useState<string | null>(null);
 
-  const erro = bolao.error ?? jogos.error;
-  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => (bolao.mutate(), jogos.mutate())} />;
+  const recarregar = () => void (bolao.mutate(), jogos.mutate());
+  const erro = erroQueImpede(bolao.error, bolao.data) ?? erroQueImpede(jogos.error, jogos.data);
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={recarregar} />;
   if (!bolao.data || !jogos.data) return <Carregando />;
 
   const b = bolao.data;
@@ -37,6 +39,7 @@ export function JogosDoBolao() {
 
   return (
     <div className="flex flex-col gap-4">
+      <SemAtualizar erro={bolao.error ?? jogos.error} tentarDeNovo={recarregar} />
       {!b.aceitaJogos ? (
         <Aviso tom="info">O prazo para jogos acabou em {formatarDataHora(b.prazoParaJogos)}. Os jogos não podem mais ser alterados.</Aviso>
       ) : !participa ? (

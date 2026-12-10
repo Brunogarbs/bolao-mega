@@ -6,6 +6,7 @@ import { api, sair } from "@/lib/api";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
 import { Voltar } from "@/components/Cabecalho";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo, Carregando, Cartao, Linha, TituloDoCartao } from "@/components/ui";
 
 export function MinhaConta() {
@@ -56,7 +57,7 @@ function ExcluirConta() {
         excluída”, porque fazem parte da aposta do grupo. Não dá para desfazer.
       </p>
       {confirmando ? (
-        <form onSubmit={excluir} className="mt-4 flex flex-col gap-3" noValidate>
+        <Formulario erro={erro} onSubmit={excluir} className="mt-4 flex flex-col gap-3">
           {erro && !erro.campo("senha") && <Aviso tom="erro">{erro.message}</Aviso>}
           <Campo
             id="senha"
@@ -76,7 +77,7 @@ function ExcluirConta() {
               Excluir conta
             </Botao>
           </div>
-        </form>
+        </Formulario>
       ) : (
         <Botao variante="fantasma" className="mt-2 px-0 text-red-700 hover:bg-transparent hover:underline dark:text-red-300 dark:hover:bg-transparent" onClick={() => setConfirmando(true)}>
           Quero excluir minha conta

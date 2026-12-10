@@ -2,28 +2,30 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { api, useApi } from "@/lib/api";
+import { api, useApi, useApiOuNada } from "@/lib/api";
+import { erroQueImpede } from "@/lib/erros";
 import { formatarDataHora, formatarMoeda, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao, type Rateio } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { CampoMoeda } from "@/components/CampoMoeda";
 import { Chuva } from "@/components/efeitos";
-import { ErroAoCarregar } from "@/components/Erro";
+import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, TituloDoCartao, Vazio } from "@/components/ui";
 
 export function RateioDoBolao() {
   const { id } = useParams<{ id: string }>();
   const bolao = useApi<Bolao>(`pools/${id}`);
-  const rateio = useApi<Rateio>(`pools/${id}/split`, { shouldRetryOnError: false });
+  const rateio = useApiOuNada<Rateio>(`pools/${id}/split`, "premio_nao_informado");
   const [alterando, setAlterando] = useState(false);
   // Conta quantas vezes o prêmio foi salvo nesta visita: cada uma solta uma chuva de papel picado.
   const [festas, setFestas] = useState(0);
 
-  const semPremio = rateio.error?.codigo === "premio_nao_informado";
-  const erro = bolao.error ?? (semPremio ? undefined : rateio.error);
-  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => (bolao.mutate(), rateio.mutate())} />;
-  if (!bolao.data || (!rateio.data && !semPremio)) return <Carregando />;
+  const recarregar = () => void (bolao.mutate(), rateio.mutate());
+  const erro = erroQueImpede(bolao.error, bolao.data) ?? erroQueImpede(rateio.error, rateio.data);
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={recarregar} />;
+  if (!bolao.data || rateio.data === undefined) return <Carregando />;
 
   const organiza = podeOrganizar(bolao.data.meuPapel);
   const aoInformar = async () => {
@@ -32,9 +34,11 @@ export function RateioDoBolao() {
     await Promise.all([rateio.mutate(), bolao.mutate()]);
   };
 
-  if (semPremio || !rateio.data)
+  const semAtualizar = <SemAtualizar erro={bolao.error ?? rateio.error} tentarDeNovo={recarregar} />;
+  if (!rateio.data)
     return (
       <div className="flex flex-col gap-4">
+        {semAtualizar}
         <Vazio titulo="O valor do prêmio ainda não foi informado.">
           {organiza ? "Se o bolão foi premiado, informe abaixo o valor que caiu na conta." : "Quando o organizador informar o prêmio, a divisão aparece aqui."}
         </Vazio>
@@ -45,6 +49,7 @@ export function RateioDoBolao() {
   const r = rateio.data;
   return (
     <div className="flex flex-col gap-4">
+      {semAtualizar}
       {festas > 0 && r.valorTotalRecebido > 0 && <Chuva key={festas} />}
       <Cartao>
         <TituloDoCartao
@@ -167,7 +172,7 @@ function InformarPremio({
 
   return (
     <Cartao>
-      <form onSubmit={informar} className="flex flex-col gap-3" noValidate>
+      <Formulario erro={erro} onSubmit={informar} className="flex flex-col gap-3">
         <CampoMoeda
           id="valor"
           rotulo="Valor total recebido"
@@ -187,7 +192,7 @@ function InformarPremio({
             </Botao>
           )}
         </div>
-      </form>
+      </Formulario>
     </Cartao>
   );
 }

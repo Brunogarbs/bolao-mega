@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { codigoDoConvite } from "@/lib/convite";
 import { useEnvio } from "@/lib/useEnvio";
 import { CamposDeSenha, SENHA_VAZIA, senhasConferem } from "@/components/CamposDeSenha";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo } from "@/components/ui";
 import { ReenviarConfirmacao } from "./ReenviarConfirmacao";
 
@@ -47,7 +48,7 @@ export function FormularioDeCadastro() {
     );
 
   return (
-    <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
+    <Formulario erro={erro} onSubmit={aoEnviar} className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold">Criar conta</h1>
       {convite && <Aviso tom="info">Você recebeu um convite! Crie sua conta e depois é só entrar no bolão.</Aviso>}
       {erro && Object.keys(erro.campos).length === 0 && <Aviso tom="erro">{erro.message}</Aviso>}
@@ -82,6 +83,6 @@ export function FormularioDeCadastro() {
           Entrar
         </Link>
       </p>
-    </form>
+    </Formulario>
   );
 }

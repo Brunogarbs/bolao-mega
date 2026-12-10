@@ -5,6 +5,7 @@ import { formatarDataHora } from "@/lib/formatos";
 import { podeOrganizar, type Bolao, type Membro, type Papel, type Participante } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
+import { Confirmacao } from "@/components/Confirmacao";
 import { Carimbo } from "@/components/efeitos";
 import { Aviso, Botao, Cartao, Etiqueta, TituloDoCartao } from "@/components/ui";
 import { SaidaDoBolao } from "./SaidaDoBolao";
@@ -53,10 +54,10 @@ function LinhaDaPessoa({
   const souDono = bolao.meuPapel === "Dono";
   // Só o dono remove admin; para sair há um botão próprio no fim da página.
   const podeRemover = !souEu && (membro.papel === "Membro" ? organiza : membro.papel === "Admin" && souDono);
+  const podeMudarPapel = souDono && membro.papel !== "Dono";
   const pagamento = useEnvio();
   const papel = useEnvio();
   const novoPapel: Papel = membro.papel === "Admin" ? "Membro" : "Admin";
-  const erro = pagamento.erro ?? papel.erro;
 
   async function alternarPagamento(participante: Participante) {
     await pagamento.enviar(() => api(`pools/${bolao.id}/shares/${participante.participacaoId}`, "PATCH", { pago: !participante.pagou }));
@@ -64,8 +65,12 @@ function LinhaDaPessoa({
   }
 
   async function mudarPapel() {
-    await papel.enviar(() => api(`pools/${bolao.id}/members/${membro.usuarioId}`, "PATCH", { papel: novoPapel }));
-    aoMudar();
+    const ok = await papel.enviar(async () => {
+      await api(`pools/${bolao.id}/members/${membro.usuarioId}`, "PATCH", { papel: novoPapel });
+      return true;
+    });
+    if (ok) aoMudar();
+    return ok === true;
   }
 
   return (
@@ -83,19 +88,6 @@ function LinhaDaPessoa({
             <p className="text-xs text-suave">
               {!p ? "só acompanha" : p.pagoEm ? `pagou em ${formatarDataHora(p.pagoEm)}` : "pagamento pendente"}
             </p>
-            <div className="flex gap-4">
-              {souDono && membro.papel !== "Dono" && (
-                <button
-                  type="button"
-                  disabled={papel.carregando}
-                  onClick={mudarPapel}
-                  className="link-animado py-1 text-xs font-semibold text-marca-700 disabled:opacity-50 dark:text-marca-300"
-                >
-                  {novoPapel === "Admin" ? "Tornar admin" : "Tirar admin"}
-                </button>
-              )}
-              {podeRemover && <SaidaDoBolao bolao={bolao} membro={membro} souEu={false} aoMudar={aoMudar} />}
-            </div>
           </div>
         </div>
         {p && (
@@ -114,7 +106,30 @@ function LinhaDaPessoa({
           </div>
         )}
       </div>
-      {erro && <Aviso tom="erro" className="mt-2">{erro.message}</Aviso>}
+      {(podeMudarPapel || podeRemover) && (
+        // Alinhado ao nome (o texto dos botões, não a borda), em linha própria para caber o toque sem esbarrar.
+        <div className="ml-9 flex gap-3">
+          {podeMudarPapel && (
+            <Confirmacao
+              rotulo={novoPapel === "Admin" ? "Tornar admin" : "Tirar admin"}
+              rotuloAcessivel={novoPapel === "Admin" ? `Tornar ${membro.nome} admin` : `Tirar ${membro.nome} de admin`}
+              className="px-3 text-xs"
+              titulo={novoPapel === "Admin" ? `Tornar ${membro.nome} admin?` : `Tirar ${membro.nome} de admin?`}
+              acao={novoPapel === "Admin" ? "Tornar admin" : "Tirar admin"}
+              carregando={papel.carregando}
+              erro={papel.erro}
+              aoAbrir={papel.limparErro}
+              aoConfirmar={mudarPapel}
+            >
+              {novoPapel === "Admin"
+                ? "A pessoa vai poder editar o bolão, marcar pagamentos, convidar e remover gente, mexer nos jogos de todos e informar o resultado. A chave Pix continua só com você."
+                : "A pessoa continua no bolão, mas deixa de organizar."}
+            </Confirmacao>
+          )}
+          {podeRemover && <SaidaDoBolao bolao={bolao} membro={membro} souEu={false} aoMudar={aoMudar} />}
+        </div>
+      )}
+      {pagamento.erro && <Aviso tom="erro" className="mt-2">{pagamento.erro.message}</Aviso>}
     </li>
   );
 }

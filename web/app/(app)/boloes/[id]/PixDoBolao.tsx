@@ -6,6 +6,7 @@ import { formatarMoeda } from "@/lib/formatos";
 import type { Bolao, Pix, TipoDeChavePix } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo, Cartao, TituloDoCartao } from "@/components/ui";
 
 const TIPOS: Record<TipoDeChavePix, { nome: string; exemplo: string; teclado: "tel" | "numeric" | "email" | "text" }> = {
@@ -53,10 +54,10 @@ export function PixDoBolao({ bolao, faltaPagar, aoMudar }: { bolao: Bolao; falta
             Informar chave Pix
           </Botao>
         </div>
-      ) : error ? (
-        <Aviso tom="erro">{error.message}</Aviso>
       ) : pix ? (
         <Pagamento pix={pix} />
+      ) : error ? (
+        <Aviso tom="erro">{error.message}</Aviso>
       ) : (
         <div className="esqueleto h-24 rounded-xl" />
       )}
@@ -155,7 +156,7 @@ function FormularioDoPix({ bolao, pix, aoSalvar, cancelar }: { bolao: Bolao; pix
   }
 
   return (
-    <form onSubmit={salvar} className="flex flex-col gap-4" noValidate>
+    <Formulario erro={erro} onSubmit={salvar} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="tipoDaChave" className="text-sm font-semibold">
           Tipo da chave
@@ -214,6 +215,6 @@ function FormularioDoPix({ bolao, pix, aoSalvar, cancelar }: { bolao: Bolao; pix
           Tirar o Pix do bolão
         </Botao>
       )}
-    </form>
+    </Formulario>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useEnvio } from "@/lib/useEnvio";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo } from "@/components/ui";
 
 export default function PaginaEsqueciSenha() {
@@ -21,7 +22,7 @@ export default function PaginaEsqueciSenha() {
   }
 
   return (
-    <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
+    <Formulario erro={erro} onSubmit={aoEnviar} className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold">Esqueci a senha</h1>
       {enviado ? (
         <Aviso tom="sucesso">Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha.</Aviso>
@@ -38,6 +39,6 @@ export default function PaginaEsqueciSenha() {
       <Link href="/entrar" className="text-center text-sm text-suave hover:text-texto">
         Voltar para o login
       </Link>
-    </form>
+    </Formulario>
   );
 }

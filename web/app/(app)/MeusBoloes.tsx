@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useApi } from "@/lib/api";
+import { erroQueImpede } from "@/lib/erros";
 import { formatarDataHora, formatarMoeda, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import type { BolaoResumo } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { Inclinavel } from "@/components/efeitos";
-import { ErroAoCarregar } from "@/components/Erro";
+import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { Carregando, Etiqueta, LinkBotao, Vazio } from "@/components/ui";
 import { PedidosParaAprovar } from "@/components/PedidosParaAprovar";
 import { ConvitesRecebidos } from "./ConvitesRecebidos";
@@ -18,11 +19,13 @@ export function MeusBoloes() {
   const eu = useApiUsuario();
   const [agora] = useState(() => Date.now());
 
-  if (error) return <ErroAoCarregar erro={error} tentarDeNovo={() => mutate()} />;
+  const erro = erroQueImpede(error, boloes);
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => mutate()} />;
   if (!boloes) return <Carregando />;
 
   return (
     <div className="flex flex-col gap-5">
+      <SemAtualizar erro={error} tentarDeNovo={() => mutate()} />
       <div className="surgir flex items-end justify-between gap-3">
         <div>
           <p className="text-sm text-suave">{eu ? `Olá, ${eu.nome.split(" ")[0]}!` : "Olá!"}</p>

@@ -6,6 +6,7 @@ import { deInputDataHora, paraInputDataHora } from "@/lib/formatos";
 import type { Bolao, Loteria } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { CampoMoeda } from "@/components/CampoMoeda";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo, Cartao, TituloDoCartao } from "@/components/ui";
 
 const TAMANHOS = Array.from({ length: MAIOR_JOGO - MENOR_JOGO + 1 }, (_, i) => MENOR_JOGO + i);
@@ -82,7 +83,7 @@ export function FormularioDeBolao({
   return (
       <Cartao>
         {titulo && <TituloDoCartao>{titulo}</TituloDoCartao>}
-        <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
+        <Formulario erro={erro} onSubmit={aoEnviar} className="flex flex-col gap-4">
           <Campo id="nome" rotulo="Nome" placeholder="Ex.: Mega de sábado" value={nome} onChange={(e) => setNome(e.target.value)} erro={erro?.campo("nome")} />
 
           <fieldset className="flex flex-col gap-1.5">
@@ -182,7 +183,7 @@ export function FormularioDeBolao({
             </Botao>
             {cancelar}
           </div>
-        </form>
+        </Formulario>
       </Cartao>
   );
 }

@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useApi } from "@/lib/api";
+import { erroQueImpede } from "@/lib/erros";
 import { NOMES_DAS_LOTERIAS } from "@/lib/formatos";
 import type { MeuJogo } from "@/lib/tipos";
 import { Voltar } from "@/components/Cabecalho";
 import { Dezenas } from "@/components/dezenas";
-import { ErroAoCarregar } from "@/components/Erro";
+import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { Carregando, Cartao, Vazio } from "@/components/ui";
 
 export function MeusJogos() {
   const { data: jogos, error, mutate } = useApi<MeuJogo[]>("me/games");
-  if (error) return <ErroAoCarregar erro={error} tentarDeNovo={() => mutate()} />;
+  const erro = erroQueImpede(error, jogos);
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => mutate()} />;
   if (!jogos) return <Carregando />;
 
   // Agrupa por bolão, mantendo a ordem da Api.
@@ -20,6 +22,7 @@ export function MeusJogos() {
 
   return (
     <div className="flex flex-col gap-4">
+      <SemAtualizar erro={error} tentarDeNovo={() => mutate()} />
       <div>
         <Voltar href="/">Meus bolões</Voltar>
         <h1 className="text-xl font-bold">Meus jogos</h1>

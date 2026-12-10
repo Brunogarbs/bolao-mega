@@ -2,13 +2,14 @@
 
 import { useParams } from "next/navigation";
 import { api, useApi } from "@/lib/api";
+import { erroQueImpede } from "@/lib/erros";
 import { formatarCodigo, formatarDataHora, formatarMoeda, NOMES_DAS_LOTERIAS, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bolao } from "@/lib/tipos";
 import { useContagem } from "@/lib/useContagem";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
 import { ContagemRegressiva } from "@/components/efeitos";
-import { ErroAoCarregar } from "@/components/Erro";
+import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { PedidosParaAprovar } from "@/components/PedidosParaAprovar";
 import { Aviso, Botao, Carregando, Cartao, Linha, LinkBotao, TituloDoCartao } from "@/components/ui";
 import { Bilhetes } from "./Bilhetes";
@@ -24,7 +25,8 @@ export function ResumoDoBolao() {
   const eu = useApiUsuario();
   const participar = useEnvio();
 
-  if (error) return <ErroAoCarregar erro={error} tentarDeNovo={() => mutate()} />;
+  const erro = erroQueImpede(error, bolao);
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => mutate()} />;
   if (!bolao) return <Carregando />;
 
   const organiza = podeOrganizar(bolao.meuPapel);
@@ -39,6 +41,7 @@ export function ResumoDoBolao() {
 
   return (
     <div className="flex flex-col gap-4">
+      <SemAtualizar erro={error} tentarDeNovo={() => mutate()} />
       {bolao.aceitaJogos && <ContagemRegressiva ate={bolao.prazoParaJogos} rotulo="Jogos fecham em" />}
 
       {organiza && <PedidosParaAprovar bolaoId={id} />}

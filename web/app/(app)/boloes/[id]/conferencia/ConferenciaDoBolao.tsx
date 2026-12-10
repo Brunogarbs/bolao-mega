@@ -2,7 +2,8 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { api, useApi } from "@/lib/api";
+import { api, useApi, useApiOuNada } from "@/lib/api";
+import { erroQueImpede } from "@/lib/erros";
 import { formatarData, formatarDataHora, plural } from "@/lib/formatos";
 import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Conferencia, type FonteDoResultado, type JogoConferido } from "@/lib/tipos";
@@ -12,7 +13,7 @@ import { useResultadoOficial, type EstadoDaBusca } from "@/lib/useResultadoOfici
 import { useApiUsuario } from "@/lib/useUsuario";
 import { Dezenas } from "@/components/dezenas";
 import { Chuva } from "@/components/efeitos";
-import { ErroAoCarregar } from "@/components/Erro";
+import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { FiltroPorPessoa } from "@/components/FiltroPorPessoa";
 import { SeletorDeDezenas } from "@/components/SeletorDeDezenas";
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, TituloDoCartao, Vazio } from "@/components/ui";
@@ -20,7 +21,7 @@ import { Aviso, Botao, Carregando, Cartao, Etiqueta, TituloDoCartao, Vazio } fro
 export function ConferenciaDoBolao() {
   const { id } = useParams<{ id: string }>();
   const bolao = useApi<Bolao>(`pools/${id}`);
-  const conferencia = useApi<Conferencia>(`pools/${id}/check`, { shouldRetryOnError: false });
+  const conferencia = useApiOuNada<Conferencia>(`pools/${id}/check`, "resultado_indisponivel");
   const eu = useApiUsuario();
   const [corrigindo, setCorrigindo] = useState(false);
   const limpeza = useEnvio();
@@ -29,14 +30,14 @@ export function ConferenciaDoBolao() {
   const { estado: busca, buscar } = useResultadoOficial(
     id,
     bolao.data?.concurso,
-    conferencia.data ? conferencia.data.resultado.fonte !== "Api" : conferencia.error?.codigo === "resultado_indisponivel",
+    conferencia.data !== undefined && conferencia.data?.resultado.fonte !== "Api",
     () => conferencia.mutate(),
   );
 
-  const semResultado = conferencia.error?.codigo === "resultado_indisponivel";
-  const erro = bolao.error ?? (semResultado ? undefined : conferencia.error);
-  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={() => (bolao.mutate(), conferencia.mutate())} />;
-  if (!bolao.data || (!conferencia.data && !semResultado)) return <Carregando />;
+  const recarregar = () => void (bolao.mutate(), conferencia.mutate());
+  const erro = erroQueImpede(bolao.error, bolao.data) ?? erroQueImpede(conferencia.error, conferencia.data);
+  if (erro) return <ErroAoCarregar erro={erro} tentarDeNovo={recarregar} />;
+  if (!bolao.data || conferencia.data === undefined) return <Carregando />;
 
   const organiza = podeOrganizar(bolao.data.meuPapel);
   async function limpar() {
@@ -52,9 +53,11 @@ export function ConferenciaDoBolao() {
     return conferencia.mutate();
   };
 
-  if (semResultado || !conferencia.data)
+  const semAtualizar = <SemAtualizar erro={bolao.error ?? conferencia.error} tentarDeNovo={recarregar} />;
+  if (!conferencia.data)
     return (
       <div className="flex flex-col gap-4">
+        {semAtualizar}
         <Vazio titulo="O resultado ainda não saiu.">
           {organiza
             ? "Depois do sorteio o app busca sozinho. Se demorar, informe as dezenas abaixo."
@@ -71,6 +74,7 @@ export function ConferenciaDoBolao() {
 
   return (
     <div className="flex flex-col gap-4">
+      {semAtualizar}
       {premiados.length > 0 && <Chuva key={resultado.dezenas.join()} />}
       <Cartao>
         <TituloDoCartao

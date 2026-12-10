@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { erroDaResposta } from "@/lib/erros";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import { erroDaResposta, erroQueImpede, semConexao } from "@/lib/erros";
 
 describe("erroDaResposta", () => {
   it("Usa_o_detail_e_o_codigo_do_ProblemDetails", () => {
@@ -22,5 +23,38 @@ describe("erroDaResposta", () => {
   });
   it("Corpo_vazio_tem_mensagem_padrao", () => {
     expect(erroDaResposta(500, undefined).message).toMatch(/servidor/);
+  });
+});
+
+describe("erroQueImpede", () => {
+  it("Sem_dados_qualquer_erro_toma_a_tela", () => {
+    expect(erroQueImpede(semConexao(), undefined)?.codigo).toBe("sem_conexao");
+    expect(erroQueImpede(undefined, undefined)).toBeUndefined();
+  });
+  it("Com_dados_falha_passageira_nao_apaga_a_tela", () => {
+    expect(erroQueImpede(semConexao(), [])).toBeUndefined();
+    expect(erroQueImpede(erroDaResposta(503, undefined), {})).toBeUndefined();
+    // null = "ainda não existe" (sem resultado, sem prêmio): também é uma tela que precisa continuar.
+    expect(erroQueImpede(semConexao(), null)).toBeUndefined();
+  });
+  it("Quem_perdeu_o_acesso_nao_continua_vendo", () => {
+    expect(erroQueImpede(erroDaResposta(404, undefined), {})?.status).toBe(404);
+    expect(erroQueImpede(erroDaResposta(403, undefined), {})?.status).toBe(403);
+  });
+});
+
+describe("api", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("Falha_de_rede_vira_mensagem_em_portugues", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+    await expect(api("pools")).rejects.toMatchObject({ codigo: "sem_conexao", message: "Sem conexão. Confira sua internet e tente de novo." });
+  });
+  it("Pagina_de_erro_que_nao_e_JSON_nao_vaza_para_a_tela", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("<html>", { status: 504 })));
+    await expect(api("pools")).rejects.toMatchObject({ status: 504, message: "Algo deu errado no servidor. Tente de novo." });
+  });
+  it("Resposta_boa_ilegivel_e_erro_e_nao_sem_dados", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("<html>", { status: 200 })));
+    await expect(api("pools")).rejects.toMatchObject({ status: 502 });
   });
 });

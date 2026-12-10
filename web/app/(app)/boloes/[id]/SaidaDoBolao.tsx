@@ -60,14 +60,14 @@ export function SaidaDoBolao({ bolao, membro, souEu, aoMudar }: { bolao: Bolao; 
           </Botao>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={abrir}
+        <Botao
+          variante="fantasma"
+          className="px-3 text-xs text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
           aria-label={`Remover ${membro.nome} do bolão`}
-          className="link-animado py-1 text-xs font-semibold text-red-700 dark:text-red-300"
+          onClick={abrir}
         >
           Remover
-        </button>
+        </Botao>
       )}
       <dialog
         ref={dialogo}

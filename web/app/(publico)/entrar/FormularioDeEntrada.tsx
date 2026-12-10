@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api, entrar } from "@/lib/api";
 import { codigoDoConvite } from "@/lib/convite";
 import { useEnvio } from "@/lib/useEnvio";
+import { Formulario } from "@/components/Formulario";
 import { Aviso, Botao, Campo } from "@/components/ui";
 
 /** Só aceita voltar para caminhos do próprio site. */
@@ -41,7 +42,7 @@ export function FormularioDeEntrada() {
   }
 
   return (
-    <form onSubmit={aoEnviar} className="flex flex-col gap-4" noValidate>
+    <Formulario erro={erro} onSubmit={aoEnviar} className="flex flex-col gap-4">
       <h1 className="text-lg font-semibold">Entrar</h1>
       {parametros.get("confirmado") && <Aviso tom="sucesso">E-mail confirmado! Agora é só entrar.</Aviso>}
       {parametros.get("redefinida") && <Aviso tom="sucesso">Senha alterada. Entre com a nova senha.</Aviso>}
@@ -87,6 +88,6 @@ export function FormularioDeEntrada() {
           Criar conta
         </Link>
       </div>
-    </form>
+    </Formulario>
   );
 }
