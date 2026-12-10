@@ -108,7 +108,7 @@ public static class BoloesEndpoints
         BolaoDoGrupo.GarantirQuePodeCriarMais(await db.Boloes.CountAsync(b => b.CriadoPorId == usuarioId, ct));
 
         var agora = relogio.GetUtcNow();
-        var grupo = Grupo.Criar(req.Nome!, usuarioId, agora);
+        var grupo = Grupo.Criar(usuarioId, agora);
         var bolao = BolaoDoGrupo.Criar(
             grupo.Id, req.Nome!, req.Loteria!.Value, req.Concurso!.Value, req.DezenasPorJogo!.Value,
             precoDaApostaSimples, req.ValorPorPessoa!.Value, req.PrazoParaJogos!.Value, req.PrazoParaPagamento!.Value,
@@ -151,7 +151,6 @@ public static class BoloesEndpoints
             resultadoAtual: (await ResultadoDoBolao.ObterAsync(db, bolao, ct)).QueVale,
             resultadoDoNovo: (await ResultadoDoBolao.ObterAsync(db, id, dados.Loteria, dados.Concurso, ct)).QueVale,
             relogio.GetUtcNow());
-        (await db.Grupos.SingleAsync(g => g.Id == bolao.GrupoId, ct)).Renomear(bolao.Nome);
         await db.SaveChangesAsync(ct);
 
         return Results.NoContent();

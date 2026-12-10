@@ -54,7 +54,6 @@ public class MigrationsTests(PostgresFixture banco)
         foreach (var bolao in boloes)
         {
             var grupo = await contexto.Grupos.Include(g => g.Membros).AsNoTracking().SingleAsync(g => g.Id == bolao.GrupoId);
-            Assert.Equal(bolao.Nome, grupo.Nome);
             Assert.Equal(2, grupo.Membros.Count);
             Assert.Single(grupo.Membros, m => m.Papel == Domain.Grupos.Papel.Dono);
             Assert.Equal(1, await contexto.Jogos.CountAsync(j => j.BolaoId == bolao.Id));

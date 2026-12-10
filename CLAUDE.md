@@ -141,7 +141,7 @@ Alvo é `net9.0` (definido em `Directory.Build.props`, junto com `Nullable`, `Im
 
 ## Banco
 
-- PostgreSQL 17 via EF Core 9 + Npgsql; ASP.NET Core Identity (`IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>`). Registro em `AddInfra(configuration)`.
+- PostgreSQL 17 via EF Core 9 + Npgsql; ASP.NET Core Identity (`IdentityUserContext<Usuario, Guid>`, sem as tabelas de papéis: os papéis são os de `membros_do_grupo`). Registro em `AddInfra(configuration)`.
 - **Nomes em snake_case** (`EFCore.NamingConventions`), inclusive as tabelas do Identity (`usuarios`, `usuario_tokens`...). Check constraints são SQL cru: escreva os nomes de coluna em snake_case.
 - Ids gerados no domínio (`ValueGeneratedNever`): para inserir, `Add` explícito ou adicionar à coleção de um agregado carregado.
 - `DateTimeOffset` → `timestamptz`, sempre gravado em UTC (conversor global no `BolaoDbContext`); ao ler, o offset é zero.

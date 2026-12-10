@@ -8,31 +8,19 @@ namespace Bolao.Domain.Grupos;
 /// </summary>
 public sealed class Grupo : Entidade
 {
-    public const int TamanhoMaximoDoNome = 100;
-
     private readonly List<MembroDoGrupo> _membros = [];
 
-    public string Nome { get; private set; } = null!;
     public Guid DonoId { get; private init; }
     public DateTimeOffset CriadoEm { get; private init; }
     public IReadOnlyCollection<MembroDoGrupo> Membros => _membros.AsReadOnly();
 
     private Grupo() { }
 
-    public static Grupo Criar(string nome, Guid donoId, DateTimeOffset agora)
+    public static Grupo Criar(Guid donoId, DateTimeOffset agora)
     {
         var grupo = new Grupo { DonoId = donoId, CriadoEm = agora };
-        grupo.Renomear(nome);
         grupo._membros.Add(new MembroDoGrupo(grupo.Id, donoId, Papel.Dono, agora));
         return grupo;
-    }
-
-    public void Renomear(string nome)
-    {
-        nome = nome?.Trim() ?? "";
-        if (nome.Length == 0 || nome.Length > TamanhoMaximoDoNome)
-            throw new RegraDeNegocioException($"O nome do bolão deve ter entre 1 e {TamanhoMaximoDoNome} caracteres.");
-        Nome = nome;
     }
 
     public MembroDoGrupo AdicionarMembro(Guid usuarioId, DateTimeOffset agora)

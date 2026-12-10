@@ -15,7 +15,7 @@ internal sealed record Cenario(Usuario Dono, Grupo Grupo, BolaoDoGrupo Bolao, Pa
     public static async Task<Cenario> CriarAsync(PostgresFixture banco, int dezenasPorJogo = 6)
     {
         var dono = await banco.CriarUsuarioAsync();
-        var grupo = Grupo.Criar("Família", dono.Id, Agora);
+        var grupo = Grupo.Criar(dono.Id, Agora);
         var bolao = BolaoDoGrupo.Criar(
             grupo.Id, "Virada 2026", Loteria.MegaDaVirada, 2_955, dezenasPorJogo,
             precoDaApostaSimples: 6.00m, valorPorPessoa: 50.00m,

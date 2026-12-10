@@ -44,6 +44,5 @@ internal sealed class BolaoConfig : IEntityTypeConfiguration<BolaoDoGrupo>
 
         builder.HasIndex(b => b.GrupoId).IsUnique();
         builder.HasIndex(b => new { b.CriadoPorId, b.ChaveDeEnvio }).IsUnique();
-        builder.HasIndex(b => new { b.Loteria, b.Concurso });
     }
 }

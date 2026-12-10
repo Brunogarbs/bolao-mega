@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Bolao.Infra.Persistencia;
 
 public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
-    : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
+    : IdentityUserContext<Usuario, Guid>(options), IDataProtectionKeyContext
 {
     public const string NomeDaConnectionString = "Bolao";
 
@@ -53,13 +53,6 @@ public sealed class BolaoDbContext(DbContextOptions<BolaoDbContext> options)
         });
 
         // O Identity fixa nomes "AspNet*"; renomeia para snake_case como o resto do banco.
-        builder.Entity<IdentityRole<Guid>>(papel =>
-        {
-            papel.ToTable("papeis");
-            papel.HasIndex(r => r.NormalizedName).HasDatabaseName("ix_papeis_normalized_name");
-        });
-        builder.Entity<IdentityRoleClaim<Guid>>().ToTable("papel_claims");
-        builder.Entity<IdentityUserRole<Guid>>().ToTable("usuario_papeis");
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("usuario_claims");
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("usuario_logins");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("usuario_tokens");

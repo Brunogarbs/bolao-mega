@@ -186,6 +186,10 @@ public class BolaoDoGrupoTests
     public void Nome_vazio_lanca() => Assert.Throws<RegraDeNegocioException>(() => Criar(nome: " "));
 
     [Fact]
+    public void Nome_longo_demais_lanca() =>
+        Assert.Throws<RegraDeNegocioException>(() => Criar(nome: new string('a', BolaoDoGrupo.TamanhoMaximoDoNome + 1)));
+
+    [Fact]
     public void Concurso_invalido_lanca() => Assert.Throws<RegraDeNegocioException>(() => Criar(concurso: 0));
 
     [Theory]

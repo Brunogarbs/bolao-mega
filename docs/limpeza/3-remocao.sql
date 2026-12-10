@@ -1,8 +1,7 @@
 -- 3. REMOÇÃO, só dos itens de certeza ALTA. Rode a verificação e o backup antes.
 --
--- ATENÇÃO: neste projeto quem muda o banco são as migrations do EF, aplicadas sozinhas quando a Api sobe.
--- O caminho recomendado é uma migration com estes mesmos comandos, e não rodar este arquivo à mão. Se rodar à mão,
--- a migration correspondente precisa do IF EXISTS, senão a Api não sobe na publicação seguinte.
+-- NÃO RODE: ficou só como registro. A remoção é feita pela migration SemPapeisNemNomeDoGrupo, aplicada quando a Api
+-- sobe. Rodar este arquivo antes dela faria a migration falhar e a Api não subiria.
 
 BEGIN;
 
@@ -28,7 +27,6 @@ DROP INDEX IF EXISTS ix_boloes_loteria_concurso;
 
 COMMIT;
 
--- 3.3 grupos.nome: NÃO rode junto. A Api que está no ar grava essa coluna, e sem ela ninguém cria bolão.
--- São duas publicações: a primeira deixa a coluna opcional e para de gravar; só a segunda remove.
---   1ª publicação:  ALTER TABLE grupos ALTER COLUMN nome DROP NOT NULL;
---   2ª publicação:  ALTER TABLE grupos DROP COLUMN IF EXISTS nome;
+-- 3.3 grupos.nome sai em duas publicações, porque a Api que está no ar durante a troca ainda grava a coluna:
+--   1ª (SemPapeisNemNomeDoGrupo):  ALTER TABLE grupos ALTER COLUMN nome SET DEFAULT '';  e a Api para de gravar.
+--   2ª:                            ALTER TABLE grupos DROP COLUMN nome;

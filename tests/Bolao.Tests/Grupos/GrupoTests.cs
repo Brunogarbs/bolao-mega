@@ -11,29 +11,18 @@ public class GrupoTests
     [Fact]
     public void Criar_adiciona_o_criador_como_dono()
     {
-        var grupo = Grupo.Criar("  Família  ", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
 
-        Assert.Equal("Família", grupo.Nome);
         var membro = Assert.Single(grupo.Membros);
         Assert.Equal(Dono, membro.UsuarioId);
         Assert.Equal(Papel.Dono, membro.Papel);
         Assert.True(grupo.PodeOrganizar(Dono));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void Nome_vazio_lanca(string nome) =>
-        Assert.Throws<RegraDeNegocioException>(() => Grupo.Criar(nome, Dono, Agora));
-
-    [Fact]
-    public void Nome_longo_demais_lanca() =>
-        Assert.Throws<RegraDeNegocioException>(() => Grupo.Criar(new string('a', Grupo.TamanhoMaximoDoNome + 1), Dono, Agora));
-
     [Fact]
     public void Novo_membro_entra_como_membro_e_nao_organiza()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
         var ana = Guid.NewGuid();
 
         grupo.AdicionarMembro(ana, Agora);
@@ -45,7 +34,7 @@ public class GrupoTests
     [Fact]
     public void Adicionar_membro_existente_nao_duplica()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
         var ana = Guid.NewGuid();
 
         var primeiro = grupo.AdicionarMembro(ana, Agora);
@@ -58,7 +47,7 @@ public class GrupoTests
     [Fact]
     public void Admin_pode_organizar()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
         var ana = Guid.NewGuid();
         grupo.AdicionarMembro(ana, Agora);
 
@@ -70,7 +59,7 @@ public class GrupoTests
     [Fact]
     public void Nao_e_possivel_promover_a_dono_nem_rebaixar_o_dono()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
         var ana = Guid.NewGuid();
         grupo.AdicionarMembro(ana, Agora);
 
@@ -81,7 +70,7 @@ public class GrupoTests
     [Fact]
     public void Definir_papel_de_quem_nao_e_membro_lanca()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
 
         Assert.Throws<RegraDeNegocioException>(() => grupo.DefinirPapel(Guid.NewGuid(), Papel.Admin));
     }
@@ -89,7 +78,7 @@ public class GrupoTests
     [Fact]
     public void Cada_um_sai_organizador_tira_membro_e_so_o_dono_tira_admin()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
         var (admin, outroAdmin, membro, outro) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         foreach (var id in new[] { admin, outroAdmin, membro, outro })
             grupo.AdicionarMembro(id, Agora);
@@ -108,7 +97,7 @@ public class GrupoTests
     [Fact]
     public void Removido_deixa_de_ser_membro_e_o_dono_nunca_sai()
     {
-        var grupo = Grupo.Criar("Trabalho", Dono, Agora);
+        var grupo = Grupo.Criar(Dono, Agora);
         var ana = Guid.NewGuid();
         grupo.AdicionarMembro(ana, Agora);
 
