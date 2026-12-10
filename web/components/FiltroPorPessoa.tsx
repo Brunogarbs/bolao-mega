@@ -1,8 +1,17 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { PessoaComJogos } from "@/lib/jogosPorPessoa";
 
-/** Botões para ver só os jogos de uma pessoa. `selecionada` nula = todos. */
+const PILULA = "min-h-11 rounded-full border font-semibold transition-colors";
+const ATIVA = "border-marca-600 bg-marca-600 text-white";
+const INATIVA = "border-contorno bg-superficie hover:border-marca-500";
+
+/**
+ * Filtro dos jogos por pessoa: Todos, Meus e uma lista com o resto, para não crescer com o bolão.
+ * Uma linha no computador; no celular a lista fica na linha de baixo, para o nome caber.
+ * `selecionada` nula = todos.
+ */
 export function FiltroPorPessoa({
   pessoas,
   total,
@@ -17,42 +26,69 @@ export function FiltroPorPessoa({
   euId?: string;
 }) {
   if (pessoas.length < 2) return null;
+  const eu = pessoas.find((p) => p.usuarioId === euId);
+  const outros = pessoas.filter((p) => p !== eu);
+  const comJogos = outros.filter((p) => p.jogos > 0);
+  const semJogos = outros.filter((p) => p.jogos === 0);
+  const outro = outros.find((p) => p.usuarioId === selecionada);
+
   return (
-    <div role="group" aria-label="Filtrar jogos por pessoa" className="mb-2 flex flex-wrap gap-2">
-      <Opcao ativa={selecionada === null} onClick={() => aoSelecionar(null)} nome="Todos" jogos={total} />
-      {pessoas.map((p) => (
-        <Opcao
-          key={p.usuarioId}
-          ativa={selecionada === p.usuarioId}
-          onClick={() => aoSelecionar(selecionada === p.usuarioId ? null : p.usuarioId)}
-          nome={p.usuarioId === euId ? "Você" : p.nome}
-          jogos={p.jogos}
-          inicial={p.nome.trim().charAt(0).toUpperCase()}
-        />
-      ))}
+    <div role="group" aria-label="Filtrar jogos por pessoa" className="mb-2 flex flex-wrap gap-2 sm:flex-nowrap">
+      <Opcao ativa={selecionada === null} onClick={() => aoSelecionar(null)} jogos={total}>
+        Todos
+      </Opcao>
+      {eu && (
+        <Opcao ativa={selecionada === eu.usuarioId} onClick={() => aoSelecionar(eu.usuarioId)} jogos={eu.jogos}>
+          Meus
+        </Opcao>
+      )}
+      <div className="relative min-w-0 basis-full sm:max-w-72 sm:flex-1 sm:basis-0">
+        <select
+          aria-label="Ver os jogos de outra pessoa"
+          value={outro?.usuarioId ?? ""}
+          onChange={(e) => aoSelecionar(e.target.value || null)}
+          className={`${PILULA} w-full cursor-pointer appearance-none truncate pr-8 pl-3.5 text-base ${outro ? ATIVA : INATIVA}`}
+        >
+          <option value="" disabled hidden>
+            {eu ? "Outra pessoa" : "Uma pessoa"}
+          </option>
+          {comJogos.length > 0 && <Grupo titulo="Com jogos" pessoas={comJogos} />}
+          {semJogos.length > 0 && <Grupo titulo="Sem jogos" pessoas={semJogos} />}
+        </select>
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className={`pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 ${outro ? "text-white" : "text-suave"}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </div>
     </div>
   );
 }
 
-function Opcao({ ativa, onClick, nome, jogos, inicial }: { ativa: boolean; onClick: () => void; nome: string; jogos: number; inicial?: string }) {
-  const cores = ativa
-    ? "border-marca-600 bg-marca-600 text-white shadow-[0_6px_16px_-6px_rgb(17_131_74/0.7)]"
-    : "border-borda-forte bg-superficie hover:border-marca-500";
+function Grupo({ titulo, pessoas }: { titulo: string; pessoas: PessoaComJogos[] }) {
+  // Cor própria: no computador a lista herdaria o branco da pílula ativa.
   return (
-    <button
-      type="button"
-      aria-pressed={ativa}
-      onClick={onClick}
-      className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border py-1 pr-3 text-sm transition-all duration-300 ease-[var(--ease-mola)] hover:-translate-y-0.5 active:scale-95 ${
-        inicial ? "pl-1.5" : "pl-4"
-      } ${cores} ${jogos === 0 && !ativa ? "border-dashed font-normal text-suave" : "font-semibold"}`}
-    >
-      {inicial && (
-        <span aria-hidden className={`bola size-7 shrink-0 text-xs ${ativa ? "bola-ouro" : "bola-verde"}`}>
-          {inicial}
-        </span>
-      )}
-      <span className="truncate">{nome}</span>
+    <optgroup label={titulo} className="bg-superficie text-texto">
+      {pessoas.map((p) => (
+        <option key={p.usuarioId} value={p.usuarioId} className="bg-superficie text-texto">
+          {p.jogos > 0 ? `${p.nome} (${p.jogos})` : p.nome}
+        </option>
+      ))}
+    </optgroup>
+  );
+}
+
+function Opcao({ ativa, onClick, jogos, children }: { ativa: boolean; onClick: () => void; jogos: number; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={ativa} onClick={onClick} className={`${PILULA} inline-flex flex-1 items-center justify-center gap-1.5 sm:flex-none px-3.5 text-sm ${ativa ? ATIVA : INATIVA}`}>
+      {children}
       <span className={`tabular text-xs ${ativa ? "text-white" : "text-suave"}`}>
         {jogos}
         <span className="sr-only"> jogos</span>

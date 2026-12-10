@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Logo: bola verde com "M" e o nome. */
+/** Logo: bola verde com "M" e o nome, que some no cabeçalho de telas muito estreitas. */
 export function Marca({ grande = false }: { grande?: boolean }) {
   return (
     <Link href="/" className="group inline-flex min-h-11 items-center gap-2.5" aria-label="Bolão Mega, início">
@@ -10,7 +10,7 @@ export function Marca({ grande = false }: { grande?: boolean }) {
       >
         M
       </span>
-      <span className={`font-display font-extrabold tracking-tight ${grande ? "text-3xl" : "text-lg"}`}>
+      <span className={`font-display font-extrabold tracking-tight ${grande ? "text-3xl" : "text-lg max-[359px]:hidden"}`}>
         bolão<span className="text-marca-700 dark:text-marca-300">mega</span>
       </span>
     </Link>
