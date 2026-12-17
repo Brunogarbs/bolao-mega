@@ -11,6 +11,7 @@ import { Inclinavel } from "@/components/efeitos";
 import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
 import { Carregando, Etiqueta, LinkBotao, Vazio } from "@/components/ui";
 import { PedidosParaAprovar } from "@/components/PedidosParaAprovar";
+import { BoasVindas } from "./BoasVindas";
 import { ConvitesRecebidos } from "./ConvitesRecebidos";
 import { MeusPedidos } from "./MeusPedidos";
 
@@ -40,6 +41,7 @@ export function MeusBoloes() {
         Buscar bolão por código ou nome
       </LinkBotao>
 
+      <BoasVindas />
       <PedidosParaAprovar />
       <ConvitesRecebidos />
       <MeusPedidos />

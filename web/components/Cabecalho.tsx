@@ -103,6 +103,9 @@ function MenuDaConta({ eu, caminho }: { eu?: Usuario; caminho: string }) {
         <Link href="/conta" onClick={fechar} className={`${item} hover:bg-superficie-2`}>
           Minha conta
         </Link>
+        <Link href="/ajuda" onClick={fechar} className={`${item} hover:bg-superficie-2`}>
+          Como funciona
+        </Link>
         <button type="button" onClick={sair} className={`${item} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40`}>
           Sair
         </button>

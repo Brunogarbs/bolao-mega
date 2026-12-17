@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import { AlternarTema } from "@/components/AlternarTema";
@@ -52,6 +53,10 @@ export default function LayoutPublico({ children }: LayoutProps<"/">) {
             <Suspense fallback={<Carregando linhas={2} />}>{children}</Suspense>
           </div>
         </div>
+        <Link href="/ajuda" className="surgir mx-auto mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-marca-700 dark:text-marca-300" style={{ "--i": 3 } as CSSProperties}>
+          <span aria-hidden className="bola bola-verde size-6 pl-0.5 text-[0.625rem]">▶</span>
+          Como funciona? Veja o vídeo de 1 minuto
+        </Link>
       </main>
     </div>
   );

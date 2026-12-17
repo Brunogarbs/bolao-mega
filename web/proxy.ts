@@ -4,7 +4,7 @@ import { destinoSeguro } from "@/lib/destino";
 const COOKIE_DA_SESSAO = "bolao_sessao";
 
 /** Telas abertas a quem não está logado. */
-const PUBLICAS = ["/entrar", "/cadastro", "/confirmar-email", "/esqueci-senha", "/redefinir-senha", "/privacidade"];
+const PUBLICAS = ["/entrar", "/cadastro", "/confirmar-email", "/esqueci-senha", "/redefinir-senha", "/privacidade", "/ajuda"];
 
 /**
  * Checagem otimista: sem cookie de sessão, manda para o login guardando o destino (ex.: link de convite).
@@ -30,6 +30,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tudo, menos a Api interna, arquivos do Next, ícones e o manifesto do PWA.
-  matcher: ["/((?!api|_next/static|_next/image|icones|icon|apple-icon|favicon.ico|manifest.webmanifest).*)"],
+  // Tudo, menos a Api interna, arquivos do Next, ícones, o manifesto do PWA e o vídeo de Como funciona (aberto a todos).
+  matcher: ["/((?!api|_next/static|_next/image|icones|icon|apple-icon|favicon.ico|manifest.webmanifest|videos/).*)"],
 };
