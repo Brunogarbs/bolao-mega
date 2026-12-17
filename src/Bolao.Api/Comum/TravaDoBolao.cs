@@ -26,8 +26,14 @@ public static class TravaDoBolao
 
     /// <summary>Para rotas com o código do convite em {codigo}.</summary>
     public static RouteHandlerBuilder UmaGravacaoPorVezNoBolaoDoConvite(this RouteHandlerBuilder rota) =>
-        rota.Travando(valores => valores["codigo"]?.ToString() is { } codigo
-            ? $"SELECT 1 FROM boloes WHERE grupo_id = (SELECT grupo_id FROM convites WHERE codigo = {codigo}) FOR NO KEY UPDATE" : (FormattableString?)null);
+        rota.Travando(valores => valores["codigo"]?.ToString() is { } codigo ? DoConvite(codigo) : null);
+
+    /// <summary>Trava o bolão do convite numa transação já aberta, quando o código vem no corpo da requisição.</summary>
+    public static Task TravarBolaoDoConviteAsync(this BolaoDbContext db, string codigo, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync(DoConvite(codigo), ct);
+
+    private static FormattableString DoConvite(string codigo) =>
+        $"SELECT 1 FROM boloes WHERE grupo_id = (SELECT grupo_id FROM convites WHERE codigo = {codigo}) FOR NO KEY UPDATE";
 
     /// <summary>
     /// Para limites que somam todos os bolões da pessoa. Exige uma transação aberta e vem sempre depois da trava do bolão:

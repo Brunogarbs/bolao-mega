@@ -33,9 +33,10 @@ export function ConfirmacaoDeEmail() {
 
   async function aoEnviar(e: React.FormEvent) {
     e.preventDefault();
-    const destino = convite ? `/convite/${convite}` : "/";
     const seguir = await enviar(async () => {
-      const { usuario } = await api<{ usuario: string }>("auth/confirm-email", "POST", { usuarioId, token, senha });
+      const { usuario, bolaoId } = await api<{ usuario: string; bolaoId: string | null }>("auth/confirm-email", "POST", { usuarioId, token, senha, convite });
+      // Com o convite valendo, a Api já pôs a pessoa no bolão; vencido, a tela do convite explica.
+      const destino = bolaoId ? `/boloes/${bolaoId}` : convite ? `/convite/${convite}` : "/";
       // Confirmado: se a entrada falhar, é só entrar pelo login.
       return entrar(usuario, senha).then(
         () => destino,

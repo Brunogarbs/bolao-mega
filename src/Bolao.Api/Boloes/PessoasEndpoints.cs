@@ -51,18 +51,8 @@ public static class PessoasEndpoints
     {
         var usuarioId = principal.UsuarioId();
         var agora = relogio.GetUtcNow();
-        var convite = await db.Convites.AsNoTracking().SingleOrDefaultAsync(c => c.Codigo == codigo, ct);
-        var bolao = convite is null || !convite.Valido(agora)
-            ? null
-            : await db.Boloes.AsNoTracking().SingleOrDefaultAsync(b => b.GrupoId == convite.GrupoId, ct);
-        if (bolao is null)
+        if (await EntradaNoBolao.PorConviteAsync(db, codigo, usuarioId, agora, ct) is not { } bolao)
             return Problemas.Erro(StatusCodes.Status404NotFound, "convite_invalido", "Convite inválido ou expirado. Peça um novo link ao organizador.");
-
-        await EntradaNoBolao.EntrarAsync(db, bolao, usuarioId, agora, ct);
-        // Se também tinha pedido para entrar, não há mais o que responder.
-        var pedido = await db.PedidosDeEntrada.SingleOrDefaultAsync(
-            p => p.GrupoId == bolao.GrupoId && p.UsuarioId == usuarioId && p.Situacao == SituacaoDoPedido.Pendente, ct);
-        pedido?.Cancelar(agora);
         await db.SaveChangesAsync(ct);
 
         return Results.Ok(new ConviteAceitoResponse(bolao.Id, bolao.Nome));

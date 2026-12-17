@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { destinoSeguro } from "@/lib/destino";
 
 const COOKIE_DA_SESSAO = "bolao_sessao";
 
@@ -20,8 +21,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Já logado (ex.: confirmou o e-mail em outra aba): segue para onde ia, como o convite.
   if (logado && (pathname === "/entrar" || pathname === "/cadastro")) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL(destinoSeguro(request.nextUrl.searchParams.get("voltar")), request.url));
   }
 
   return NextResponse.next();

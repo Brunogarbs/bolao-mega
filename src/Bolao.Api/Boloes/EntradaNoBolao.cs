@@ -1,4 +1,6 @@
 using Bolao.Domain.Boloes;
+using Bolao.Api.Comum;
+using Bolao.Domain.Grupos;
 using Bolao.Domain.Participacoes;
 using Bolao.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -23,5 +25,25 @@ internal static class EntradaNoBolao
             return false;
         db.Participacoes.Add(new Participacao(bolao.Id, usuarioId, agora));
         return true;
+    }
+
+    /// <summary>
+    /// Entra pelo código do convite e cancela o pedido de entrada que a pessoa tivesse feito. Nulo se o convite não vale.
+    /// Precisa da trava do bolão do convite (<see cref="TravaDoBolao"/>). Não salva.
+    /// </summary>
+    public static async Task<BolaoDoGrupo?> PorConviteAsync(BolaoDbContext db, string codigo, Guid usuarioId, DateTimeOffset agora, CancellationToken ct)
+    {
+        var convite = await db.Convites.AsNoTracking().SingleOrDefaultAsync(c => c.Codigo == codigo, ct);
+        var bolao = convite is null || !convite.Valido(agora)
+            ? null
+            : await db.Boloes.AsNoTracking().SingleOrDefaultAsync(b => b.GrupoId == convite.GrupoId, ct);
+        if (bolao is null)
+            return null;
+
+        await EntrarAsync(db, bolao, usuarioId, agora, ct);
+        var pedido = await db.PedidosDeEntrada.SingleOrDefaultAsync(
+            p => p.GrupoId == bolao.GrupoId && p.UsuarioId == usuarioId && p.Situacao == SituacaoDoPedido.Pendente, ct);
+        pedido?.Cancelar(agora);
+        return bolao;
     }
 }

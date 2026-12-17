@@ -214,4 +214,52 @@ public class PessoasTests(ApiFixture api)
         await (await RemoverAsync(admin, bolaoId, turma.Membro)).Json(HttpStatusCode.NoContent);
         await (await RemoverAsync(turma.Dono, bolaoId, admin)).Json(HttpStatusCode.NoContent);
     }
+
+    /// <summary>Cadastro pelo link do convite: o código vai até o e-mail de confirmação e volta na confirmação.</summary>
+    private async Task<(System.Text.Json.JsonElement Confirmacao, HttpClient Http, string Login)> CadastrarPeloConviteAsync(string codigo)
+    {
+        var http = api.NovoCliente();
+        var login = "c" + Guid.NewGuid().ToString("N")[..10];
+        var email = login + "@exemplo.com";
+        await (await http.PostAsJsonAsync("/auth/register", new { nome = "Convidada", usuario = login, email, senha = Usuarios.SenhaPadrao, convite = codigo }))
+            .Json(HttpStatusCode.Created);
+        var corpo = api.Emails.Para(email).Last().Corpo;
+        Assert.Contains($"convite={codigo}", corpo);
+        var (usuarioId, token) = Usuarios.LerLink(corpo);
+        var confirmacao = await (await http.PostAsJsonAsync("/auth/confirm-email", new { usuarioId, token, senha = Usuarios.SenhaPadrao, convite = codigo }))
+            .Json(HttpStatusCode.OK);
+        return (confirmacao, http, login);
+    }
+
+    [Fact]
+    public async Task Quem_se_cadastra_pelo_convite_ja_entra_no_bolao_ao_confirmar_o_email()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        var codigo = (await (await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/invites", null)).Json(HttpStatusCode.Created)).GetProperty("codigo").GetString()!;
+
+        var (confirmacao, http, login) = await CadastrarPeloConviteAsync(codigo);
+
+        Assert.Equal(bolaoId, confirmacao.GetProperty("bolaoId").GetGuid());
+        // Entrando depois em qualquer navegador, o bolão já está lá, com a participação.
+        var sessao = await (await http.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao })).Json(HttpStatusCode.OK);
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", sessao.GetProperty("token").GetString());
+        Assert.Equal(bolaoId, Assert.Single((await (await http.GetAsync("/pools")).Json(HttpStatusCode.OK)).EnumerateArray()).Id());
+        var bolao = await (await http.GetAsync($"/pools/{bolaoId}")).Json(HttpStatusCode.OK);
+        Assert.Equal(System.Text.Json.JsonValueKind.String, bolao.GetProperty("minhaParticipacaoId").ValueKind);
+    }
+
+    [Fact]
+    public async Task Convite_vencido_so_confirma_o_email()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        var codigo = (await (await turma.Dono.Http.PostAsync($"/pools/{bolaoId}/invites", null)).Json(HttpStatusCode.Created)).GetProperty("codigo").GetString()!;
+        api.Relogio.Advance(TimeSpan.FromDays(7));
+
+        var (confirmacao, http, login) = await CadastrarPeloConviteAsync(codigo);
+
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, confirmacao.GetProperty("bolaoId").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/auth/login", new { login, senha = Usuarios.SenhaPadrao })).StatusCode);
+    }
 }

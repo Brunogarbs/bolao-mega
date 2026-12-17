@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using Bolao.Api.Boloes;
 using Bolao.Api.Comum;
 using Bolao.Infra.Identidade;
+using Bolao.Infra.Persistencia;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -11,9 +13,10 @@ public static class AutenticacaoEndpoints
 {
     public sealed record RegistrarRequest(string? Nome, string? Usuario, string? Email, string? Senha, string? Convite);
     public sealed record LoginRequest(string? Login, string? Senha);
-    public sealed record ConfirmarEmailRequest(Guid UsuarioId, string? Token, string? Senha);
+    public sealed record ConfirmarEmailRequest(Guid UsuarioId, string? Token, string? Senha, string? Convite);
     /// <param name="Usuario">Para o site já entrar com a senha que a pessoa acabou de digitar.</param>
-    public sealed record EmailConfirmadoResponse(string Usuario);
+    /// <param name="BolaoId">O bolão em que a pessoa entrou pelo convite que a trouxe; nulo sem convite ou com ele vencido.</param>
+    public sealed record EmailConfirmadoResponse(string Usuario, Guid? BolaoId);
     public sealed record EmailRequest(string? Email);
     public sealed record ReenviarConfirmacaoRequest(string? Email, string? Convite);
     public sealed record RedefinirSenhaRequest(Guid UsuarioId, string? Token, string? NovaSenha);
@@ -117,8 +120,11 @@ public static class AutenticacaoEndpoints
     /// <summary>
     /// Além do link, pede a senha: só ela prova que quem recebeu o e-mail é quem fez o cadastro. Sem isso, um clique
     /// distraído ativaria uma conta criada por outra pessoa, que continuaria sabendo a senha. Idempotente.
+    /// Quem veio por um convite já entra no bolão aqui: depois a pessoa pode abrir o site em outro navegador (o link do
+    /// e-mail costuma abrir dentro do app de e-mail), onde o caminho de volta ao convite se perde.
     /// </summary>
-    private static async Task<IResult> ConfirmarEmail(ConfirmarEmailRequest req, UserManager<Usuario> usuarios)
+    private static async Task<IResult> ConfirmarEmail(
+        ConfirmarEmailRequest req, UserManager<Usuario> usuarios, BolaoDbContext db, TimeProvider relogio, CancellationToken ct)
     {
         var validacao = new Validacao().Texto("senha", req.Senha, 128);
         if (!validacao.Valida)
@@ -136,7 +142,19 @@ public static class AutenticacaoEndpoints
             return recusa;
 
         var confirmacao = await usuarios.ConfirmEmailAsync(usuario, token);
-        return confirmacao.Succeeded ? Results.Ok(new EmailConfirmadoResponse(usuario.UserName!)) : TokenInvalido();
+        if (!confirmacao.Succeeded)
+            return TokenInvalido();
+
+        Guid? bolaoId = null;
+        if (CodigoDeConvite.Valido(req.Convite))
+        {
+            await using var transacao = await db.Database.BeginTransactionAsync(ct);
+            await db.TravarBolaoDoConviteAsync(req.Convite!, ct);
+            bolaoId = (await EntradaNoBolao.PorConviteAsync(db, req.Convite!, usuario.Id, relogio.GetUtcNow(), ct))?.Id;
+            await db.SaveChangesAsync(ct);
+            await transacao.CommitAsync(ct);
+        }
+        return Results.Ok(new EmailConfirmadoResponse(usuario.UserName!, bolaoId));
     }
 
     /// <summary>Sempre 202, exista ou não a conta (não revela e-mails cadastrados).</summary>
