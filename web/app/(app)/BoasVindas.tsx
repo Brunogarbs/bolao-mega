@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { VideoComoFunciona } from "@/components/ComoFunciona";
 import { Dialogo } from "@/components/Dialogo";
 import { Botao, Cartao } from "@/components/ui";
@@ -40,6 +40,14 @@ export function BoasVindas() {
   const visto = useSyncExternalStore(assinar, jaViu, () => true);
   const janela = useRef<HTMLDialogElement>(null);
   const [aberto, setAberto] = useState(false);
+  // Saindo do início (ex.: pelo link de Como funciona), a página fica escondida mas montada: fecha a janela.
+  useLayoutEffect(() => {
+    const dialogo = janela.current;
+    return () => {
+      dialogo?.close();
+      setAberto(false);
+    };
+  }, []);
   // Abrir o vídeo já conta como visto; o cartão fica até a janela fechar.
   if (visto && !aberto) return null;
   const assistir = () => {
