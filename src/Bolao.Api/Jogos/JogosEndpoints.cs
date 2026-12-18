@@ -15,12 +15,13 @@ public static class JogosEndpoints
 {
     public sealed record JogoRequest(int[]? Dezenas);
     public sealed record ImportarJogosRequest(Guid[]? JogoIds);
+    public sealed record ApostadosRequest(Guid[]? JogoIds, bool? Apostado);
 
     public sealed record JogoResponse(
         Guid Id, int Numero, int[] Dezenas, string Chave,
-        Guid ParticipacaoId, Guid AutorId, string AutorNome, Guid? CopiadoDeJogoId);
+        Guid ParticipacaoId, Guid AutorId, string AutorNome, Guid? CopiadoDeJogoId, DateTimeOffset? ApostadoEm);
     public sealed record MeuJogoResponse(
-        Guid JogoId, Guid BolaoId, string BolaoNome, Loteria Loteria, int Concurso, int Numero, int[] Dezenas);
+        Guid JogoId, Guid BolaoId, string BolaoNome, Loteria Loteria, int Concurso, int Numero, int[] Dezenas, DateTimeOffset? ApostadoEm);
     public sealed record ImportacaoResponse(Guid JogoId, string Situacao);
 
     /// <summary>Situações de cada jogo na importação.</summary>
@@ -42,6 +43,7 @@ public static class JogosEndpoints
         jogos.MapPut("/{jogoId:guid}", Alterar).UmaGravacaoPorVez();
         jogos.MapDelete("/{jogoId:guid}", Remover).UmaGravacaoPorVez();
         jogos.MapPost("/import", Importar).UmaGravacaoPorVez();
+        jogos.MapPut("/played", MarcarApostados).UmaGravacaoPorVez();
 
         app.MapGet("/me/games", MeusJogos).WithTags("Jogos");
     }
@@ -98,6 +100,8 @@ public static class JogosEndpoints
             return Problemas.NaoEncontrado("Jogo não encontrado.");
         if (!acessoAoBolao.PodeOrganizar && !await EhAutorAsync(db, jogo, usuarioId, ct))
             return Problemas.SemPermissao("Só o autor do jogo ou um organizador pode alterá-lo.");
+        if (jogo.Apostado)
+            return JogoApostado();
         if (req.Dezenas is null)
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
@@ -124,6 +128,8 @@ public static class JogosEndpoints
             return Problemas.NaoEncontrado("Jogo não encontrado.");
         if (!acessoAoBolao.PodeOrganizar && !await EhAutorAsync(db, jogo, usuarioId, ct))
             return Problemas.SemPermissao("Só o autor do jogo ou um organizador pode removê-lo.");
+        if (jogo.Apostado)
+            return JogoApostado();
         var agora = relogio.GetUtcNow();
         if (await ResultadoDoBolao.TravaDosJogosAsync(db, acessoAoBolao.Bolao, agora, ct) is { } travado)
             return travado;
@@ -131,6 +137,45 @@ public static class JogosEndpoints
         db.Jogos.Remove(jogo);
         await db.SaveChangesAsync(ct);
 
+        return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Marca ou desmarca jogos como já apostados na lotérica (um, vários ou todos de uma vez). Só quem organiza, que é
+    /// quem registra o bilhete. Vale com prazo encerrado e com resultado: não muda os números, só o controle.
+    /// </summary>
+    private static async Task<IResult> MarcarApostados(
+        Guid id, ApostadosRequest req, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
+    {
+        var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, principal.UsuarioId(), ct);
+        if (acessoAoBolao is null)
+            return recusa!;
+
+        var validacao = new Validacao();
+        if (req.JogoIds is not { Length: > 0 })
+            validacao.Erro("jogoIds", "Informe ao menos um jogo.");
+        else if (req.JogoIds.Length > BolaoDoGrupo.MaximoDeJogos)
+            validacao.Erro("jogoIds", $"No máximo {BolaoDoGrupo.MaximoDeJogos} jogos por vez.");
+        if (req.Apostado is null)
+            validacao.Erro("apostado", "Obrigatório.");
+        if (!validacao.Valida)
+            return validacao.Resultado();
+
+        var ids = req.JogoIds!.Distinct().ToArray();
+        var jogos = await db.Jogos.Where(j => j.BolaoId == id && ids.Contains(j.Id)).ToListAsync(ct);
+        if (jogos.Count != ids.Length)
+            return Problemas.NaoEncontrado("Jogo não encontrado.");
+
+        var agora = relogio.GetUtcNow();
+        var apostado = req.Apostado!.Value;
+        foreach (var jogo in jogos)
+        {
+            if (apostado)
+                jogo.MarcarApostado(agora);
+            else
+                jogo.DesmarcarApostado();
+        }
+        await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
 
@@ -209,7 +254,7 @@ public static class JogosEndpoints
             .OrderByDescending(x => x.Jogo.CriadoEm)
             .Take(500)
             .Select(x => new MeuJogoResponse(
-                x.Jogo.Id, x.Bolao.Id, x.Bolao.Nome, x.Bolao.Loteria, x.Bolao.Concurso, x.Jogo.Numero, x.Jogo.Dezenas))
+                x.Jogo.Id, x.Bolao.Id, x.Bolao.Nome, x.Bolao.Loteria, x.Bolao.Concurso, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.ApostadoEm))
             .ToListAsync(ct);
 
         return Results.Ok(jogos);
@@ -222,7 +267,7 @@ public static class JogosEndpoints
             .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { Jogo = j, p.UsuarioId })
             .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new JogoResponse(
                 x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.Chave,
-                x.Jogo.ParticipacaoId, u.Id, u.Nome, x.Jogo.CopiadoDeJogoId));
+                x.Jogo.ParticipacaoId, u.Id, u.Nome, x.Jogo.CopiadoDeJogoId, x.Jogo.ApostadoEm));
 
     private static Task<JogoResponse> ObterAsync(BolaoDbContext db, Guid jogoId, CancellationToken ct) =>
         ConsultarJogos(db, j => j.Id == jogoId).SingleAsync(ct);
@@ -250,6 +295,8 @@ public static class JogosEndpoints
     /// <summary>Sequencial no bolão. Só vale com a trava do bolão, senão dois cadastros pegariam o mesmo número.</summary>
     internal static async Task<int> ProximoNumeroAsync(BolaoDbContext db, Guid bolaoId, CancellationToken ct) =>
         (await db.Jogos.Where(j => j.BolaoId == bolaoId).MaxAsync(j => (int?)j.Numero, ct) ?? 0) + 1;
+
+    private static IResult JogoApostado() => Problemas.Regra("jogo_apostado", Jogo.MensagemDeApostado);
 
     internal static IResult JogoInvalido(IEnumerable<ErroDeJogo> erros) =>
         Problemas.Erro(StatusCodes.Status422UnprocessableEntity, "jogo_invalido", "O jogo não pôde ser salvo.",

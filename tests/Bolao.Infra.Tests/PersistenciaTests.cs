@@ -80,6 +80,33 @@ public class PersistenciaTests(PostgresFixture banco)
     }
 
     [Fact]
+    public async Task Jogo_apostado_grava_a_data_em_utc_e_desmarcado_volta_a_nulo()
+    {
+        var cenario = await Cenario.CriarAsync(banco);
+        var jogo = new Jogo(cenario.Bolao.Id, cenario.Participacao.Id, 1, [1, 2, 3, 4, 5, 6], 6, Agora);
+        jogo.MarcarApostado(Agora);
+
+        await using (var contexto = banco.CriarContexto())
+        {
+            contexto.Jogos.Add(jogo);
+            await contexto.SaveChangesAsync();
+        }
+
+        await using (var contexto = banco.CriarContexto())
+        {
+            var lido = await contexto.Jogos.SingleAsync(j => j.Id == jogo.Id);
+            Assert.Equal(Agora, lido.ApostadoEm);
+            Assert.Equal(TimeSpan.Zero, lido.ApostadoEm!.Value.Offset);
+            Assert.Equal(1, await contexto.Jogos.CountAsync(j => j.BolaoId == cenario.Bolao.Id && j.ApostadoEm != null));
+            lido.DesmarcarApostado();
+            await contexto.SaveChangesAsync();
+        }
+
+        await using (var contexto = banco.CriarContexto())
+            Assert.Null((await contexto.Jogos.AsNoTracking().SingleAsync(j => j.Id == jogo.Id)).ApostadoEm);
+    }
+
+    [Fact]
     public async Task Jogo_repetido_no_mesmo_bolao_e_recusado_pelo_banco()
     {
         var cenario = await Cenario.CriarAsync(banco);

@@ -8,7 +8,7 @@ import type { MeuJogo } from "@/lib/tipos";
 import { Voltar } from "@/components/Cabecalho";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
-import { Carregando, Cartao, Vazio } from "@/components/ui";
+import { Carregando, Cartao, Etiqueta, Vazio } from "@/components/ui";
 
 export function MeusJogos() {
   const { data: jogos, error, mutate } = useApi<MeuJogo[]>("me/games");
@@ -45,6 +45,11 @@ export function MeusJogos() {
                   <li key={j.jogoId} className="flex items-center gap-3">
                     <span className="tabular w-14 shrink-0 text-sm text-suave">Jogo {j.numero}</span>
                     <Dezenas dezenas={j.dezenas} pequena />
+                    {j.apostadoEm && (
+                      <span className="ml-auto shrink-0">
+                        <Etiqueta tom="verde">Apostado ✓</Etiqueta>
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

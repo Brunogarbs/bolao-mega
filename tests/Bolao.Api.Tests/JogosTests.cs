@@ -164,4 +164,77 @@ public class JogosTests(ApiFixture api)
         Assert.Equal(["QuantidadeDeDezenasDiferenteDaModalidade"], (await criar.Json(HttpStatusCode.UnprocessableEntity)).GetProperty("erros").Textos());
         Assert.Equal(["QuantidadeDeDezenasDiferenteDaModalidade"], (await alterar.Json(HttpStatusCode.UnprocessableEntity)).GetProperty("erros").Textos());
     }
+
+    private static Task<HttpResponseMessage> MarcarAsync(UsuarioDeTeste quem, Guid bolaoId, bool apostado, params Guid[] jogoIds) =>
+        quem.Http.PutAsJsonAsync($"/pools/{bolaoId}/games/played", new { jogoIds, apostado });
+
+    private static async Task<Dictionary<Guid, bool>> ApostadosAsync(UsuarioDeTeste quem, Guid bolaoId) =>
+        (await (await quem.Http.GetAsync($"/pools/{bolaoId}/games")).Json(HttpStatusCode.OK)).EnumerateArray()
+            .ToDictionary(j => j.Id(), j => j.GetProperty("apostadoEm").ValueKind != System.Text.Json.JsonValueKind.Null);
+
+    [Fact]
+    public async Task Organizador_marca_jogos_como_apostados_e_todos_veem()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.EntrarAsync(turma.Membro, bolaoId);
+        var a = (await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6)).Id();
+        var b = (await Cenarios.JogarAsync(turma.Membro, bolaoId, 7, 8, 9, 10, 11, 12)).Id();
+
+        Assert.Equal("sem_permissao", await (await MarcarAsync(turma.Membro, bolaoId, true, a)).Codigo(HttpStatusCode.Forbidden));
+        Assert.All((await ApostadosAsync(turma.Membro, bolaoId)).Values, Assert.False);
+
+        await (await MarcarAsync(turma.Dono, bolaoId, true, a, b)).Json(HttpStatusCode.NoContent);
+        Assert.All((await ApostadosAsync(turma.Membro, bolaoId)).Values, Assert.True);
+        var meus = await (await turma.Membro.Http.GetAsync("/me/games")).Json(HttpStatusCode.OK);
+        Assert.All(meus.EnumerateArray().Where(j => j.GetProperty("bolaoId").GetGuid() == bolaoId),
+            j => Assert.NotEqual(System.Text.Json.JsonValueKind.Null, j.GetProperty("apostadoEm").ValueKind));
+
+        await (await MarcarAsync(turma.Dono, bolaoId, false, b)).Json(HttpStatusCode.NoContent);
+        var depois = await ApostadosAsync(turma.Membro, bolaoId);
+        Assert.True(depois[a]);
+        Assert.False(depois[b]);
+
+        // Jogo de outro bolão não entra, e nada muda.
+        var outroBolao = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.EntrarAsync(turma.Membro, outroBolao);
+        var deFora = (await Cenarios.JogarAsync(turma.Membro, outroBolao, 1, 2, 3, 4, 5, 6)).Id();
+        Assert.Equal(HttpStatusCode.NotFound, (await MarcarAsync(turma.Dono, bolaoId, true, b, deFora)).StatusCode);
+        Assert.False((await ApostadosAsync(turma.Membro, bolaoId))[b]);
+    }
+
+    [Fact]
+    public async Task Jogo_apostado_nao_muda_nem_sai_ate_desmarcar()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.EntrarAsync(turma.Membro, bolaoId);
+        var jogo = (await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6)).Id();
+        await (await MarcarAsync(turma.Dono, bolaoId, true, jogo)).Json(HttpStatusCode.NoContent);
+
+        var alterar = await turma.Membro.Http.PutAsJsonAsync($"/pools/{bolaoId}/games/{jogo}", new { dezenas = new[] { 7, 8, 9, 10, 11, 12 } });
+        Assert.Equal("jogo_apostado", await alterar.Codigo(HttpStatusCode.UnprocessableEntity));
+        Assert.Equal("jogo_apostado", await (await turma.Dono.Http.DeleteAsync($"/pools/{bolaoId}/games/{jogo}")).Codigo(HttpStatusCode.UnprocessableEntity));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await turma.Membro.Http.DeleteAsync($"/pools/{bolaoId}/members/{turma.Membro.Id}")).StatusCode);
+
+        await (await MarcarAsync(turma.Dono, bolaoId, false, jogo)).Json(HttpStatusCode.NoContent);
+        await (await turma.Membro.Http.PutAsJsonAsync($"/pools/{bolaoId}/games/{jogo}", new { dezenas = new[] { 7, 8, 9, 10, 11, 12 } })).Json(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Marcar_apostado_vale_depois_do_prazo_e_pede_os_dados()
+    {
+        var turma = await Cenarios.TurmaAsync(api);
+        var bolaoId = await Cenarios.BolaoAsync(api, turma);
+        await Cenarios.EntrarAsync(turma.Membro, bolaoId);
+        var jogo = (await Cenarios.JogarAsync(turma.Membro, bolaoId, 1, 2, 3, 4, 5, 6)).Id();
+        api.Relogio.Advance(TimeSpan.FromDays(10));
+
+        await (await MarcarAsync(turma.Dono, bolaoId, true, jogo)).Json(HttpStatusCode.NoContent);
+        Assert.True((await ApostadosAsync(turma.Dono, bolaoId))[jogo]);
+
+        var semNada = await (await turma.Dono.Http.PutAsJsonAsync($"/pools/{bolaoId}/games/played", new { })).Json(HttpStatusCode.BadRequest);
+        Assert.True(semNada.GetProperty("errors").TryGetProperty("jogoIds", out _));
+        Assert.True(semNada.GetProperty("errors").TryGetProperty("apostado", out _));
+    }
 }

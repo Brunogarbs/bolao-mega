@@ -381,6 +381,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ApostadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("apostado_em");
+
                     b.Property<DateTimeOffset>("AtualizadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");

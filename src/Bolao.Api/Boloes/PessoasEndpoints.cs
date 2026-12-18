@@ -101,7 +101,9 @@ public static class PessoasEndpoints
         grupo.RemoverMembro(usuarioId);
         if (await db.Participacoes.SingleOrDefaultAsync(p => p.BolaoId == id && p.UsuarioId == usuarioId, ct) is { } participacao)
         {
-            bolao.GarantirQuePodeSair(participacao, await db.Jogos.AnyAsync(j => j.ParticipacaoId == participacao.Id, ct), agora);
+            bolao.GarantirQuePodeSair(participacao,
+                await db.Jogos.AnyAsync(j => j.ParticipacaoId == participacao.Id, ct),
+                await db.Jogos.AnyAsync(j => j.ParticipacaoId == participacao.Id && j.ApostadoEm != null, ct), agora);
             db.Participacoes.Remove(participacao);
         }
 

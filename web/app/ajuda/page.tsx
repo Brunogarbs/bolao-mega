@@ -12,7 +12,7 @@ const PASSOS: [string, string][] = [
   ["Cadastre seus jogos", "Cada pessoa anota os próprios números, para conferir depois. Quem organiza também pode importar uma planilha."],
   ["Pague por Pix", "O Pix vai direto para a conta de quem organiza. O app não recebe nem guarda dinheiro."],
   ["Veja quem pagou", "Quem organiza confere o Pix e marca cada pagamento. Todo mundo vê quem já pagou e quem falta."],
-  ["Foto do bilhete", "Quem organiza registra a aposta na lotérica e anexa a foto ou o PDF do bilhete. Todos do bolão podem abrir."],
+  ["Foto do bilhete", "Quem organiza registra a aposta na lotérica, marca os jogos como apostados e anexa a foto ou o PDF do bilhete. Todos do bolão podem abrir."],
   ["Confira o resultado", "Depois do sorteio, o app busca o resultado e mostra os acertos de cada jogo."],
   ["Divida o prêmio", "Quem organiza informa o valor recebido, e o app divide em partes iguais entre quem pagou."],
 ];

@@ -52,4 +52,35 @@ public class JogoTests
     [Fact]
     public void Numero_deve_ser_positivo() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => Novo([1, 2, 3, 4, 5, 6], numero: 0));
+
+    [Fact]
+    public void Marcar_apostado_guarda_a_primeira_data_e_desmarcar_limpa()
+    {
+        var jogo = Novo([1, 2, 3, 4, 5, 6]);
+        Assert.False(jogo.Apostado);
+
+        jogo.MarcarApostado(Agora);
+        jogo.MarcarApostado(Agora.AddHours(1));
+        Assert.True(jogo.Apostado);
+        Assert.Equal(Agora, jogo.ApostadoEm);
+
+        jogo.DesmarcarApostado();
+        Assert.False(jogo.Apostado);
+        Assert.Null(jogo.ApostadoEm);
+    }
+
+    [Fact]
+    public void Jogo_apostado_nao_muda_ate_desmarcar()
+    {
+        var jogo = Novo([1, 2, 3, 4, 5, 6]);
+        jogo.MarcarApostado(Agora);
+
+        Assert.Throws<RegraDeNegocioException>(() => jogo.AlterarDezenas([7, 8, 9, 10, 11, 12], 6, Agora));
+        Assert.Throws<RegraDeNegocioException>(jogo.GarantirQuePodeMudar);
+        Assert.Equal("01-02-03-04-05-06", jogo.Chave);
+
+        jogo.DesmarcarApostado();
+        jogo.AlterarDezenas([7, 8, 9, 10, 11, 12], 6, Agora);
+        Assert.Equal("07-08-09-10-11-12", jogo.Chave);
+    }
 }

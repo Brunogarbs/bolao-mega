@@ -149,6 +149,8 @@ export interface Jogo {
   autorId: string;
   autorNome: string;
   copiadoDeJogoId: string | null;
+  /** Quando o organizador marcou que o jogo foi registrado na lotérica; null enquanto falta apostar. */
+  apostadoEm: string | null;
 }
 
 export interface MeuJogo {
@@ -159,6 +161,7 @@ export interface MeuJogo {
   concurso: number;
   numero: number;
   dezenas: number[];
+  apostadoEm: string | null;
 }
 
 type SituacaoDaImportacao = "importado" | "outro_tamanho" | "repetido" | "nao_encontrado";

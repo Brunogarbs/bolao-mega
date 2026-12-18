@@ -232,11 +232,13 @@ public class BolaoDoGrupoTests
         var bolao = Criar();
         var participacao = new Participacao(bolao.Id, Guid.NewGuid(), Agora);
 
-        bolao.GarantirQuePodeSair(participacao, temJogos: true, Prazo.AddTicks(-1));
-        bolao.GarantirQuePodeSair(participacao, temJogos: false, Prazo);
-        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: true, Prazo));
+        bolao.GarantirQuePodeSair(participacao, temJogos: true, temJogoApostado: false, Prazo.AddTicks(-1));
+        bolao.GarantirQuePodeSair(participacao, temJogos: false, temJogoApostado: false, Prazo);
+        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: true, temJogoApostado: false, Prazo));
+        // Apostado antes do prazo também prende: o jogo já está no bilhete.
+        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: true, temJogoApostado: true, Agora));
 
         participacao.MarcarPago(Agora);
-        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: false, Agora));
+        Assert.Throws<RegraDeNegocioException>(() => bolao.GarantirQuePodeSair(participacao, temJogos: false, temJogoApostado: false, Agora));
     }
 }

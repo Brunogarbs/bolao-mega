@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
-import { erroQueImpede } from "@/lib/erros";
+import { erroQueImpede, type ErroDaApi } from "@/lib/erros";
 import { formatarDataHora, formatarDezena, formatarMoeda, plural } from "@/lib/formatos";
 import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
@@ -67,6 +67,7 @@ export function JogosDoBolao() {
 
       <Cartao>
         <TituloDoCartao>Jogos do bolão ({visiveis.length})</TituloDoCartao>
+        <Apostados bolaoId={b.id} jogos={visiveis} organiza={organiza} daPessoa={pessoa !== null} aoMudar={atualizar} />
         <FiltroPorPessoa
           pessoas={contarJogosPorPessoa(b.participantes, jogos.data, eu?.id)}
           total={jogos.data.length}
@@ -85,7 +86,7 @@ export function JogosDoBolao() {
                   {editando === j.id ? (
                     <EditarJogo bolao={b} jogo={j} aoTerminar={() => (setEditando(null), atualizar())} aoCancelar={() => setEditando(null)} />
                   ) : (
-                    <LinhaDoJogo jogo={j} bolaoId={b.id} podeMexer={podeMexer} aoEditar={() => setEditando(j.id)} aoRemover={atualizar} />
+                    <LinhaDoJogo jogo={j} bolaoId={b.id} podeMexer={podeMexer} organiza={organiza} aoEditar={() => setEditando(j.id)} aoMudar={atualizar} />
                   )}
                 </li>
               );
@@ -97,16 +98,84 @@ export function JogosDoBolao() {
   );
 }
 
-function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: Jogo; bolaoId: string; podeMexer: boolean; aoEditar: () => void; aoRemover: () => void }) {
+/** Marcar na lotérica: quantos já foram e, para quem organiza, marcar de uma vez os que faltam (da lista à vista). */
+function Apostados({ bolaoId, jogos, organiza, daPessoa, aoMudar }: { bolaoId: string; jogos: Jogo[]; organiza: boolean; daPessoa: boolean; aoMudar: () => Promise<unknown> }) {
   const { carregando, erro, enviar, limparErro } = useEnvio();
+  if (jogos.length === 0) return null;
+  const faltam = jogos.filter((j) => !j.apostadoEm);
+
+  async function marcarTodos() {
+    const ok = await enviar(async () => {
+      await api(`pools/${bolaoId}/games/played`, "PUT", { jogoIds: faltam.map((j) => j.id), apostado: true });
+      return true;
+    });
+    if (ok) await aoMudar();
+    return !!ok;
+  }
+
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-superficie-2 px-3 py-2 text-sm">
+      <span>
+        {faltam.length === 0 ? (
+          <strong className="text-marca-700 dark:text-marca-300">✓ Todos apostados na lotérica</strong>
+        ) : (
+          <>
+            <strong>{jogos.length - faltam.length}</strong> de {jogos.length} apostados na lotérica
+          </>
+        )}
+      </span>
+      {organiza && faltam.length > 0 && (
+        <Confirmacao
+          rotulo={daPessoa ? "Marcar os desta pessoa" : "Marcar todos"}
+          className="px-2 text-sm"
+          titulo={`Marcar ${plural(faltam.length, "jogo", "jogos")} como apostado${faltam.length === 1 ? "" : "s"}?`}
+          acao="Marcar"
+          carregando={carregando}
+          erro={erro}
+          aoAbrir={limparErro}
+          aoConfirmar={marcarTodos}
+        >
+          Faça isso depois de registrar os jogos na lotérica. Apostados, eles não podem ser alterados nem removidos até alguém desmarcar.
+        </Confirmacao>
+      )}
+    </div>
+  );
+}
+
+function LinhaDoJogo({
+  jogo,
+  bolaoId,
+  podeMexer,
+  organiza,
+  aoEditar,
+  aoMudar,
+}: {
+  jogo: Jogo;
+  bolaoId: string;
+  podeMexer: boolean;
+  organiza: boolean;
+  aoEditar: () => void;
+  aoMudar: () => Promise<unknown>;
+}) {
+  const { carregando, erro, enviar, limparErro } = useEnvio();
+  const marcacao = useEnvio();
+  const apostado = jogo.apostadoEm !== null;
 
   async function remover() {
     const ok = await enviar(async () => {
       await api(`pools/${bolaoId}/games/${jogo.id}`, "DELETE");
       return true;
     });
-    if (ok) aoRemover();
+    if (ok) await aoMudar();
     return !!ok;
+  }
+
+  async function alternarApostado() {
+    const ok = await marcacao.enviar(async () => {
+      await api(`pools/${bolaoId}/games/played`, "PUT", { jogoIds: [jogo.id], apostado: !apostado });
+      return true;
+    });
+    if (ok) await aoMudar();
   }
 
   return (
@@ -115,30 +184,70 @@ function LinhaDoJogo({ jogo, bolaoId, podeMexer, aoEditar, aoRemover }: { jogo: 
         <span>
           <strong>Jogo {jogo.numero}</strong> <span className="text-suave">· {jogo.autorNome}</span>
         </span>
-        {jogo.copiadoDeJogoId && <Etiqueta>Importado</Etiqueta>}
+        <span className="flex shrink-0 gap-1.5">
+          {jogo.copiadoDeJogoId && <Etiqueta>Importado</Etiqueta>}
+          <Etiqueta tom={apostado ? "verde" : "neutro"}>{apostado ? "Apostado ✓" : "Falta apostar"}</Etiqueta>
+        </span>
       </div>
       <Dezenas dezenas={jogo.dezenas} animacao="surgir" />
-      {podeMexer && (
-        <div className="flex gap-2">
-          <Botao variante="fantasma" className="px-2 text-xs" onClick={aoEditar}>
-            Alterar
-          </Botao>
-          <Confirmacao
-            rotulo="Remover"
-            rotuloAcessivel={`Remover jogo ${jogo.numero}`}
-            className="px-2 text-xs text-red-700 dark:text-red-300"
-            titulo={`Remover o jogo ${jogo.numero}?`}
-            acao="Remover"
-            perigo
-            carregando={carregando}
-            erro={erro}
-            aoAbrir={limparErro}
-            aoConfirmar={remover}
-          >
-            As dezenas {jogo.dezenas.map(formatarDezena).join(" ")} saem do bolão. Não dá para desfazer.
-          </Confirmacao>
+      {marcacao.erro && <Aviso tom="erro">{marcacao.erro.message}</Aviso>}
+      {(organiza || podeMexer) && (
+        <div className="flex flex-wrap gap-2">
+          {organiza && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                className="size-5 accent-marca-600"
+                checked={apostado}
+                disabled={marcacao.carregando}
+                onChange={alternarApostado}
+                aria-label={`Jogo ${jogo.numero} apostado na lotérica`}
+              />
+              Apostado na lotérica
+            </label>
+          )}
+          {podeMexer && apostado && !organiza && <p className="flex min-h-11 items-center text-xs text-suave">Já apostado: para mudar, peça a quem organiza para desmarcar.</p>}
+          {podeMexer && !apostado && <AcoesDoJogo jogo={jogo} carregando={carregando} erro={erro} limparErro={limparErro} aoEditar={aoEditar} aoRemover={remover} />}
         </div>
       )}
+    </div>
+  );
+}
+
+function AcoesDoJogo({
+  jogo,
+  carregando,
+  erro,
+  limparErro,
+  aoEditar,
+  aoRemover,
+}: {
+  jogo: Jogo;
+  carregando: boolean;
+  erro: ErroDaApi | null;
+  limparErro: () => void;
+  aoEditar: () => void;
+  aoRemover: () => Promise<boolean>;
+}) {
+  return (
+    <div className="flex gap-2">
+      <Botao variante="fantasma" className="px-2 text-xs" onClick={aoEditar}>
+        Alterar
+      </Botao>
+      <Confirmacao
+        rotulo="Remover"
+        rotuloAcessivel={`Remover jogo ${jogo.numero}`}
+        className="px-2 text-xs text-red-700 dark:text-red-300"
+        titulo={`Remover o jogo ${jogo.numero}?`}
+        acao="Remover"
+        perigo
+        carregando={carregando}
+        erro={erro}
+        aoAbrir={limparErro}
+        aoConfirmar={aoRemover}
+      >
+        As dezenas {jogo.dezenas.map(formatarDezena).join(" ")} saem do bolão. Não dá para desfazer.
+      </Confirmacao>
     </div>
   );
 }
