@@ -10,7 +10,6 @@ import { podeOrganizar, type Bolao, type Conferencia, type FonteDoResultado, typ
 import { useContagem } from "@/lib/useContagem";
 import { useEnvio } from "@/lib/useEnvio";
 import { useResultadoOficial, type EstadoDaBusca } from "@/lib/useResultadoOficial";
-import { useApiUsuario } from "@/lib/useUsuario";
 import { Confirmacao } from "@/components/Confirmacao";
 import { Dezenas } from "@/components/dezenas";
 import { Chuva } from "@/components/efeitos";
@@ -23,7 +22,6 @@ export function ConferenciaDoBolao() {
   const { id } = useParams<{ id: string }>();
   const bolao = useApi<Bolao>(`pools/${id}`);
   const conferencia = useApiOuNada<Conferencia>(`pools/${id}/check`, "resultado_indisponivel");
-  const eu = useApiUsuario();
   const [corrigindo, setCorrigindo] = useState(false);
   const limpeza = useEnvio();
   const [pessoa, setPessoa] = useState<string | null>(null);
@@ -73,7 +71,7 @@ export function ConferenciaDoBolao() {
   const { resultado, jogos, totais, possoCorrigir, possoLimpar, sorteadoAntesDoPrazo } = conferencia.data;
   const podeCorrigir = possoCorrigir && podeInformar;
   const premiados = jogos.filter((j) => j.senas + j.quinas + j.quadras > 0);
-  const visiveis = pessoa ? jogos.filter((j) => j.autorId === pessoa) : jogos;
+  const visiveis = pessoa ? jogos.filter((j) => j.participacaoId === pessoa) : jogos;
 
   return (
     <div className="flex flex-col gap-4">
@@ -151,11 +149,11 @@ export function ConferenciaDoBolao() {
       <Cartao>
         <TituloDoCartao>Jogos conferidos ({visiveis.length})</TituloDoCartao>
         <FiltroPorPessoa
-          pessoas={contarJogosPorPessoa(bolao.data.participantes, jogos, eu?.id)}
+          pessoas={contarJogosPorPessoa(bolao.data.participantes, jogos, bolao.data.minhaParticipacaoId)}
           total={jogos.length}
           selecionada={pessoa}
           aoSelecionar={setPessoa}
-          euId={eu?.id}
+          euId={bolao.data.minhaParticipacaoId}
         />
         {visiveis.length === 0 ? (
           <Vazio titulo={pessoa ? "Essa pessoa não fez jogos." : "Nenhum jogo para conferir."} />

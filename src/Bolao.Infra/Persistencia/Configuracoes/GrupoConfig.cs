@@ -1,4 +1,5 @@
 using Bolao.Domain.Grupos;
+using Bolao.Domain.Participacoes;
 using Bolao.Infra.Identidade;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -49,6 +50,7 @@ internal sealed class ConviteConfig : IEntityTypeConfiguration<Convite>
         builder.HasIndex(c => c.GrupoId);
 
         builder.HasOne<Usuario>().WithMany().HasForeignKey(c => c.ConvidadoId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Participacao>().WithMany().HasForeignKey(c => c.ParticipacaoId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(c => c.ConvidadoId);
         // Limite diário de convites por e-mail.
         builder.HasIndex(c => new { c.CriadoPorId, c.CriadoEm });

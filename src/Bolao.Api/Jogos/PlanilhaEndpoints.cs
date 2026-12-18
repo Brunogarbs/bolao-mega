@@ -39,7 +39,7 @@ public static class PlanilhaEndpoints
     private const int SemColunaDaPessoa = -1;
     private const int TamanhoMaximo = 2 * 1024 * 1024;
 
-    private sealed record Participante(Guid ParticipacaoId, Guid UsuarioId, string Nome, string Usuario);
+    private sealed record Participante(Guid ParticipacaoId, Guid? UsuarioId, string Nome, string? Usuario);
 
     public static void MapPlanilhaDeJogos(this IEndpointRouteBuilder app)
     {
@@ -85,7 +85,7 @@ public static class PlanilhaEndpoints
             return ArquivoInvalido(ex.Message);
         }
 
-        var nomes = participantes.SelectMany(p => new[] { p.Nome, p.Usuario }).ToArray();
+        var nomes = participantes.SelectMany(NomesDe).ToArray();
         var deteccoes = abas.Select(t => DeteccaoDeColunas.Detectar(t, bolao.DezenasPorJogo, nomes)).ToArray();
         // Sem escolha, abre a aba que tem mais jogos.
         var escolhida = aba ?? Enumerable.Range(0, abas.Count).MaxBy(i => (deteccoes[i].JogosCertos, deteccoes[i].JogosLegiveis));
@@ -122,7 +122,7 @@ public static class PlanilhaEndpoints
             return new JogoLidoResponse(j.Linha, j.Pessoa, j.Dezenas, j.Texto, erros);
         }).ToArray();
 
-        var indice = BuscaDeNome.Indexar(participantes, p => [p.Nome, p.Usuario]);
+        var indice = BuscaDeNome.Indexar(participantes, NomesDe);
         var pessoas = lidos.GroupBy(j => j.Pessoa).Select(g =>
         {
             // Busca entre todos e só depois vê se pode: "Ana" não pode virar a Ana errada por falta de opção.
@@ -197,8 +197,12 @@ public static class PlanilhaEndpoints
     private static Task<Participante[]> ParticipantesAsync(BolaoDbContext db, Guid bolaoId, CancellationToken ct) =>
         db.Participacoes
             .Where(p => p.BolaoId == bolaoId)
-            .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new Participante(p.Id, u.Id, u.Nome, u.UserName!))
+            .Select(p => new Participante(p.Id, p.UsuarioId, p.Nome ?? db.Users.Where(u => u.Id == p.UsuarioId).Select(u => u.Nome).FirstOrDefault() ?? "",
+                db.Users.Where(u => u.Id == p.UsuarioId).Select(u => u.UserName).FirstOrDefault()))
             .ToArrayAsync(ct);
+
+    /// <summary>Nome e usuário; quem não tem conta só tem o nome.</summary>
+    private static string[] NomesDe(Participante p) => p.Usuario is null ? [p.Nome] : [p.Nome, p.Usuario];
 
     private static Participante[] QuemPodeReceber(Participante[] participantes, BolaoComPapel acesso, Guid usuarioId) =>
         acesso.PodeOrganizar ? participantes : participantes.Where(p => p.UsuarioId == usuarioId).ToArray();

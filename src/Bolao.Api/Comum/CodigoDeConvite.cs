@@ -9,6 +9,9 @@ public static partial class CodigoDeConvite
     /// <summary>Vale para o link e para o convite por e-mail.</summary>
     public const int ValidadeEmDias = 7;
 
+    /// <summary>O link de quem foi cadastrado sem conta é pessoal e pode demorar mais para ser usado.</summary>
+    public const int ValidadeDoVinculoEmDias = 30;
+
     [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$")]
     private static partial Regex Formato();
 

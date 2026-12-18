@@ -20,6 +20,12 @@ public sealed class Convite : Entidade
     /// <summary>Saiu por e-mail: conta para o limite diário de quem convida.</summary>
     public bool EnviadoPorEmail { get; private init; }
 
+    /// <summary>
+    /// Convite de quem o organizador cadastrou sem conta: quem entra por ele fica com essa participação (jogos e
+    /// pagamento). Vale uma vez.
+    /// </summary>
+    public Guid? ParticipacaoId { get; private init; }
+
     private Convite() { }
 
     public Convite(Guid grupoId, string codigo, Guid criadoPorId, DateTimeOffset agora, DateTimeOffset? expiraEm = null)
@@ -39,6 +45,10 @@ public sealed class Convite : Entidade
     public static Convite PorEmail(
         Guid grupoId, string codigo, Guid criadoPorId, Guid? convidadoId, DateTimeOffset agora, DateTimeOffset expiraEm) =>
         new(grupoId, codigo, criadoPorId, agora, expiraEm) { ConvidadoId = convidadoId, EnviadoPorEmail = true };
+
+    public static Convite ParaVincular(
+        Guid grupoId, string codigo, Guid criadoPorId, Guid participacaoId, DateTimeOffset agora, DateTimeOffset expiraEm) =>
+        new(grupoId, codigo, criadoPorId, agora, expiraEm) { ParticipacaoId = participacaoId };
 
     public bool Valido(DateTimeOffset agora) => RevogadoEm is null && (ExpiraEm is null || agora < ExpiraEm);
 

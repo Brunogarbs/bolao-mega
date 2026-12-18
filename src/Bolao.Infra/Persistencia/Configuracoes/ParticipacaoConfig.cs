@@ -10,9 +10,13 @@ internal sealed class ParticipacaoConfig : IEntityTypeConfiguration<Participacao
 {
     public void Configure(EntityTypeBuilder<Participacao> builder)
     {
-        builder.ToTable("participacoes");
+        // Ou é de uma conta, ou só tem o nome de quem ainda não tem conta.
+        builder.ToTable("participacoes", tabela =>
+            tabela.HasCheckConstraint("ck_participacoes_conta_ou_nome", "(usuario_id is null) <> (nome is null)"));
         builder.ConfigurarEntidade();
         builder.Ignore(p => p.Pagou);
+        builder.Ignore(p => p.SemConta);
+        builder.Property(p => p.Nome).HasMaxLength(Participacao.TamanhoMaximoDoNome);
 
         // Chave alternativa usada pela FK composta de jogos (garante jogo.bolao_id = participacao.bolao_id).
         builder.HasAlternateKey(p => new { p.Id, p.BolaoId });

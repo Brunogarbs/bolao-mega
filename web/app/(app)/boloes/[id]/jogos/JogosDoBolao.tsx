@@ -35,7 +35,7 @@ export function JogosDoBolao() {
   const organiza = podeOrganizar(b.meuPapel);
   const participa = b.minhaParticipacaoId !== null;
   const cheio = b.jogosCadastrados >= b.jogosQueCabem;
-  const visiveis = pessoa ? jogos.data.filter((j) => j.autorId === pessoa) : jogos.data;
+  const visiveis = pessoa ? jogos.data.filter((j) => j.participacaoId === pessoa) : jogos.data;
   const atualizar = () => Promise.all([bolao.mutate(), jogos.mutate()]);
 
   return (
@@ -43,12 +43,8 @@ export function JogosDoBolao() {
       <SemAtualizar erro={bolao.error ?? jogos.error} tentarDeNovo={recarregar} />
       {!b.aceitaJogos ? (
         <Aviso tom="info">O prazo para jogos acabou em {formatarDataHora(b.prazoParaJogos)}. Os jogos não podem mais ser alterados.</Aviso>
-      ) : !participa ? (
-        <>
-          <Aviso tom="alerta">Entre no bolão (aba Resumo) para cadastrar jogos.</Aviso>
-          {/* Quem só organiza ainda pode trazer a planilha com os jogos dos outros. */}
-          {organiza && b.participantes.length > 0 && <ImportarPlanilha bolao={b} aoImportar={atualizar} />}
-        </>
+      ) : !participa && !(organiza && b.participantes.length > 0) ? (
+        <Aviso tom="alerta">Entre no bolão (aba Resumo) para cadastrar jogos.</Aviso>
       ) : (
         <>
           {cheio && (
@@ -59,9 +55,10 @@ export function JogosDoBolao() {
               Novos jogos dependem de mais pagamentos.
             </Aviso>
           )}
-          <NovoJogo bolao={b} aoCadastrar={atualizar} />
+          <NovoJogo bolao={b} organiza={organiza} aoCadastrar={atualizar} />
           <ImportarPlanilha bolao={b} aoImportar={atualizar} />
-          <ImportarJogos bolao={b} aoImportar={atualizar} />
+          {/* Repetir jogos de outros bolões só faz sentido para os próprios jogos. */}
+          {participa && <ImportarJogos bolao={b} aoImportar={atualizar} />}
         </>
       )}
 
@@ -69,11 +66,11 @@ export function JogosDoBolao() {
         <TituloDoCartao>Jogos do bolão ({visiveis.length})</TituloDoCartao>
         <Apostados bolaoId={b.id} jogos={visiveis} organiza={organiza} daPessoa={pessoa !== null} aoMudar={atualizar} />
         <FiltroPorPessoa
-          pessoas={contarJogosPorPessoa(b.participantes, jogos.data, eu?.id)}
+          pessoas={contarJogosPorPessoa(b.participantes, jogos.data, b.minhaParticipacaoId)}
           total={jogos.data.length}
           selecionada={pessoa}
           aoSelecionar={setPessoa}
-          euId={eu?.id}
+          euId={b.minhaParticipacaoId}
         />
         {visiveis.length === 0 ? (
           <Vazio titulo={pessoa ? "Essa pessoa ainda não fez jogos." : "Nenhum jogo ainda."} />
@@ -252,13 +249,17 @@ function AcoesDoJogo({
   );
 }
 
-function NovoJogo({ bolao, aoCadastrar }: { bolao: Bolao; aoCadastrar: () => Promise<unknown> }) {
+function NovoJogo({ bolao, organiza, aoCadastrar }: { bolao: Bolao; organiza: boolean; aoCadastrar: () => Promise<unknown> }) {
   const [dezenas, setDezenas] = useState<number[]>([]);
   const [salvo, setSalvo] = useState(false);
+  // Quem organiza joga também por quem foi cadastrado sem conta (ou por qualquer participante).
+  const [paraQuem, setParaQuem] = useState(bolao.minhaParticipacaoId ?? bolao.participantes[0]?.participacaoId ?? "");
   const { carregando, erro, enviar, limparErro } = useEnvio();
+  const escolhe = organiza && bolao.participantes.length > 1;
 
   async function cadastrar() {
-    const jogo = await enviar(() => api<Jogo>(`pools/${bolao.id}/games`, "POST", { dezenas }));
+    const deOutro = paraQuem && paraQuem !== bolao.minhaParticipacaoId ? { participacaoId: paraQuem } : {};
+    const jogo = await enviar(() => api<Jogo>(`pools/${bolao.id}/games`, "POST", { dezenas, ...deOutro }));
     if (jogo) {
       setDezenas([]);
       setSalvo(true);
@@ -269,6 +270,26 @@ function NovoJogo({ bolao, aoCadastrar }: { bolao: Bolao; aoCadastrar: () => Pro
   return (
     <Cartao>
       <TituloDoCartao>Novo jogo</TituloDoCartao>
+      {escolhe && (
+        <label className="mb-3 flex flex-col gap-1.5 text-sm font-semibold">
+          De quem é o jogo
+          <select
+            className="min-h-11 w-full min-w-0 rounded-xl border border-contorno bg-superficie px-3 text-base font-normal outline-none focus:border-marca-500"
+            value={paraQuem}
+            onChange={(e) => {
+              setParaQuem(e.target.value);
+              setSalvo(false);
+              limparErro();
+            }}
+          >
+            {bolao.participantes.map((p) => (
+              <option key={p.participacaoId} value={p.participacaoId}>
+                {p.participacaoId === bolao.minhaParticipacaoId ? `${p.nome} (eu)` : p.usuarioId ? p.nome : `${p.nome} (sem conta)`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <SeletorDeDezenas
         quantidade={bolao.dezenasPorJogo}
         valor={dezenas}

@@ -4,7 +4,7 @@ import { Marca } from "@/components/Marca";
 export const metadata: Metadata = { title: "Privacidade" };
 
 /** Aberta a todos. Ao mudar o que o app guarda ou por onde os dados passam, atualize o texto e a data. */
-const ATUALIZADA_EM = "9 de dezembro de 2026";
+const ATUALIZADA_EM = "18 de dezembro de 2026";
 
 export default function PaginaPrivacidade() {
   // Lido no build: trocar a variável exige publicar de novo.
@@ -21,6 +21,10 @@ export default function PaginaPrivacidade() {
           <li>Dos convites: quem convidou quem. O e-mail de quem ainda não tem conta serve só para enviar o convite e não vai para o banco de dados.</li>
           <li>Dos pedidos para entrar em um bolão: quem pediu, quando e qual foi a resposta.</li>
           <li>Dos bolões: quem participa, os jogos, se cada pessoa pagou e quando, e a divisão do prêmio.</li>
+          <li>
+            De quem participa sem conta: só o nome que o organizador digitou, para identificar os jogos e o pagamento. Se a pessoa criar a conta pelo link que recebeu,
+            o nome passa a ser o da conta. Sai junto com o bolão ou quando o organizador a remove.
+          </li>
         </ul>
         <p>
           Se quem criou o bolão informar, guardamos também a chave Pix e o nome de quem recebe. Guardamos ainda as fotos e os PDFs dos bilhetes que os organizadores anexam;

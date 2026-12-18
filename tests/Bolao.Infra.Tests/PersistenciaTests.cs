@@ -107,6 +107,31 @@ public class PersistenciaTests(PostgresFixture banco)
     }
 
     [Fact]
+    public async Task Participacao_sem_conta_grava_o_nome_e_o_banco_exige_conta_ou_nome()
+    {
+        var cenario = await Cenario.CriarAsync(banco);
+        var semConta = Participacao.SemContaComNome(cenario.Bolao.Id, "Tia Cida", Agora);
+
+        await using (var contexto = banco.CriarContexto())
+        {
+            contexto.Participacoes.Add(semConta);
+            await contexto.SaveChangesAsync();
+        }
+
+        await using (var contexto = banco.CriarContexto())
+        {
+            var lida = await contexto.Participacoes.SingleAsync(p => p.Id == semConta.Id);
+            Assert.Null(lida.UsuarioId);
+            Assert.Equal("Tia Cida", lida.Nome);
+            // Nem sem os dois, nem com conta e nome ao mesmo tempo.
+            await Assert.ThrowsAsync<Npgsql.PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
+                "update participacoes set nome = null where id = {0}", semConta.Id));
+            await Assert.ThrowsAsync<Npgsql.PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
+                "update participacoes set usuario_id = {0} where id = {1}", cenario.Dono.Id, semConta.Id));
+        }
+    }
+
+    [Fact]
     public async Task Jogo_repetido_no_mesmo_bolao_e_recusado_pelo_banco()
     {
         var cenario = await Cenario.CriarAsync(banco);

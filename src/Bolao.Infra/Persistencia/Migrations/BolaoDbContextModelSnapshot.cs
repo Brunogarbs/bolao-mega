@@ -242,6 +242,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("grupo_id");
 
+                    b.Property<Guid?>("ParticipacaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participacao_id");
+
                     b.Property<DateTimeOffset?>("RevogadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revogado_em");
@@ -258,6 +262,9 @@ namespace Bolao.Infra.Persistencia.Migrations
 
                     b.HasIndex("GrupoId")
                         .HasDatabaseName("ix_convites_grupo_id");
+
+                    b.HasIndex("ParticipacaoId")
+                        .HasDatabaseName("ix_convites_participacao_id");
 
                     b.HasIndex("CriadoPorId", "CriadoEm")
                         .HasDatabaseName("ix_convites_criado_por_id_criado_em");
@@ -498,6 +505,11 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("entrou_em");
 
+                    b.Property<string>("Nome")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nome");
+
                     b.Property<DateTimeOffset?>("PagoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pago_em");
@@ -506,7 +518,7 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("premio_recebido_em");
 
-                    b.Property<Guid>("UsuarioId")
+                    b.Property<Guid?>("UsuarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("usuario_id");
 
@@ -523,7 +535,10 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_participacoes_bolao_id_usuario_id");
 
-                    b.ToTable("participacoes", (string)null);
+                    b.ToTable("participacoes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_participacoes_conta_ou_nome", "(usuario_id is null) <> (nome is null)");
+                        });
                 });
 
             modelBuilder.Entity("Bolao.Domain.Resultados.Resultado", b =>
@@ -867,6 +882,12 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_convites_grupos_grupo_id");
+
+                    b.HasOne("Bolao.Domain.Participacoes.Participacao", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipacaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_convites_participacoes_participacao_id");
                 });
 
             modelBuilder.Entity("Bolao.Domain.Grupos.Grupo", b =>
@@ -949,7 +970,6 @@ namespace Bolao.Infra.Persistencia.Migrations
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_participacoes_usuarios_usuario_id");
                 });
 

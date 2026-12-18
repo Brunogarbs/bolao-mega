@@ -22,15 +22,16 @@ export function FiltroPorPessoa({
   pessoas: PessoaComJogos[];
   total: number;
   selecionada: string | null;
-  aoSelecionar: (usuarioId: string | null) => void;
-  euId?: string;
+  aoSelecionar: (participacaoId: string | null) => void;
+  /** Minha participação, para a opção "Meus". */
+  euId?: string | null;
 }) {
   if (pessoas.length < 2) return null;
-  const eu = pessoas.find((p) => p.usuarioId === euId);
+  const eu = pessoas.find((p) => p.participacaoId === euId);
   const outros = pessoas.filter((p) => p !== eu);
   const comJogos = outros.filter((p) => p.jogos > 0);
   const semJogos = outros.filter((p) => p.jogos === 0);
-  const outro = outros.find((p) => p.usuarioId === selecionada);
+  const outro = outros.find((p) => p.participacaoId === selecionada);
 
   return (
     <div role="group" aria-label="Filtrar jogos por pessoa" className="mb-2 flex flex-wrap gap-2 sm:flex-nowrap">
@@ -38,14 +39,14 @@ export function FiltroPorPessoa({
         Todos
       </Opcao>
       {eu && (
-        <Opcao ativa={selecionada === eu.usuarioId} onClick={() => aoSelecionar(eu.usuarioId)} jogos={eu.jogos}>
+        <Opcao ativa={selecionada === eu.participacaoId} onClick={() => aoSelecionar(eu.participacaoId)} jogos={eu.jogos}>
           Meus
         </Opcao>
       )}
       <div className="relative min-w-0 basis-full sm:max-w-72 sm:flex-1 sm:basis-0">
         <select
           aria-label="Ver os jogos de outra pessoa"
-          value={outro?.usuarioId ?? ""}
+          value={outro?.participacaoId ?? ""}
           onChange={(e) => aoSelecionar(e.target.value || null)}
           className={`${PILULA} w-full cursor-pointer appearance-none truncate pr-8 pl-3.5 text-base ${outro ? ATIVA : INATIVA}`}
         >
@@ -77,7 +78,7 @@ function Grupo({ titulo, pessoas }: { titulo: string; pessoas: PessoaComJogos[] 
   return (
     <optgroup label={titulo} className="bg-superficie text-texto">
       {pessoas.map((p) => (
-        <option key={p.usuarioId} value={p.usuarioId} className="bg-superficie text-texto">
+        <option key={p.participacaoId} value={p.participacaoId} className="bg-superficie text-texto">
           {p.jogos > 0 ? `${p.nome} (${p.jogos})` : p.nome}
         </option>
       ))}

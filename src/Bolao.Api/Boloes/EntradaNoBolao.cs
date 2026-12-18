@@ -1,4 +1,5 @@
 using Bolao.Domain.Boloes;
+using Bolao.Domain.Comum;
 using Bolao.Api.Comum;
 using Bolao.Domain.Grupos;
 using Bolao.Domain.Participacoes;
@@ -33,17 +34,44 @@ internal static class EntradaNoBolao
     /// </summary>
     public static async Task<BolaoDoGrupo?> PorConviteAsync(BolaoDbContext db, string codigo, Guid usuarioId, DateTimeOffset agora, CancellationToken ct)
     {
-        var convite = await db.Convites.AsNoTracking().SingleOrDefaultAsync(c => c.Codigo == codigo, ct);
+        var convite = await db.Convites.SingleOrDefaultAsync(c => c.Codigo == codigo, ct);
         var bolao = convite is null || !convite.Valido(agora)
             ? null
             : await db.Boloes.AsNoTracking().SingleOrDefaultAsync(b => b.GrupoId == convite.GrupoId, ct);
         if (bolao is null)
             return null;
 
-        await EntrarAsync(db, bolao, usuarioId, agora, ct);
+        if (convite!.ParticipacaoId is { } participacaoId)
+        {
+            if (!await VincularAsync(db, bolao, participacaoId, usuarioId, agora, ct))
+                return null;
+            convite.Revogar(agora);
+        }
+        else
+            await EntrarAsync(db, bolao, usuarioId, agora, ct);
         var pedido = await db.PedidosDeEntrada.SingleOrDefaultAsync(
             p => p.GrupoId == bolao.GrupoId && p.UsuarioId == usuarioId && p.Situacao == SituacaoDoPedido.Pendente, ct);
         pedido?.Cancelar(agora);
         return bolao;
+    }
+
+    /// <summary>
+    /// Quem foi cadastrado sem conta entra pelo link pessoal e fica com a participação (jogos e pagamento), mesmo
+    /// depois do prazo, porque ela já existia. Falso se a participação já foi de outra conta ou saiu do bolão.
+    /// </summary>
+    private static async Task<bool> VincularAsync(
+        BolaoDbContext db, BolaoDoGrupo bolao, Guid participacaoId, Guid usuarioId, DateTimeOffset agora, CancellationToken ct)
+    {
+        var participacao = await db.Participacoes.SingleOrDefaultAsync(p => p.Id == participacaoId && p.BolaoId == bolao.Id, ct);
+        if (participacao is not { SemConta: true })
+            return false;
+        if (await db.Participacoes.AnyAsync(p => p.BolaoId == bolao.Id && p.UsuarioId == usuarioId, ct))
+            throw new RegraDeNegocioException(
+                "Você já participa deste bolão com a sua conta. Peça a quem organiza para passar os jogos para você e remover o cadastro sem conta.");
+
+        var grupo = await db.Grupos.Include(g => g.Membros).SingleAsync(g => g.Id == bolao.GrupoId, ct);
+        grupo.AdicionarMembro(usuarioId, agora);
+        participacao.VincularConta(usuarioId);
+        return true;
     }
 }

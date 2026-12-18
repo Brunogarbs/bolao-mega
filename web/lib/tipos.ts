@@ -87,7 +87,8 @@ export interface MeuPedido {
 
 export interface Participante {
   participacaoId: string;
-  usuarioId: string;
+  /** null: cadastrada pelo organizador sem conta, só com o nome. */
+  usuarioId: string | null;
   nome: string;
   pagou: boolean;
   pagoEm: string | null;
@@ -146,7 +147,8 @@ export interface Jogo {
   dezenas: number[];
   chave: string;
   participacaoId: string;
-  autorId: string;
+  /** null: jogo de quem não tem conta. */
+  autorId: string | null;
   autorNome: string;
   copiadoDeJogoId: string | null;
   /** Quando o organizador marcou que o jogo foi registrado na lotérica; null enquanto falta apostar. */
@@ -207,7 +209,8 @@ export interface Resultado {
 export interface JogoConferido {
   jogoId: string;
   numero: number;
-  autorId: string;
+  participacaoId: string;
+  autorId: string | null;
   autorNome: string;
   dezenas: number[];
   dezenasAcertadas: number[];

@@ -18,7 +18,7 @@ public static class ResultadosEndpoints
 
     public sealed record ResultadoResponse(Loteria Loteria, int Concurso, int[] Dezenas, FonteDoResultado Fonte, DateOnly? DataDoSorteio, DateTimeOffset RegistradoEm);
     public sealed record JogoConferidoResponse(
-        Guid JogoId, int Numero, Guid AutorId, string AutorNome, IReadOnlyList<int> Dezenas, IReadOnlyList<int> DezenasAcertadas,
+        Guid JogoId, int Numero, Guid ParticipacaoId, Guid? AutorId, string AutorNome, IReadOnlyList<int> Dezenas, IReadOnlyList<int> DezenasAcertadas,
         int Acertos, long Senas, long Quinas, long Quadras);
     public sealed record TotaisResponse(long Senas, long Quinas, long Quadras);
     public sealed record ConferenciaResponse(
@@ -158,15 +158,14 @@ public static class ResultadosEndpoints
 
         var jogos = await db.Jogos
             .Where(j => j.BolaoId == id)
-            .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { Jogo = j, p.UsuarioId })
-            .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new { x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, u.Nome, AutorId = u.Id })
+            .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { j.Id, j.Numero, j.Dezenas, j.ParticipacaoId, Nome = p.Nome ?? db.Users.Where(u => u.Id == p.UsuarioId).Select(u => u.Nome).FirstOrDefault() ?? "", AutorId = p.UsuarioId })
             .ToListAsync(ct);
 
         var porNumero = jogos.ToDictionary(j => j.Numero);
         var conferidos = Conferidor.Conferir(jogos.Select(j => new JogoParaConferir(j.Numero, j.Dezenas)), resultado.ParaConferencia());
 
         var resposta = conferidos.Select(c => new JogoConferidoResponse(
-            porNumero[c.Numero].Id, c.Numero, porNumero[c.Numero].AutorId, porNumero[c.Numero].Nome, c.Dezenas, c.DezenasAcertadas,
+            porNumero[c.Numero].Id, c.Numero, porNumero[c.Numero].ParticipacaoId, porNumero[c.Numero].AutorId, porNumero[c.Numero].Nome, c.Dezenas, c.DezenasAcertadas,
             c.Acertos, c.Faixas.Senas, c.Faixas.Quinas, c.Faixas.Quadras)).ToList();
 
         return Results.Ok(new ConferenciaResponse(

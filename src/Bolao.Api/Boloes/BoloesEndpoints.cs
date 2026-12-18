@@ -30,7 +30,8 @@ public static class BoloesEndpoints
     public sealed record InformarPremioRequest(decimal? Valor);
     public sealed record MarcarRecebimentoRequest(bool? Recebeu);
 
-    public sealed record ParticipanteResponse(Guid ParticipacaoId, Guid UsuarioId, string Nome, bool Pagou, DateTimeOffset? PagoEm);
+    /// <summary><c>UsuarioId</c> nulo: pessoa cadastrada sem conta, só com o nome.</summary>
+    public sealed record ParticipanteResponse(Guid ParticipacaoId, Guid? UsuarioId, string Nome, bool Pagou, DateTimeOffset? PagoEm);
     public sealed record MembroResponse(Guid UsuarioId, string Nome, string Usuario, Papel Papel);
     public sealed record BolaoResumoResponse(
         Guid Id, string Nome, Loteria Loteria, int Concurso, int DezenasPorJogo, decimal ValorPorPessoa,
@@ -43,7 +44,7 @@ public static class BoloesEndpoints
         IReadOnlyList<MembroResponse> Membros,
         IReadOnlyList<ParticipanteResponse> Participantes, int Pagantes, decimal Arrecadado,
         long JogosQueCabem, decimal Sobra, int JogosCadastrados, decimal? ValorDoPremio);
-    public sealed record ParticipacaoResponse(Guid Id, Guid BolaoId, Guid UsuarioId, bool Pagou);
+    public sealed record ParticipacaoResponse(Guid Id, Guid BolaoId, Guid? UsuarioId, bool Pagou);
     public sealed record ParteResponse(Guid ParticipacaoId, string Nome, decimal Valor, DateTimeOffset? RecebidoEm);
     public sealed record NaoPaganteResponse(Guid ParticipacaoId, string Nome);
     public sealed record RateioResponse(
@@ -202,7 +203,7 @@ public static class BoloesEndpoints
 
         var participantes = await db.Participacoes
             .Where(p => p.BolaoId == id)
-            .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new { p.Id, p.UsuarioId, u.Nome, p.PagoEm })
+            .Select(p => new { p.Id, p.UsuarioId, Nome = p.Nome ?? db.Users.Where(u => u.Id == p.UsuarioId).Select(u => u.Nome).FirstOrDefault() ?? "", p.PagoEm })
             .OrderBy(p => p.Nome)
             .ToListAsync(ct);
         var membros = await db.MembrosDoGrupo
@@ -302,7 +303,7 @@ public static class BoloesEndpoints
 
         var participacoes = await db.Participacoes
             .Where(p => p.BolaoId == id)
-            .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new { p.Id, u.Nome, p.PagoEm, p.PremioRecebidoEm })
+            .Select(p => new { p.Id, Nome = p.Nome ?? db.Users.Where(u => u.Id == p.UsuarioId).Select(u => u.Nome).FirstOrDefault() ?? "", p.PagoEm, p.PremioRecebidoEm })
             .OrderBy(p => p.Nome)
             .ToListAsync(ct);
 

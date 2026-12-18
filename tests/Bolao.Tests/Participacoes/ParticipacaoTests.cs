@@ -58,4 +58,43 @@ public class ParticipacaoTests
         p.DesmarcarPago();
         Assert.False(p.Pagou);
     }
+
+    [Fact]
+    public void Sem_conta_guarda_o_nome_limpo_e_paga_como_todos()
+    {
+        var p = Participacao.SemContaComNome(Guid.NewGuid(), "  Tia   Cida ", Agora);
+
+        Assert.True(p.SemConta);
+        Assert.Null(p.UsuarioId);
+        Assert.Equal("Tia Cida", p.Nome);
+        p.MarcarPago(Agora);
+        Assert.True(p.Pagou);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Sem_conta_sem_nome_lanca(string nome) =>
+        Assert.Throws<RegraDeNegocioException>(() => Participacao.SemContaComNome(Guid.NewGuid(), nome, Agora));
+
+    [Fact]
+    public void Sem_conta_com_nome_longo_lanca() =>
+        Assert.Throws<RegraDeNegocioException>(() =>
+            Participacao.SemContaComNome(Guid.NewGuid(), new string('a', Participacao.TamanhoMaximoDoNome + 1), Agora));
+
+    [Fact]
+    public void Vincular_conta_mantem_o_pagamento_e_tira_o_nome()
+    {
+        var p = Participacao.SemContaComNome(Guid.NewGuid(), "Cida", Agora);
+        p.MarcarPago(Agora);
+        var usuarioId = Guid.NewGuid();
+
+        p.VincularConta(usuarioId);
+
+        Assert.False(p.SemConta);
+        Assert.Equal(usuarioId, p.UsuarioId);
+        Assert.Null(p.Nome);
+        Assert.True(p.Pagou);
+        Assert.Throws<RegraDeNegocioException>(() => p.VincularConta(Guid.NewGuid()));
+    }
 }

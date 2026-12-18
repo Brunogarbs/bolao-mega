@@ -13,13 +13,14 @@ namespace Bolao.Api.Jogos;
 
 public static class JogosEndpoints
 {
-    public sealed record JogoRequest(int[]? Dezenas);
+    /// <summary><c>ParticipacaoId</c>: só no cadastro, para o organizador jogar em nome de alguém (nulo = o próprio).</summary>
+    public sealed record JogoRequest(int[]? Dezenas, Guid? ParticipacaoId = null);
     public sealed record ImportarJogosRequest(Guid[]? JogoIds);
     public sealed record ApostadosRequest(Guid[]? JogoIds, bool? Apostado);
 
     public sealed record JogoResponse(
         Guid Id, int Numero, int[] Dezenas, string Chave,
-        Guid ParticipacaoId, Guid AutorId, string AutorNome, Guid? CopiadoDeJogoId, DateTimeOffset? ApostadoEm);
+        Guid ParticipacaoId, Guid? AutorId, string AutorNome, Guid? CopiadoDeJogoId, DateTimeOffset? ApostadoEm);
     public sealed record MeuJogoResponse(
         Guid JogoId, Guid BolaoId, string BolaoNome, Loteria Loteria, int Concurso, int Numero, int[] Dezenas, DateTimeOffset? ApostadoEm);
     public sealed record ImportacaoResponse(Guid JogoId, string Situacao);
@@ -66,9 +67,21 @@ public static class JogosEndpoints
             return Acesso.BolaoNaoEncontrado();
         var bolao = acessoAoBolao.Bolao;
 
-        var participacaoId = await MinhaParticipacaoAsync(db, id, usuarioId, ct);
-        if (participacaoId is null)
-            return Problemas.Regra("participacao_necessaria", "Entre no bolão antes de cadastrar jogos.");
+        Guid? participacaoId;
+        if (req.ParticipacaoId is { } deOutro)
+        {
+            participacaoId = await db.Participacoes.Where(p => p.Id == deOutro && p.BolaoId == id).Select(p => (Guid?)p.Id).SingleOrDefaultAsync(ct);
+            if (participacaoId is null)
+                return Problemas.Regra("participante_nao_encontrado", "Esta pessoa não participa do bolão.");
+            if (!acessoAoBolao.PodeOrganizar && !await db.Participacoes.AnyAsync(p => p.Id == deOutro && p.UsuarioId == usuarioId, ct))
+                return Problemas.SemPermissao("Só um organizador pode cadastrar jogos de outras pessoas.");
+        }
+        else
+        {
+            participacaoId = await MinhaParticipacaoAsync(db, id, usuarioId, ct);
+            if (participacaoId is null)
+                return Problemas.Regra("participacao_necessaria", "Entre no bolão antes de cadastrar jogos.");
+        }
         if (req.Dezenas is null)
             return new Validacao().Erro("dezenas", "Obrigatório.").Resultado();
 
@@ -264,10 +277,9 @@ public static class JogosEndpoints
     private static IQueryable<JogoResponse> ConsultarJogos(BolaoDbContext db, Expression<Func<Jogo, bool>> filtro) =>
         db.Jogos
             .Where(filtro)
-            .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new { Jogo = j, p.UsuarioId })
-            .Join(db.Users, x => x.UsuarioId, u => u.Id, (x, u) => new JogoResponse(
-                x.Jogo.Id, x.Jogo.Numero, x.Jogo.Dezenas, x.Jogo.Chave,
-                x.Jogo.ParticipacaoId, u.Id, u.Nome, x.Jogo.CopiadoDeJogoId, x.Jogo.ApostadoEm));
+            .Join(db.Participacoes, j => j.ParticipacaoId, p => p.Id, (j, p) => new JogoResponse(
+                j.Id, j.Numero, j.Dezenas, j.Chave,
+                j.ParticipacaoId, p.UsuarioId, p.Nome ?? db.Users.Where(u => u.Id == p.UsuarioId).Select(u => u.Nome).FirstOrDefault() ?? "", j.CopiadoDeJogoId, j.ApostadoEm));
 
     private static Task<JogoResponse> ObterAsync(BolaoDbContext db, Guid jogoId, CancellationToken ct) =>
         ConsultarJogos(db, j => j.Id == jogoId).SingleAsync(ct);
