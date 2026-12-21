@@ -30,6 +30,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tudo, menos a Api interna, arquivos do Next, ícones, o manifesto do PWA e o vídeo de Como funciona (aberto a todos).
-  matcher: ["/((?!api|_next/static|_next/image|icones|icon|apple-icon|favicon.ico|manifest.webmanifest|videos/).*)"],
+  // Tudo, menos a Api interna, arquivos do Next, ícones, o manifesto do PWA, o leitor de bilhetes e o vídeo de Como funciona (aberto a todos).
+  matcher: ["/((?!api|_next/static|_next/image|icones|icon|apple-icon|favicon.ico|manifest.webmanifest|leitor/|videos/).*)"],
 };

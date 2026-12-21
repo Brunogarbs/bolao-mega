@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# leitor de bilhetes, copiado de node_modules (scripts/copiar-leitor.mjs)
+/public/leitor/
+
 # production
 /build
 

@@ -4,7 +4,7 @@ import { Marca } from "@/components/Marca";
 export const metadata: Metadata = { title: "Privacidade" };
 
 /** Aberta a todos. Ao mudar o que o app guarda ou por onde os dados passam, atualize o texto e a data. */
-const ATUALIZADA_EM = "18 de dezembro de 2026";
+const ATUALIZADA_EM = "21 de dezembro de 2026";
 
 export default function PaginaPrivacidade() {
   // Lido no build: trocar a variável exige publicar de novo.
@@ -28,7 +28,8 @@ export default function PaginaPrivacidade() {
         </ul>
         <p>
           Se quem criou o bolão informar, guardamos também a chave Pix e o nome de quem recebe. Guardamos ainda as fotos e os PDFs dos bilhetes que os organizadores anexam;
-          as fotos são refeitas no seu aparelho antes do envio e chegam sem a localização da câmera. Tudo isso é apagado junto com o bolão.
+          as fotos são refeitas no seu aparelho antes do envio e chegam sem a localização da câmera.
+          Os números dos jogos são lidos do bilhete no próprio aparelho, sem passar por outro serviço. Tudo isso é apagado junto com o bolão.
         </p>
         <p>O app não guarda dinheiro nem dados de cartão ou conta bancária. As planilhas que você importa são lidas e descartadas.</p>
       </Secao>
