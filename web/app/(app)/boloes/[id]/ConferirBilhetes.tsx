@@ -34,7 +34,7 @@ interface Resumo {
 
 const escrever = (dezenas: (number | null)[]) => dezenas.map((d) => (d === null ? "??" : formatarDezena(d))).join(" ");
 
-/** Lê os bilhetes no aparelho, mostra quais jogos do bolão estão neles e marca como apostados os que a pessoa confirmar. */
+/** Lê os bilhetes no aparelho, mostra quais jogos do bolão estão neles e marca (ou desmarca) como apostados os que a pessoa escolher. */
 export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao: Bolao; pedido: PedidoDeConferencia; aoFechar: () => void; aoMarcar: (quantos: number) => void }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const idDoTitulo = useId();
@@ -42,7 +42,11 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set());
-  const { carregando, erro, enviar } = useEnvio();
+  const [paraDesmarcar, setParaDesmarcar] = useState<ReadonlySet<string>>(new Set());
+  const [desmarcados, setDesmarcados] = useState(0);
+  const { carregando: marcando, erro, enviar } = useEnvio();
+  const desmarcacao = useEnvio();
+  const carregando = marcando || desmarcacao.carregando;
   const { mutate } = useSWRConfig();
   const { id, dezenasPorJogo, concurso } = bolao;
 
@@ -87,12 +91,21 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
     };
   }, [id, dezenasPorJogo, concurso, pedido]);
 
-  const alternar = (jogoId: string) =>
-    setEscolhidos((atuais) => {
-      const novos = new Set(atuais);
-      if (!novos.delete(jogoId)) novos.add(jogoId);
-      return novos;
+  const alternar = (jogoId: string) => setEscolhidos((atuais) => comOuSem(atuais, jogoId));
+
+  /** Não fecha a janela: os desmarcados passam para a lista do que falta apostar. */
+  async function desmarcar() {
+    const jogoIds = [...paraDesmarcar];
+    const ok = await desmarcacao.enviar(async () => {
+      await api(`pools/${id}/games/played`, "PUT", { jogoIds, apostado: false });
+      return true;
     });
+    if (!ok) return;
+    void mutate(`pools/${id}/games`);
+    setResumo((r) => r && { ...r, jogos: r.jogos.map((j) => (jogoIds.includes(j.id) ? { ...j, apostadoEm: null } : j)) });
+    setDesmarcados((total) => total + jogoIds.length);
+    setParaDesmarcar(new Set());
+  }
 
   async function marcar() {
     const jogoIds = [...escolhidos];
@@ -124,7 +137,29 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
           <div className="esqueleto mt-3 h-24 rounded-xl" />
         </div>
       ) : (
-        <ResumoDaLeitura resumo={resumo} todos={pedido.todos} concurso={concurso} escolhidos={escolhidos} alternar={alternar} travado={carregando} />
+        <ResumoDaLeitura resumo={resumo} todos={pedido.todos} concurso={concurso} escolhidos={escolhidos} alternar={alternar} travado={carregando}>
+          {(semBilhete) => (
+            <>
+              {desmarcados > 0 && <Aviso tom="sucesso">{plural(desmarcados, "jogo desmarcado", "jogos desmarcados")}.</Aviso>}
+              {semBilhete.length > 0 && (
+                <Grupo
+                  titulo={`Marcados, mas não achei no bilhete (${semBilhete.length})`}
+                  ajuda="Podem ter sido apostados em um bilhete que não foi anexado ou não deu para ler. Selecione só os que não foram apostados."
+                >
+                  {semBilhete.map((j) => (
+                    <Opcao key={j.id} jogo={j} marcado={paraDesmarcar.has(j.id)} travado={carregando} aoAlternar={() => setParaDesmarcar((atuais) => comOuSem(atuais, j.id))} />
+                  ))}
+                </Grupo>
+              )}
+              {desmarcacao.erro && <Aviso tom="erro">{desmarcacao.erro.message}</Aviso>}
+              {paraDesmarcar.size > 0 && (
+                <Botao variante="secundario" carregando={desmarcacao.carregando} disabled={marcando} onClick={desmarcar}>
+                  Desmarcar {plural(paraDesmarcar.size, "jogo", "jogos")}
+                </Botao>
+              )}
+            </>
+          )}
+        </ResumoDaLeitura>
       )}
       {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
       <div className="mt-4 flex gap-2">
@@ -132,13 +167,19 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
           {resumo && escolhidos.size > 0 ? "Agora não" : "Fechar"}
         </Botao>
         {resumo && escolhidos.size > 0 && (
-          <Botao className="flex-1" carregando={carregando} onClick={marcar}>
+          <Botao className="flex-1" carregando={marcando} disabled={desmarcacao.carregando} onClick={marcar}>
             Marcar {plural(escolhidos.size, "jogo", "jogos")}
           </Botao>
         )}
       </div>
     </Dialogo>
   );
+}
+
+function comOuSem(atuais: ReadonlySet<string>, jogoId: string): ReadonlySet<string> {
+  const novos = new Set(atuais);
+  if (!novos.delete(jogoId)) novos.add(jogoId);
+  return novos;
 }
 
 function resumir(jogos: Jogo[], leituras: (LeituraDoBilhete | null)[], concurso: number): { resumo: Resumo; marcar: string[] } {
@@ -172,6 +213,7 @@ function ResumoDaLeitura({
   escolhidos,
   alternar,
   travado,
+  children,
 }: {
   resumo: Resumo;
   todos: boolean;
@@ -179,6 +221,8 @@ function ResumoDaLeitura({
   escolhidos: ReadonlySet<string>;
   alternar: (jogoId: string) => void;
   travado: boolean;
+  /** Os marcados que não apareceram em nenhum bilhete; só faz sentido quando todos foram lidos. */
+  children: (semBilhete: Jogo[]) => ReactNode;
 }) {
   const { jogos, encontrados, parecidos, foraDoBolao, incompletos, semLeitura, outrosConcursos } = resumo;
   const paraMarcar = encontrados.filter((j) => !j.apostadoEm);
@@ -217,7 +261,7 @@ function ResumoDaLeitura({
       {parecidos.length > 0 && (
         <Grupo titulo={`Quase iguais, confira (${parecidos.length})`} ajuda="A leitura pode ter errado, ou o número foi apostado ou cadastrado errado. Compare com o bilhete.">
           {parecidos.map(({ jogo, lido }) => (
-            <Opcao key={jogo.id} jogo={jogo} lido={lido} marcado={escolhidos.has(jogo.id)} travado={travado} aoAlternar={() => alternar(jogo.id)} />
+            <Opcao key={jogo.id} jogo={jogo} soLeitura={jogo.apostadoEm !== null} lido={lido} marcado={escolhidos.has(jogo.id)} travado={travado} aoAlternar={() => alternar(jogo.id)} />
           ))}
         </Grupo>
       )}
@@ -239,13 +283,7 @@ function ResumoDaLeitura({
           ))}
         </Grupo>
       )}
-      {todos && semBilhete.length > 0 && (
-        <Grupo titulo={`Marcados, mas não achei no bilhete (${semBilhete.length})`} ajuda="Confira se foram mesmo apostados. Para desmarcar, vá à aba Jogos.">
-          {semBilhete.map((j) => (
-            <LinhaSimples key={j.id} jogo={j} />
-          ))}
-        </Grupo>
-      )}
+      {todos && children(semBilhete)}
       {faltam.length > 0 ? (
         <Grupo titulo={`Ainda falta apostar (${faltam.length})`} ajuda={todos ? "Não estão marcados nem apareceram nos bilhetes." : "Não estão marcados nem apareceram no que você acabou de enviar."}>
           {faltam.map((j) => (
@@ -269,7 +307,7 @@ function Grupo({ titulo, ajuda, children }: { titulo: string; ajuda?: string; ch
   );
 }
 
-function Opcao({ jogo, lido, marcado, travado, aoAlternar }: { jogo: Jogo; lido?: (number | null)[]; marcado: boolean; travado: boolean; aoAlternar: () => void }) {
+function Opcao({ jogo, soLeitura = false, lido, marcado, travado, aoAlternar }: { jogo: Jogo; soLeitura?: boolean; lido?: (number | null)[]; marcado: boolean; travado: boolean; aoAlternar: () => void }) {
   const texto = (
     <span className="min-w-0">
       <span className="block">
@@ -284,7 +322,7 @@ function Opcao({ jogo, lido, marcado, travado, aoAlternar }: { jogo: Jogo; lido?
   );
   return (
     <li>
-      {jogo.apostadoEm ? (
+      {soLeitura ? (
         <div className="py-2">
           {texto}
           <span className="text-xs text-suave">Já marcado como apostado.</span>
