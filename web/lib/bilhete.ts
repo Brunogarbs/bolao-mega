@@ -31,48 +31,59 @@ export interface Cruzamento<T> {
 /** Letras que o leitor confunde com algarismos na impressão da lotérica. */
 const PARECE_NUMERO: Record<string, string> = { O: "0", o: "0", D: "0", Q: "0", p: "0", l: "1", I: "1", i: "1", "|": "1", Z: "2", z: "2", S: "5", s: "5", B: "8", g: "9", q: "9" };
 
-function lerDezena(pedaco: string): number | null {
-  if (pedaco.length !== 2) return null;
+/** Dezena de um algarismo só vale onde o bilhete não põe zero à esquerda; no outro formato é um "04" lido pela metade. */
+function lerDezena(pedaco: string, semZeros: boolean): number | null {
+  if (pedaco.length !== 2 && !(semZeros && pedaco.length === 1)) return null;
   const numero = [...pedaco].map((c) => PARECE_NUMERO[c] ?? c).join("");
-  if (!/^\d\d$/.test(numero)) return null;
+  if (!/^\d{1,2}$/.test(numero)) return null;
   const dezena = Number(numero);
   return dezena >= 1 && dezena <= 60 ? dezena : null;
 }
 
+/** "Aposta A: 2 - 7…", do app da Caixa. O leitor às vezes come os espaços ou os dois-pontos. */
+const ROTULO_DO_APP = /^\W*aposta\s*[A-Z\d]{1,2}\s*[:;.]\s*(?=\S)/i;
 /** "A 04 08…", "B) 04…", "1: 04…", "Jogo 2 - 04…". Só o que vem antes das dezenas. */
 const ROTULO = /^\W*(?:[A-Za-z]|jogo\s*\d{1,4}|\d{1,4}(?=\s*[).:ªº]))\s*[).:ªº-]*\s+(?=\S)/i;
 
 /** Dezenas de uma linha do bilhete, ou `null` se ela é outra coisa (data, valor, código). */
-function lerLinha(linha: string): { rotulada: boolean; dezenas: JogoLido } | null {
-  const semRotulo = linha.replace(ROTULO, "");
+function lerLinha(linha: string, continuaSemZeros: boolean): { rotulada: boolean; doApp: boolean; semZeros: boolean; dezenas: JogoLido } | null {
+  const doApp = ROTULO_DO_APP.test(linha);
+  const semRotulo = linha.replace(doApp ? ROTULO_DO_APP : ROTULO, "");
   const pedacos = semRotulo.split(/[\s.\-–—_*]+/).filter((p) => /[\p{L}\d|]/u.test(p));
   // Data, hora, valor e código de barras têm pedaços longos ou com pontuação no meio.
-  if (pedacos.length === 0 || pedacos.some((p) => p.length > 3 || /[/:,$]\S/.test(p))) return null;
-  const dezenas = pedacos.map(lerDezena);
+  // Com o rótulo do app é aposta com certeza: o que não der para ler fica ilegível, mas a linha não some.
+  if (pedacos.length === 0 || (!doApp && pedacos.some((p) => p.length > 3 || /[/:,$]\S/.test(p)))) return null;
+  // O app da Caixa escreve "2 - 7 - 16"; a lotérica, "02 07 16".
+  const semZeros = (doApp || continuaSemZeros || /[\dA-Za-z]\s*[-–—]\s*[\dA-Za-z]/.test(semRotulo)) && !pedacos.some((p) => /^[0Oo]./.test(p));
+  const dezenas = pedacos.map((p) => lerDezena(p, semZeros));
   const boas = dezenas.filter((d) => d !== null).length;
-  if (!/\d/.test(semRotulo) || boas === 0 || boas < dezenas.length * 0.6) return null;
-  return { rotulada: semRotulo !== linha, dezenas };
+  if (!doApp && (!/\d/.test(semRotulo) || boas === 0 || boas < dezenas.length * 0.6)) return null;
+  return { rotulada: semRotulo !== linha, doApp, semZeros, dezenas };
 }
 
 /** Separa os jogos do texto. Jogo com muitas dezenas ocupa mais de uma linha, então elas se juntam até completar. */
 export function lerTextoDoBilhete(texto: string, dezenasPorJogo: number): TextoDoBilhete {
   const jogos: JogoLido[] = [];
   let atual: JogoLido = [];
+  let semZeros = false;
+  let doApp = false;
 
   function fechar() {
     // Com menos da metade legível é ruído da imagem, não um jogo.
-    if (atual.filter((d) => d !== null).length >= Math.max(3, dezenasPorJogo / 2)) jogos.push(atual);
+    if (doApp || atual.filter((d) => d !== null).length >= Math.max(3, dezenasPorJogo / 2)) jogos.push(atual);
     atual = [];
+    doApp = false;
   }
 
   for (const linha of texto.split("\n")) {
     if (!linha.trim()) continue;
-    const lida = lerLinha(linha);
+    const lida = lerLinha(linha, atual.length > 0 && semZeros);
     if (!lida) {
       fechar();
       continue;
     }
     const { rotulada, dezenas } = lida;
+    semZeros = lida.semZeros;
     if (rotulada || atual.length + dezenas.length > dezenasPorJogo) fechar();
     // Sujeira na borda do papel vira um pedaço a mais na ponta da linha.
     while (dezenas.length > dezenasPorJogo && dezenas.at(-1) === null) dezenas.pop();
@@ -84,12 +95,13 @@ export function lerTextoDoBilhete(texto: string, dezenasPorJogo: number): TextoD
       }
       continue;
     }
+    doApp ||= lida.doApp;
     atual = [...atual, ...dezenas];
     if (atual.length >= dezenasPorJogo) fechar();
   }
   fechar();
 
-  const concurso = /conc[^\d\n]{0,12}(\d{4})(?!\d)(?:[^\S\n]*(?:a|à|até|-)[^\S\n]*(\d{4})(?!\d))?/i.exec(texto);
+  const concurso = /conc[^\d\n]{0,12}(\d{4})(?!\d)(?:[^\S\n]*(?:a|à|até|-)[^\S\n]*(\d{4})(?!\d))?/i.exec(texto) ?? /mero do concurso[^\n]*\n+\s*(\d{4})(?![\d-])/i.exec(texto);
   return { jogos, concursos: concurso ? { de: Number(concurso[1]), ate: Number(concurso[2] ?? concurso[1]) } : null };
 }
 

@@ -41,6 +41,20 @@ describe("lerTextoDoBilhete", () => {
   it("Jogo_incompleto_nao_se_junta_com_o_seguinte", () => {
     expect(lerTextoDoBilhete("A 04 08 15 16 23\nB 01 12 19 33 47 60", 6).jogos).toEqual([[4, 8, 15, 16, 23], B.dezenas]);
   });
+  it("Le_o_comprovante_do_app_da_caixa_sem_zero_a_esquerda", () => {
+    const texto = "Número do Concurso Data do Concurso\n2955 31/12/2026\nApostas\nAposta A: 4 - 8 - 15 - 16 - 23 - 42\nAposta B: 1 - 12 - 19 - 33 - 47 - 60\nCódigo da Operação\n12345678901";
+    expect(lerTextoDoBilhete(texto, 6)).toEqual({ jogos: [A.dezenas, B.dezenas], concursos: { de: 2955, ate: 2955 } });
+  });
+  it("Sem_zero_a_esquerda_tambem_continua_na_linha_de_baixo", () =>
+    expect(lerTextoDoBilhete("Aposta A: 1 - 2 - 3 - 4 - 5 -\n6 - 7\nAposta B: 1 - 2 - 3 - 4 - 5 - 6 -\n8", 7).jogos).toEqual([
+      [1, 2, 3, 4, 5, 6, 7],
+      [1, 2, 3, 4, 5, 6, 8],
+    ]));
+  it("Zero_perdido_no_formato_com_zeros_fica_ilegivel", () => expect(lerTextoDoBilhete("A 4-08-15-16-23-42", 6).jogos).toEqual([[null, 8, 15, 16, 23, 42]]));
+  it("Aposta_rotulada_pelo_app_nunca_some", () => {
+    expect(lerTextoDoBilhete("ApostaB:1-12.19-33-47.60\nAposta C: 7 - 1128 - x5 - 50 - 58", 6).jogos).toEqual([B.dezenas, [7, null, null, 50, 58]]);
+  });
+  it("Apostas_no_plural_e_valor_da_aposta_nao_sao_jogos", () => expect(lerTextoDoBilhete("Apostas\nComprovante da aposta na Mega\nAposta 18,00", 6).jogos).toEqual([]));
   it("Teimosinha_vale_em_varios_concursos", () => {
     const { concursos } = lerTextoDoBilhete("CONCURSOS 2955 a 2958", 6);
     expect(concursos).toEqual({ de: 2955, ate: 2958 });
