@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Security-Policy", value: politicaDeConteudo(process.env.NODE_ENV !== "production") }],
       },
       {
+        // O worker segue a política do próprio arquivo, não a da página. A última regra que combina é a que vale.
+        source: "/leitor/:caminho*",
+        headers: [{ key: "Content-Security-Policy", value: politicaDeConteudo(process.env.NODE_ENV !== "production", true) }],
+      },
+      {
         // Só dados e bilhetes: a regra completa poderia impedir o leitor de PDF do navegador.
         source: "/api/:caminho*",
         headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],

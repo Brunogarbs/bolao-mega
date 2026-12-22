@@ -2,26 +2,38 @@
 
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent } from "react";
-import { api, useApi } from "@/lib/api";
+import { api, baixar, useApi } from "@/lib/api";
 import { chavesDeEnvio } from "@/lib/chaveDeEnvio";
 import { prepararBilhete } from "@/lib/foto";
-import { formatarDataHora } from "@/lib/formatos";
+import { formatarDataHora, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bilhete, type Bolao } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
+import { ConferirBilhetes, type PedidoDeConferencia } from "./ConferirBilhetes";
 
-/** A prova de que as apostas foram feitas: organizador anexa a foto ou o PDF, todos do bolão abrem. */
+/**
+ * A prova de que as apostas foram feitas: organizador anexa a foto ou o PDF, todos do bolão abrem. Ao anexar, os jogos
+ * são lidos do bilhete para marcar os apostados.
+ */
 export function Bilhetes({ bolao }: { bolao: Bolao }) {
   const { data: bilhetes, error, mutate } = useApi<Bilhete[]>(`pools/${bolao.id}/tickets`);
   const { carregando, erro, enviar } = useEnvio();
   const campo = useRef<HTMLInputElement>(null);
   const [chaveDe] = useState(chavesDeEnvio);
+  const [conferencia, setConferencia] = useState<PedidoDeConferencia | null>(null);
+  const [marcados, setMarcados] = useState(0);
   const organiza = podeOrganizar(bolao.meuPapel);
+
+  function conferir(pedido: PedidoDeConferencia) {
+    setMarcados(0);
+    setConferencia(pedido);
+  }
 
   async function anexar(e: ChangeEvent<HTMLInputElement>) {
     const escolhidos = [...(e.target.files ?? [])];
     e.target.value = "";
     if (escolhidos.length === 0) return;
+    const anexados: File[] = [];
     await enviar(async () => {
       for (const arquivo of escolhidos) {
         const corpo = new FormData();
@@ -30,10 +42,13 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
         const chave = chaveDe(`${arquivo.name}:${arquivo.size}:${arquivo.lastModified}`);
         if (chave) corpo.set("chaveDeEnvio", chave);
         await api(`pools/${bolao.id}/tickets`, "POST", corpo);
+        anexados.push(arquivo);
       }
     });
     // Mesmo com erro no meio, os anteriores já foram.
     await mutate();
+    // Lê o original, com mais definição do que a foto reduzida que foi enviada.
+    if (anexados.length > 0 && bolao.jogosCadastrados > 0) conferir({ arquivos: anexados.map((a) => async () => a), todos: false });
   }
 
   return (
@@ -67,11 +82,23 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
           <Botao variante="secundario" carregando={carregando} onClick={() => campo.current?.click()}>
             {carregando ? "Enviando…" : "Anexar foto ou PDF"}
           </Botao>
+          {bilhetes && bilhetes.length > 0 && bolao.jogosCadastrados > 0 && (
+            <Botao
+              variante="secundario"
+              disabled={carregando}
+              onClick={() => conferir({ arquivos: bilhetes.map((b) => () => baixar(`pools/${bolao.id}/tickets/${b.id}`)), todos: true })}
+            >
+              Conferir jogos com os bilhetes
+            </Botao>
+          )}
+          {marcados > 0 && <Aviso tom="sucesso">{plural(marcados, "jogo marcado como apostado", "jogos marcados como apostados")}.</Aviso>}
+          <p className="text-xs text-suave">Os jogos são lidos do bilhete, e você confirma quais marcar como apostados.</p>
           <p className="text-xs text-suave">
             Se o comprovante mostrar seu CPF, cubra antes: todos do bolão veem. Guarde o bilhete original, é ele que vale para receber o prêmio.
           </p>
         </div>
       )}
+      {conferencia && <ConferirBilhetes bolao={bolao} pedido={conferencia} aoFechar={() => setConferencia(null)} aoMarcar={setMarcados} />}
     </Cartao>
   );
 }

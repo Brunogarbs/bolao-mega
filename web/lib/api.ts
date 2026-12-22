@@ -47,6 +47,22 @@ export async function api<T = unknown>(caminho: string, metodo: Metodo = "GET", 
   return json as T;
 }
 
+/** Baixa um arquivo (o bilhete, por exemplo) com os mesmos erros de `api`. */
+export async function baixar(caminho: string): Promise<Blob> {
+  let resposta: Response;
+  try {
+    resposta = await comEspera(fetch(`/api/${caminho}`));
+    if (resposta.ok) return await resposta.blob();
+  } catch {
+    throw semConexao();
+  }
+  if (resposta.status === 401) {
+    irParaLogin();
+    throw new ErroDaApi(401, "sessao_expirada", "Sua sessão expirou. Entre de novo.");
+  }
+  throw erroDaResposta(resposta.status, await resposta.json().catch(() => undefined));
+}
+
 function irParaLogin() {
   const voltar = window.location.pathname + window.location.search;
   // Navegação completa de propósito: descarta o cache do SWR da sessão anterior.
