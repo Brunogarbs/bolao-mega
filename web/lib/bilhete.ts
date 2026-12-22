@@ -40,15 +40,17 @@ function lerDezena(pedaco: string, semZeros: boolean): number | null {
   return dezena >= 1 && dezena <= 60 ? dezena : null;
 }
 
-/** "Aposta A: 2 - 7…", do app da Caixa. O leitor às vezes come os espaços ou os dois-pontos. */
-const ROTULO_DO_APP = /^\W*aposta\s*[A-Z\d]{1,2}\s*[:;.]\s*(?=\S)/i;
+/** "Aposta A: 2 - 7…", do app da Caixa. O leitor come espaços e troca a letra ("Aposta €:"), então ela não importa. */
+const ROTULO_DO_APP = /^\W*aposta(?!s\b)\s*(?:[^\d\s:;.]{0,3}|\d{1,2})\s*[:;.]\s*(?=\S)/i;
+/** Rótulo irreconhecível seguido só de dezenas com hífen: os números dizem que é um jogo. */
+const ROTULO_ESTRANHO = /^\D{1,12}(?=\d{1,2}(?:\s*[-–—.]\s*\d{1,2}){3,}\W*$)/;
 /** "A 04 08…", "B) 04…", "1: 04…", "Jogo 2 - 04…". Só o que vem antes das dezenas. */
 const ROTULO = /^\W*(?:[A-Za-z]|jogo\s*\d{1,4}|\d{1,4}(?=\s*[).:ªº]))\s*[).:ªº-]*\s+(?=\S)/i;
 
 /** Dezenas de uma linha do bilhete, ou `null` se ela é outra coisa (data, valor, código). */
 function lerLinha(linha: string, continuaSemZeros: boolean): { rotulada: boolean; doApp: boolean; semZeros: boolean; dezenas: JogoLido } | null {
   const doApp = ROTULO_DO_APP.test(linha);
-  const semRotulo = linha.replace(doApp ? ROTULO_DO_APP : ROTULO, "");
+  const semRotulo = linha.replace(doApp ? ROTULO_DO_APP : ROTULO.test(linha) ? ROTULO : ROTULO_ESTRANHO, "");
   const pedacos = semRotulo.split(/[\s.\-–—_*]+/).filter((p) => /[\p{L}\d|]/u.test(p));
   // Data, hora, valor e código de barras têm pedaços longos ou com pontuação no meio.
   // Com o rótulo do app é aposta com certeza: o que não der para ler fica ilegível, mas a linha não some.
