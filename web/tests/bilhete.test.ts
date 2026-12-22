@@ -54,7 +54,11 @@ describe("lerTextoDoBilhete", () => {
   it("Aposta_rotulada_pelo_app_nunca_some", () => {
     expect(lerTextoDoBilhete("ApostaB:1-12.19-33-47.60\nAposta C: 7 - 1128 - x5 - 50 - 58", 6).jogos).toEqual([B.dezenas, [7, null, null, 50, 58]]);
   });
-  it("Apostas_no_plural_e_valor_da_aposta_nao_sao_jogos", () => expect(lerTextoDoBilhete("Apostas\nComprovante da aposta na Mega\nAposta 18,00", 6).jogos).toEqual([]));
+  it("Letra_da_aposta_mal_lida_nao_descarta_o_jogo", () => {
+    for (const rotulo of ["Aposta €:", "Aposta €C: ", "Aposta (:", "Aposta:", "Aposta 8: ", "Aposta C ", "Aposla €: ", "Aposta €"])
+      expect(lerTextoDoBilhete(`${rotulo}7-11-28-35-50-58`, 6).jogos, rotulo).toEqual([C.dezenas]);
+  });
+  it("Apostas_no_plural_e_valor_da_aposta_nao_sao_jogos", () => expect(lerTextoDoBilhete("Apostas\nComprovante da aposta na Mega\nAposta 18,00\nApostas: 3\nAposta R$ 18,00\n123.456.789-00\n1234 | 1288 | 123456789 - 0", 6).jogos).toEqual([]));
   it("Teimosinha_vale_em_varios_concursos", () => {
     const { concursos } = lerTextoDoBilhete("CONCURSOS 2955 a 2958", 6);
     expect(concursos).toEqual({ de: 2955, ate: 2958 });
