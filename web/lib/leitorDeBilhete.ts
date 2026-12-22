@@ -6,6 +6,9 @@ import type { Jogo } from "./tipos";
 const PASTA = "/leitor";
 /** Com menos que isto as dezenas ficam pequenas demais; com mais, o celular só demora. */
 const LADO_IDEAL = 2000;
+/** O comprovante do app da Caixa é comprido e estreito: só pelo lado maior, a letra ficaria miúda. */
+const LARGURA_MINIMA = 1200;
+const MAXIMO_DE_PONTOS = 8_000_000;
 const MAXIMO_DE_PAGINAS = 20;
 
 export type LeituraDoBilhete = ReturnType<typeof juntarLeituras<Jogo>>;
@@ -106,7 +109,7 @@ async function lerPdf(arquivo: Blob, dezenasPorJogo: number, lerImagem: (tela: H
         continue;
       }
       const tamanho = pagina.getViewport({ scale: 1 });
-      const viewport = pagina.getViewport({ scale: LADO_IDEAL / Math.max(tamanho.width, tamanho.height) });
+      const viewport = pagina.getViewport({ scale: escalaIdeal(tamanho.width, tamanho.height) });
       const tela = novaTela(viewport.width, viewport.height);
       await pagina.render({ canvas: tela, viewport }).promise;
       paginas.push(await lerImagem(tela));
@@ -115,6 +118,11 @@ async function lerPdf(arquivo: Blob, dezenasPorJogo: number, lerImagem: (tela: H
   } finally {
     await tarefa.destroy();
   }
+}
+
+function escalaIdeal(largura: number, altura: number) {
+  const escala = Math.max(LADO_IDEAL / Math.max(largura, altura), LARGURA_MINIMA / Math.min(largura, altura));
+  return Math.min(escala, Math.sqrt(MAXIMO_DE_PONTOS / (largura * altura)));
 }
 
 function novaTela(largura: number, altura: number) {
@@ -134,8 +142,7 @@ async function paraTela(arquivo: Blob) {
   const imagem = await createImageBitmap(arquivo, { imageOrientation: "from-image" }).catch(() => null);
   if (!imagem) throw new ArquivoIlegivel("Não foi possível abrir a foto do bilhete.");
   try {
-    // Foto pequena é ampliada até o dobro, porque o leitor erra mais com letra miúda.
-    const escala = Math.min(2, LADO_IDEAL / Math.max(imagem.width, imagem.height));
+    const escala = Math.min(3, escalaIdeal(imagem.width, imagem.height));
     const tela = novaTela(imagem.width * escala, imagem.height * escala);
     const pincel = pincelDe(tela);
     pincel.fillStyle = "#fff";
