@@ -9,6 +9,7 @@ import { formatarDezena, plural } from "@/lib/formatos";
 import type { LeituraDoBilhete } from "@/lib/leitorDeBilhete";
 import type { Bolao, Jogo } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
+import { CompartilharFaltantes } from "@/components/CompartilharFaltantes";
 import { Dialogo } from "@/components/Dialogo";
 import { Aviso, Botao } from "@/components/ui";
 
@@ -137,7 +138,7 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
           <div className="esqueleto mt-3 h-24 rounded-xl" />
         </div>
       ) : (
-        <ResumoDaLeitura resumo={resumo} todos={pedido.todos} concurso={concurso} escolhidos={escolhidos} alternar={alternar} travado={carregando}>
+        <ResumoDaLeitura resumo={resumo} todos={pedido.todos} bolao={bolao} escolhidos={escolhidos} alternar={alternar} travado={carregando}>
           {(semBilhete) => (
             <>
               {desmarcados > 0 && <Aviso tom="sucesso">{plural(desmarcados, "jogo desmarcado", "jogos desmarcados")}.</Aviso>}
@@ -209,7 +210,7 @@ function resumir(jogos: Jogo[], leituras: (LeituraDoBilhete | null)[], concurso:
 function ResumoDaLeitura({
   resumo,
   todos,
-  concurso,
+  bolao,
   escolhidos,
   alternar,
   travado,
@@ -217,7 +218,7 @@ function ResumoDaLeitura({
 }: {
   resumo: Resumo;
   todos: boolean;
-  concurso: number;
+  bolao: Bolao;
   escolhidos: ReadonlySet<string>;
   alternar: (jogoId: string) => void;
   travado: boolean;
@@ -241,7 +242,7 @@ function ResumoDaLeitura({
       )}
       {outrosConcursos.length > 0 && (
         <Aviso tom="alerta">
-          Há bilhete do concurso {outrosConcursos.join(", ")}, e este bolão é do {concurso}. Os jogos dele não vieram selecionados: confira antes de marcar.
+          Há bilhete do concurso {outrosConcursos.join(", ")}, e este bolão é do {bolao.concurso}. Os jogos dele não vieram selecionados: confira antes de marcar.
         </Aviso>
       )}
 
@@ -285,11 +286,14 @@ function ResumoDaLeitura({
       )}
       {todos && children(semBilhete)}
       {faltam.length > 0 ? (
-        <Grupo titulo={`Ainda falta apostar (${faltam.length})`} ajuda={todos ? "Não estão marcados nem apareceram nos bilhetes." : "Não estão marcados nem apareceram no que você acabou de enviar."}>
-          {faltam.map((j) => (
-            <LinhaSimples key={j.id} jogo={j} />
-          ))}
-        </Grupo>
+        <>
+          <Grupo titulo={`Ainda falta apostar (${faltam.length})`} ajuda={todos ? "Não estão marcados nem apareceram nos bilhetes." : "Não estão marcados nem apareceram no que você acabou de enviar."}>
+            {faltam.map((j) => (
+              <LinhaSimples key={j.id} jogo={j} />
+            ))}
+          </Grupo>
+          <CompartilharFaltantes bolao={bolao} faltam={faltam} />
+        </>
       ) : (
         paraMarcar.length + parecidos.length === 0 && jogos.length > 0 && semBilhete.length === 0 && <Aviso tom="sucesso">Todos os jogos do bolão estão apostados.</Aviso>
       )}
