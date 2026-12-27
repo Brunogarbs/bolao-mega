@@ -9,6 +9,7 @@ import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
+import { CompartilharFaltantes } from "@/components/CompartilharFaltantes";
 import { Confirmacao } from "@/components/Confirmacao";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
@@ -64,7 +65,7 @@ export function JogosDoBolao() {
 
       <Cartao>
         <TituloDoCartao>Jogos do bolão ({visiveis.length})</TituloDoCartao>
-        <Apostados bolaoId={b.id} jogos={visiveis} organiza={organiza} daPessoa={pessoa !== null} aoMudar={atualizar} />
+        <Apostados bolao={b} jogos={visiveis} organiza={organiza} daPessoa={pessoa !== null} aoMudar={atualizar} />
         <FiltroPorPessoa
           pessoas={contarJogosPorPessoa(b.participantes, jogos.data, b.minhaParticipacaoId)}
           total={jogos.data.length}
@@ -96,14 +97,14 @@ export function JogosDoBolao() {
 }
 
 /** Marcar na lotérica: quantos já foram e, para quem organiza, marcar de uma vez os que faltam (da lista à vista). */
-function Apostados({ bolaoId, jogos, organiza, daPessoa, aoMudar }: { bolaoId: string; jogos: Jogo[]; organiza: boolean; daPessoa: boolean; aoMudar: () => Promise<unknown> }) {
+function Apostados({ bolao, jogos, organiza, daPessoa, aoMudar }: { bolao: Bolao; jogos: Jogo[]; organiza: boolean; daPessoa: boolean; aoMudar: () => Promise<unknown> }) {
   const { carregando, erro, enviar, limparErro } = useEnvio();
   if (jogos.length === 0) return null;
   const faltam = jogos.filter((j) => !j.apostadoEm);
 
   async function marcarTodos() {
     const ok = await enviar(async () => {
-      await api(`pools/${bolaoId}/games/played`, "PUT", { jogoIds: faltam.map((j) => j.id), apostado: true });
+      await api(`pools/${bolao.id}/games/played`, "PUT", { jogoIds: faltam.map((j) => j.id), apostado: true });
       return true;
     });
     if (ok) await aoMudar();
@@ -135,6 +136,7 @@ function Apostados({ bolaoId, jogos, organiza, daPessoa, aoMudar }: { bolaoId: s
           Faça isso depois de registrar os jogos na lotérica. Apostados, eles não podem ser alterados nem removidos até alguém desmarcar.
         </Confirmacao>
       )}
+      <CompartilharFaltantes bolao={bolao} faltam={faltam} className="mb-1 w-full" />
     </div>
   );
 }

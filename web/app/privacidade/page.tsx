@@ -4,7 +4,7 @@ import { Marca } from "@/components/Marca";
 export const metadata: Metadata = { title: "Privacidade" };
 
 /** Aberta a todos. Ao mudar o que o app guarda ou por onde os dados passam, atualize o texto e a data. */
-const ATUALIZADA_EM = "21 de dezembro de 2026";
+const ATUALIZADA_EM = "27 de dezembro de 2026";
 
 export default function PaginaPrivacidade() {
   // Lido no build: trocar a variável exige publicar de novo.
@@ -54,6 +54,7 @@ export default function PaginaPrivacidade() {
         <p>
           O site fica na Vercel, em São Paulo; o servidor, no Render, e o banco de dados, no Neon, ficam nos Estados Unidos. Os e-mails passam pela Vercel e saem pelo
           Gmail. Os resultados vêm da Caixa ou da Loterias API, e só o número do concurso é enviado para elas.
+          Se você enviar os jogos que faltam pelo WhatsApp, os números e os nomes vão na mensagem, para quem você escolher.
         </p>
       </Secao>
 
