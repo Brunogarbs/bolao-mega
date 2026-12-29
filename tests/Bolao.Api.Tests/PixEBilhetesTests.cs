@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Bolao.Api.Boloes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Bolao.Api.Tests;
 
@@ -105,6 +108,36 @@ public class PixEBilhetesTests(ApiFixture api)
         await (await turma.Membro.Http.DeleteAsync($"/pools/{bolaoId}/tickets/{id}")).Json(HttpStatusCode.Forbidden);
         await (await turma.Dono.Http.DeleteAsync($"/pools/{bolaoId}/tickets/{id}")).Json(HttpStatusCode.NoContent);
         Assert.Empty(await ListarAsync(turma.Dono, bolaoId));
+    }
+
+    [Fact]
+    public async Task So_o_bolao_liberado_na_configuracao_passa_de_20_bilhetes()
+    {
+        var (turma, liberado) = await PrepararAsync();
+        var (outraTurma, comum) = await PrepararAsync();
+        await using var fabrica = api.Fabrica.WithWebHostBuilder(host => host.UseSetting($"Bilhetes:MaximoPorBolao:{liberado}", "22"));
+
+        await EncherAsync(turma.Dono, liberado, 22);
+        await EncherAsync(outraTurma.Dono, comum, 20);
+
+        async Task EncherAsync(UsuarioDeTeste dono, Guid bolaoId, int maximo)
+        {
+            using var http = fabrica.CreateClient();
+            http.DefaultRequestHeaders.Authorization = dono.Http.DefaultRequestHeaders.Authorization;
+            var quem = dono with { Http = http };
+            for (var i = 0; i < maximo; i++)
+                await (await AnexarAsync(quem, bolaoId, Jpeg)).Json(HttpStatusCode.Created);
+            await (await AnexarAsync(quem, bolaoId, Jpeg)).Json(HttpStatusCode.UnprocessableEntity);
+        }
+    }
+
+    [Fact]
+    public void Configuracao_publicada_libera_100_bilhetes_para_o_bolao_da_virada()
+    {
+        var opcoes = api.Fabrica.Services.GetRequiredService<IOptions<OpcoesDosBilhetes>>().Value;
+
+        Assert.Equal(100, opcoes.MaximoDo(Guid.Parse("01a25c48-4fad-74a1-9c8b-4b736b5a5718")));
+        Assert.Equal(20, opcoes.MaximoDo(Guid.NewGuid()));
     }
 
     [Fact]

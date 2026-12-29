@@ -31,6 +31,7 @@ builder.Services.AddInfra(builder.Configuration);
 builder.Services.AddAutenticacaoJwt(builder.Configuration);
 builder.Services.AddLimitesDeUso();
 builder.Services.Configure<OpcoesDoApp>(builder.Configuration.GetSection(OpcoesDoApp.Secao));
+builder.Services.Configure<OpcoesDosBilhetes>(builder.Configuration.GetSection(OpcoesDosBilhetes.Secao));
 builder.Services.AddScoped<Acesso>();
 builder.Services.AddHealthChecks().AddDbContextCheck<BolaoDbContext>("postgres");
 
