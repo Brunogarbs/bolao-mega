@@ -4,12 +4,13 @@ import Image from "next/image";
 import { useRef, useState, type ChangeEvent } from "react";
 import { api, baixar, useApi } from "@/lib/api";
 import { chavesDeEnvio } from "@/lib/chaveDeEnvio";
+import type { ConteudoDoBilhete } from "@/lib/bilhetesRepetidos";
 import { prepararBilhete } from "@/lib/foto";
 import { formatarDataHora, plural } from "@/lib/formatos";
 import { podeOrganizar, type Bilhete, type Bolao } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
 import { Aviso, Botao, Cartao, TituloDoCartao } from "@/components/ui";
-import { ConferirBilhetes, type PedidoDeConferencia } from "./ConferirBilhetes";
+import { ConferirBilhetes, type ArquivoParaLer, type PedidoDeConferencia } from "./ConferirBilhetes";
 
 /**
  * A prova de que as apostas foram feitas: organizador anexa a foto ou o PDF, todos do bolão abrem. Ao anexar, os jogos
@@ -21,9 +22,16 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
   const campo = useRef<HTMLInputElement>(null);
   const [chaveDe] = useState(chavesDeEnvio);
   const [conferencia, setConferencia] = useState<PedidoDeConferencia | null>(null);
+  const [lidos] = useState(() => new Map<string, ConteudoDoBilhete>());
   const [marcados, setMarcados] = useState(0);
   const [listaAberta, setListaAberta] = useState(false);
   const organiza = podeOrganizar(bolao.meuPapel);
+
+  const paraLer = (b: Bilhete, posicao: number): ArquivoParaLer => ({
+    id: b.id,
+    nome: `Bilhete ${posicao + 1}`,
+    baixar: () => baixar(`pools/${bolao.id}/tickets/${b.id}`),
+  });
 
   function conferir(pedido: PedidoDeConferencia) {
     setMarcados(0);
@@ -34,7 +42,8 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
     const escolhidos = [...(e.target.files ?? [])];
     e.target.value = "";
     if (escolhidos.length === 0) return;
-    const anexados: File[] = [];
+    // Pelo Id: escolher de novo um arquivo que já chegou não cria outro bilhete.
+    const anexados = new Map<string, File>();
     await enviar(async () => {
       for (const arquivo of escolhidos) {
         const corpo = new FormData();
@@ -42,14 +51,22 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
         // Se a internet cair no meio e a pessoa escolher de novo, os que já chegaram não se repetem.
         const chave = chaveDe(`${arquivo.name}:${arquivo.size}:${arquivo.lastModified}`);
         if (chave) corpo.set("chaveDeEnvio", chave);
-        await api(`pools/${bolao.id}/tickets`, "POST", corpo);
-        anexados.push(arquivo);
+        const { id } = await api<{ id: string }>(`pools/${bolao.id}/tickets`, "POST", corpo);
+        anexados.set(id, arquivo);
       }
     });
     // Mesmo com erro no meio, os anteriores já foram.
-    await mutate();
-    // Lê o original, com mais definição do que a foto reduzida que foi enviada.
-    if (anexados.length > 0 && bolao.jogosCadastrados > 0) conferir({ arquivos: anexados.map((a) => async () => a), todos: false });
+    const atuais = ((await mutate().catch(() => undefined)) ?? []).map(paraLer);
+    if (anexados.size === 0 || bolao.jogosCadastrados === 0) return;
+    conferir({
+      // Lê o original, com mais definição do que a foto reduzida que foi enviada.
+      arquivos: [...anexados].map(([id, arquivo]) => {
+        const naLista = atuais.find((b) => b.id === id);
+        return { id, nome: naLista ? `${naLista.nome} (${arquivo.name})` : arquivo.name, baixar: async () => arquivo };
+      }),
+      anteriores: atuais.filter((b) => !anexados.has(b.id)),
+      todos: false,
+    });
   }
 
   return (
@@ -104,7 +121,7 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
             <Botao
               variante="secundario"
               disabled={carregando}
-              onClick={() => conferir({ arquivos: bilhetes.map((b) => () => baixar(`pools/${bolao.id}/tickets/${b.id}`)), todos: true })}
+              onClick={() => conferir({ arquivos: bilhetes.map(paraLer), anteriores: [], todos: true })}
             >
               Conferir jogos com os bilhetes
             </Botao>
@@ -116,7 +133,7 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
           </p>
         </div>
       )}
-      {conferencia && <ConferirBilhetes bolao={bolao} pedido={conferencia} aoFechar={() => setConferencia(null)} aoMarcar={setMarcados} />}
+      {conferencia && <ConferirBilhetes bolao={bolao} pedido={conferencia} lidos={lidos} aoFechar={() => setConferencia(null)} aoMarcar={setMarcados} />}
     </Cartao>
   );
 }

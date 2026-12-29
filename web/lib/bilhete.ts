@@ -119,7 +119,7 @@ export function lerTextoDoBilhete(texto: string, dezenasPorJogo: number): TextoD
 }
 
 /** Mesmo formato da chave que a Api gera; `null` se o jogo não foi lido por inteiro. */
-function chaveDe(lido: JogoLido): string | null {
+export function chaveDe(lido: JogoLido): string | null {
   const dezenas = lido.filter((d) => d !== null);
   if (dezenas.length !== lido.length || new Set(dezenas).size !== lido.length) return null;
   return dezenas.sort((a, b) => a - b).map(formatarDezena).join("-");
