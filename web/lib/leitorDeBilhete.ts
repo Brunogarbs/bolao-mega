@@ -1,5 +1,6 @@
 import type { Worker } from "tesseract.js";
 import { juntarLeituras, lerTextoDoBilhete, montarLinhas, type TextoDoBilhete } from "./bilhete";
+import { acharCirculos } from "./circulos";
 import type { Jogo } from "./tipos";
 
 /** Arquivos do leitor, copiados por scripts/copiar-leitor.mjs. */
@@ -41,6 +42,17 @@ export function criarLeitor(jogos: Jogo[], dezenasPorJogo: number): LeitorDeBilh
       const { encontrados, semPar } = juntarLeituras(leituras, jogos);
       return encontrados.length > 0 && semPar.length === 0;
     };
+
+    const dezenas = isolarCirculos(origem);
+    if (dezenas) {
+      const { data } = await worker.recognize(dezenas);
+      const { jogos: lidos } = lerTextoDoBilhete(data.text, dezenasPorJogo);
+      if (lidos.length > 0) {
+        // Da tela inteira só interessa o concurso: os círculos viram letras soltas.
+        const { data } = await worker.recognize(origem);
+        return [{ jogos: lidos, concursos: lerTextoDoBilhete(data.text, dezenasPorJogo).concursos }];
+      }
+    }
 
     // Sem sombra primeiro. A segunda leitura sempre acontece: jogo que a primeira pulou não deixa rastro.
     const lidos = (await ler(tirarSombra(origem))) + (await ler(origem));
@@ -197,5 +209,41 @@ function tirarSombra(origem: HTMLCanvasElement) {
   }
   const tela = novaTela(l, a);
   pincelDe(tela).putImageData(imagem, 0, 0);
+  return tela;
+}
+
+/** Uma imagem só com as dezenas que estavam em círculos, preto no branco, uma linha para cada fileira; `null` se não há círculos. */
+function isolarCirculos(origem: HTMLCanvasElement) {
+  const { width: l, height: a } = origem;
+  const p = pincelDe(origem).getImageData(0, 0, l, a).data;
+  // Pelo canal mais escuro, o branco se separa de qualquer fundo colorido.
+  const brancura = new Uint8Array(l * a);
+  for (let i = 0; i < brancura.length; i++) brancura[i] = Math.min(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
+  const linhas = acharCirculos(
+    brancura.map((b) => (b > 128 ? 1 : 0)),
+    l,
+    a,
+  );
+  if (linhas.length === 0) return null;
+
+  const lado = Math.max(...linhas.flat().map((c) => c.largura));
+  const tela = novaTela((Math.max(...linhas.map((c) => c.length)) + 1) * lado, (linhas.length + 1) * lado);
+  const pincel = pincelDe(tela);
+  const imagem = pincel.createImageData(tela.width, tela.height);
+  imagem.data.fill(255);
+  linhas.forEach((linha, n) =>
+    linha.forEach((c, coluna) => {
+      // Sem a beirada: o fio cinza que sobra do contorno já basta para o OCR não ler a dezena.
+      const beirada = Math.ceil(c.largura * 0.06);
+      for (let y = beirada; y < c.altura - beirada; y++) {
+        for (let x = c.de[y] + beirada; x <= c.ate[y] - beirada; x++) {
+          const cor = 255 - brancura[(c.y + y) * l + x];
+          const destino = (Math.round((n + 0.5) * lado + y) * tela.width + Math.round((coluna + 0.5) * lado) + x - c.x) * 4;
+          imagem.data[destino] = imagem.data[destino + 1] = imagem.data[destino + 2] = cor;
+        }
+      }
+    }),
+  );
+  pincel.putImageData(imagem, 0, 0);
   return tela;
 }
