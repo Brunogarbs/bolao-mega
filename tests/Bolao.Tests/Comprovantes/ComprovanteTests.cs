@@ -56,6 +56,15 @@ public class ComprovanteTests
     }
 
     [Fact]
+    public void Bolao_liberado_guarda_mais_bilhetes_mas_nao_mais_megabytes()
+    {
+        Comprovante.GarantirEspaco(99, 0, 0, 1, maximoNoBolao: 100);
+
+        Assert.Throws<RegraDeNegocioException>(() => Comprovante.GarantirEspaco(100, 0, 0, 1, maximoNoBolao: 100));
+        Assert.Throws<RegraDeNegocioException>(() => Comprovante.GarantirEspaco(1, 20 * Mega, 0, 1, maximoNoBolao: 100));
+    }
+
+    [Fact]
     public void Tipo_vem_do_conteudo_e_nao_do_nome()
     {
         Assert.Equal("image/jpeg", TipoDoArquivo.Detectar([0xFF, 0xD8, 0xFF, 0xE0]));

@@ -5,6 +5,7 @@ using Bolao.Domain.Comprovantes;
 using Bolao.Infra.Persistencia;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
 namespace Bolao.Api.Boloes;
@@ -42,7 +43,8 @@ public static class ComprovantesEndpoints
     }
 
     private static async Task<IResult> Anexar(
-        Guid id, IFormFile? arquivo, [FromForm] Guid? chaveDeEnvio, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso, TimeProvider relogio, CancellationToken ct)
+        Guid id, IFormFile? arquivo, [FromForm] Guid? chaveDeEnvio, ClaimsPrincipal principal, BolaoDbContext db, Acesso acesso,
+        TimeProvider relogio, IOptions<OpcoesDosBilhetes> opcoes, CancellationToken ct)
     {
         var usuarioId = principal.UsuarioId();
         var (acessoAoBolao, recusa) = await acesso.ParaOrganizarAsync(id, usuarioId, ct);
@@ -73,7 +75,8 @@ public static class ComprovantesEndpoints
             await db.Comprovantes.CountAsync(c => c.BolaoId == id, ct),
             await db.Comprovantes.Where(c => c.BolaoId == id).SumAsync(c => c.TamanhoEmBytes, ct),
             await db.Comprovantes.Where(c => c.EnviadoPorId == usuarioId).SumAsync(c => c.TamanhoEmBytes, ct),
-            conteudo.Length);
+            conteudo.Length,
+            opcoes.Value.MaximoDo(id));
 
         db.Comprovantes.Add(comprovante);
         db.ArquivosDosComprovantes.Add(new ArquivoDoComprovante { ComprovanteId = comprovante.Id, Conteudo = conteudo });

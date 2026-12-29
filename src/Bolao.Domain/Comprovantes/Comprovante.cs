@@ -50,10 +50,11 @@ public sealed class Comprovante : Entidade
     public bool PodeSerExcluidoPor(Guid usuarioId, Guid criadorDoBolaoId) => usuarioId == EnviadoPorId || usuarioId == criadorDoBolaoId;
 
     /// <param name="bytesNoBolao">Já guardados, sem contar o novo.</param>
-    public static void GarantirEspaco(int quantidadeNoBolao, long bytesNoBolao, long bytesDaPessoa, long tamanhoDoNovo)
+    /// <param name="maximoNoBolao">Bilhetes que este bolão guarda; o normal é <see cref="MaximoPorBolao"/>.</param>
+    public static void GarantirEspaco(int quantidadeNoBolao, long bytesNoBolao, long bytesDaPessoa, long tamanhoDoNovo, int maximoNoBolao = MaximoPorBolao)
     {
-        if (quantidadeNoBolao >= MaximoPorBolao || bytesNoBolao + tamanhoDoNovo > MaximoDeBytesPorBolao)
-            throw new RegraDeNegocioException($"Cada bolão guarda até {MaximoPorBolao} bilhetes, com 20 MB no total. Exclua algum para anexar outro.");
+        if (quantidadeNoBolao >= maximoNoBolao || bytesNoBolao + tamanhoDoNovo > MaximoDeBytesPorBolao)
+            throw new RegraDeNegocioException($"Este bolão guarda até {maximoNoBolao} bilhetes, com 20 MB no total. Exclua algum para anexar outro.");
         if (bytesDaPessoa + tamanhoDoNovo > MaximoDeBytesPorPessoa)
             throw new RegraDeNegocioException("Você já guarda 40 MB de bilhetes nos seus bolões. Exclua os antigos para anexar outro.");
     }
