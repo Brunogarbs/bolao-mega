@@ -22,6 +22,7 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
   const [chaveDe] = useState(chavesDeEnvio);
   const [conferencia, setConferencia] = useState<PedidoDeConferencia | null>(null);
   const [marcados, setMarcados] = useState(0);
+  const [listaAberta, setListaAberta] = useState(false);
   const organiza = podeOrganizar(bolao.meuPapel);
 
   function conferir(pedido: PedidoDeConferencia) {
@@ -53,14 +54,31 @@ export function Bilhetes({ bolao }: { bolao: Bolao }) {
 
   return (
     <Cartao>
-      <TituloDoCartao>Bilhetes da lotérica{bilhetes && bilhetes.length > 0 ? ` (${bilhetes.length})` : ""}</TituloDoCartao>
+      <TituloDoCartao
+        acao={
+          bilhetes &&
+          bilhetes.length > 0 && (
+            <Botao
+              variante="fantasma"
+              className="px-2 text-sm"
+              onClick={() => setListaAberta((a) => !a)}
+              aria-expanded={listaAberta}
+              aria-label={`${listaAberta ? "Recolher" : "Ver"} arquivos dos bilhetes`}
+            >
+              {listaAberta ? "Recolher" : "Ver arquivos"}
+            </Botao>
+          )
+        }
+      >
+        Bilhetes da lotérica{bilhetes && bilhetes.length > 0 ? ` (${bilhetes.length})` : ""}
+      </TituloDoCartao>
       {error && !bilhetes && <Aviso tom="erro">{error.message}</Aviso>}
       {bilhetes?.length === 0 && (
         <p className="text-sm text-suave">
           {organiza ? "Depois de apostar, anexe a foto ou o PDF de cada bilhete para todo mundo ver." : "O organizador ainda não anexou nenhum bilhete."}
         </p>
       )}
-      {bilhetes && bilhetes.length > 0 && (
+      {listaAberta && bilhetes && bilhetes.length > 0 && (
         <ul className="divide-y divide-borda">
           {bilhetes.map((b, i) => (
             <LinhaDoBilhete key={b.id} bolaoId={bolao.id} bilhete={b} nome={`Bilhete ${i + 1}`} aoMudar={() => mutate()} />

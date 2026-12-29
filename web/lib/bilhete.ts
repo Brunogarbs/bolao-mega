@@ -47,11 +47,22 @@ const ROTULO_ESTRANHO = /^\D{1,12}(?=\d{1,2}(?:\s*[-–—.]\s*\d{1,2}){3,}\W*$)
 /** "A 04 08…", "B) 04…", "1: 04…", "Jogo 2 - 04…". Só o que vem antes das dezenas. */
 const ROTULO = /^\W*(?:[A-Za-z]|jogo\s*\d{1,4}|\d{1,4}(?=\s*[).:ªº]))\s*[).:ªº-]*\s+(?=\S)/i;
 
+/** "08 | 13 | 15…", do comprovante das Loterias Online. Em foto, a barra também sai como colchete ou parêntese. Pode quebrar no meio, então a linha às vezes começa ou acaba na barra. */
+const COM_BARRAS = /^(?=.*[|¦[\]()])[\s|¦[\]()]*\d{2}(?:\s*[|¦[\]()]+\s*\d{2})*[\s|¦[\]()]*$/;
+/** O mesmo, com a barra lida como "I", "l", "1"…; só vale se ela se repete entre todas as dezenas. */
+const COM_BARRAS_TROCADAS = /^\W*[\dA-Za-z]{2}(?:(?:\s*[|¦[\]()]+\s*|\s+[Il1!/]\s+)[\dA-Za-z]{2}){3,}\W*$/;
+
+/** Troca por espaço a barra que separa dezenas; a que faz parte de uma ("|5") fica, porque é um 1 mal lido. */
+function tirarBarras(linha: string): string {
+  if (COM_BARRAS.test(linha)) return linha.replace(/[|¦[\]()]/g, " ");
+  return COM_BARRAS_TROCADAS.test(linha) ? linha.replace(/\s*[|¦[\]()]+\s*|\s+[Il1!/]\s+/g, " ") : linha;
+}
+
 /** Dezenas de uma linha do bilhete, ou `null` se ela é outra coisa (data, valor, código). */
 function lerLinha(linha: string, continuaSemZeros: boolean): { rotulada: boolean; doApp: boolean; semZeros: boolean; dezenas: JogoLido } | null {
   const doApp = ROTULO_DO_APP.test(linha);
   const semRotulo = linha.replace(doApp ? ROTULO_DO_APP : ROTULO.test(linha) ? ROTULO : ROTULO_ESTRANHO, "");
-  const pedacos = semRotulo.split(/[\s.\-–—_*]+/).filter((p) => /[\p{L}\d|]/u.test(p));
+  const pedacos = tirarBarras(semRotulo).split(/[\s.\-–—_*]+/).filter((p) => /[\p{L}\d|]/u.test(p));
   // Data, hora, valor e código de barras têm pedaços longos ou com pontuação no meio.
   // Com o rótulo do app é aposta com certeza: o que não der para ler fica ilegível, mas a linha não some.
   if (pedacos.length === 0 || (!doApp && pedacos.some((p) => p.length > 3 || /[/:,$]\S/.test(p)))) return null;
