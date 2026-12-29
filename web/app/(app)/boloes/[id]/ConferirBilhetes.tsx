@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSWRConfig } from "swr";
 import { api } from "@/lib/api";
 import { valeNoConcurso, type JogoSemPar } from "@/lib/bilhete";
+import { acharRepetidos, conteudoDe, type BilheteLido, type ConteudoDoBilhete, type Repeticao } from "@/lib/bilhetesRepetidos";
 import { mensagemDe } from "@/lib/erros";
 import { formatarDezena, plural } from "@/lib/formatos";
 import type { LeituraDoBilhete } from "@/lib/leitorDeBilhete";
@@ -13,9 +14,18 @@ import { CompartilharJogos } from "@/components/CompartilharJogos";
 import { Dialogo } from "@/components/Dialogo";
 import { Aviso, Botao } from "@/components/ui";
 
+export interface ArquivoParaLer {
+  id: string;
+  /** Como a pessoa o acha na lista. */
+  nome: string;
+  /** Só é baixado na vez dele. */
+  baixar: () => Promise<Blob>;
+}
+
 export interface PedidoDeConferencia {
-  /** Cada um só é baixado na vez dele. */
-  arquivos: (() => Promise<Blob>)[];
+  arquivos: ArquivoParaLer[];
+  /** Já estavam anexados: só servem para avisar que um dos novos é repetido. */
+  anteriores: ArquivoParaLer[];
   /** São todos os bilhetes do bolão: dá para dizer também o que está marcado e não apareceu em nenhum. */
   todos: boolean;
 }
@@ -36,11 +46,26 @@ interface Resumo {
 const escrever = (dezenas: (number | null)[]) => dezenas.map((d) => (d === null ? "??" : formatarDezena(d))).join(" ");
 
 /** Lê os bilhetes no aparelho, mostra quais jogos do bolão estão neles e marca (ou desmarca) como apostados os que a pessoa escolher. */
-export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao: Bolao; pedido: PedidoDeConferencia; aoFechar: () => void; aoMarcar: (quantos: number) => void }) {
+export function ConferirBilhetes({
+  bolao,
+  pedido,
+  lidos,
+  aoFechar,
+  aoMarcar,
+}: {
+  bolao: Bolao;
+  pedido: PedidoDeConferencia;
+  /** O que já foi lido de cada bilhete enquanto a tela está aberta, para não ler de novo só para comparar. */
+  lidos: Map<string, ConteudoDoBilhete>;
+  aoFechar: () => void;
+  aoMarcar: (quantos: number) => void;
+}) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const idDoTitulo = useId();
   const [lendo, setLendo] = useState(1);
   const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [repetidos, setRepetidos] = useState<Repeticao[]>([]);
+  const [comparacao, setComparacao] = useState<"nenhuma" | "falhou" | { feitos: number; total: number }>("nenhuma");
   const [falha, setFalha] = useState<string | null>(null);
   const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set());
   const [paraDesmarcar, setParaDesmarcar] = useState<ReadonlySet<string>>(new Set());
@@ -61,24 +86,45 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
       const jogos = await api<Jogo[]>(`pools/${id}/games`);
       const { ArquivoIlegivel, criarLeitor } = await import("@/lib/leitorDeBilhete");
       const leitor = criarLeitor(jogos, dezenasPorJogo);
+      const lerUm = async ({ id: bilheteId, baixar }: ArquivoParaLer) => {
+        const arquivo = await baixar();
+        // Um arquivo que não abre não impede os outros; falha da rede ou do próprio leitor, sim.
+        const leitura = await leitor.ler(arquivo).catch((e) => {
+          if (e instanceof ArquivoIlegivel) return null;
+          throw e;
+        });
+        lidos.set(bilheteId, leitura ? conteudoDe(leitura) : { chaves: [], concursos: null, incompleto: true });
+        return leitura;
+      };
+      const paraComparar = (a: ArquivoParaLer): BilheteLido => ({ nome: a.nome, ...lidos.get(a.id)! });
       try {
         const leituras: (LeituraDoBilhete | null)[] = [];
-        for (const [i, baixar] of pedido.arquivos.entries()) {
+        for (const [i, arquivo] of pedido.arquivos.entries()) {
           if (cancelado) return;
           setLendo(i + 1);
-          const arquivo = await baixar();
-          // Um arquivo que não abre não impede os outros; falha da rede ou do próprio leitor, sim.
-          leituras.push(
-            await leitor.ler(arquivo).catch((e) => {
-              if (e instanceof ArquivoIlegivel) return null;
-              throw e;
-            }),
-          );
+          leituras.push(await lerUm(arquivo));
         }
         if (cancelado) return;
         const { resumo, marcar } = resumir(jogos, leituras, concurso);
         setResumo(resumo);
         setEscolhidos(new Set(marcar));
+
+        // Os anteriores vêm depois, com o resultado já na tela: ler todos pode demorar.
+        const novos = pedido.arquivos.map(paraComparar);
+        setRepetidos(acharRepetidos(novos));
+        const total = pedido.anteriores.length;
+        try {
+          for (const [i, anterior] of pedido.anteriores.entries()) {
+            if (cancelado) return;
+            setComparacao({ feitos: i, total });
+            if (!lidos.has(anterior.id)) await lerUm(anterior);
+          }
+          if (cancelado) return;
+          setRepetidos(acharRepetidos(novos, pedido.anteriores.map(paraComparar)));
+          setComparacao("nenhuma");
+        } catch {
+          if (!cancelado) setComparacao("falhou");
+        }
       } finally {
         await leitor.encerrar();
       }
@@ -90,7 +136,7 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
     return () => {
       cancelado = true;
     };
-  }, [id, dezenasPorJogo, concurso, pedido]);
+  }, [id, dezenasPorJogo, concurso, pedido, lidos]);
 
   const alternar = (jogoId: string) => setEscolhidos((atuais) => comOuSem(atuais, jogoId));
 
@@ -138,29 +184,32 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
           <div className="esqueleto mt-3 h-24 rounded-xl" />
         </div>
       ) : (
-        <ResumoDaLeitura resumo={resumo} todos={pedido.todos} bolao={bolao} escolhidos={escolhidos} alternar={alternar} travado={carregando}>
-          {(semBilhete) => (
-            <>
-              {desmarcados > 0 && <Aviso tom="sucesso">{plural(desmarcados, "jogo desmarcado", "jogos desmarcados")}.</Aviso>}
-              {semBilhete.length > 0 && (
-                <Grupo
-                  titulo={`Marcados, mas não achei no bilhete (${semBilhete.length})`}
-                  ajuda="Podem ter sido apostados em um bilhete que não foi anexado ou não deu para ler. Selecione só os que não foram apostados."
-                >
-                  {semBilhete.map((j) => (
-                    <Opcao key={j.id} jogo={j} marcado={paraDesmarcar.has(j.id)} travado={carregando} aoAlternar={() => setParaDesmarcar((atuais) => comOuSem(atuais, j.id))} />
-                  ))}
-                </Grupo>
-              )}
-              {desmarcacao.erro && <Aviso tom="erro">{desmarcacao.erro.message}</Aviso>}
-              {paraDesmarcar.size > 0 && (
-                <Botao variante="secundario" carregando={desmarcacao.carregando} disabled={marcando} onClick={desmarcar}>
-                  Desmarcar {plural(paraDesmarcar.size, "jogo", "jogos")}
-                </Botao>
-              )}
-            </>
-          )}
-        </ResumoDaLeitura>
+        <>
+          <Repetidos repetidos={repetidos} comparacao={comparacao} />
+          <ResumoDaLeitura resumo={resumo} todos={pedido.todos} bolao={bolao} escolhidos={escolhidos} alternar={alternar} travado={carregando}>
+            {(semBilhete) => (
+              <>
+                {desmarcados > 0 && <Aviso tom="sucesso">{plural(desmarcados, "jogo desmarcado", "jogos desmarcados")}.</Aviso>}
+                {semBilhete.length > 0 && (
+                  <Grupo
+                    titulo={`Marcados, mas não achei no bilhete (${semBilhete.length})`}
+                    ajuda="Podem ter sido apostados em um bilhete que não foi anexado ou não deu para ler. Selecione só os que não foram apostados."
+                  >
+                    {semBilhete.map((j) => (
+                      <Opcao key={j.id} jogo={j} marcado={paraDesmarcar.has(j.id)} travado={carregando} aoAlternar={() => setParaDesmarcar((atuais) => comOuSem(atuais, j.id))} />
+                    ))}
+                  </Grupo>
+                )}
+                {desmarcacao.erro && <Aviso tom="erro">{desmarcacao.erro.message}</Aviso>}
+                {paraDesmarcar.size > 0 && (
+                  <Botao variante="secundario" carregando={desmarcacao.carregando} disabled={marcando} onClick={desmarcar}>
+                    Desmarcar {plural(paraDesmarcar.size, "jogo", "jogos")}
+                  </Botao>
+                )}
+              </>
+            )}
+          </ResumoDaLeitura>
+        </>
       )}
       {erro && <Aviso tom="erro" className="mt-3">{erro.message}</Aviso>}
       <div className="mt-4 flex gap-2">
@@ -174,6 +223,37 @@ export function ConferirBilhetes({ bolao, pedido, aoFechar, aoMarcar }: { bolao:
         )}
       </div>
     </Dialogo>
+  );
+}
+
+function Repetidos({ repetidos, comparacao }: { repetidos: Repeticao[]; comparacao: "nenhuma" | "falhou" | { feitos: number; total: number } }) {
+  return (
+    <div className="mt-3 flex flex-col gap-2 text-sm empty:hidden">
+      {repetidos.length > 0 && (
+        <Aviso tom="alerta">
+          <strong>{repetidos.some((r) => r.inteiro) ? "Bilhete repetido" : "Jogo repetido"}</strong>
+          <ul className="mt-1 flex flex-col gap-2">
+            {repetidos.map((r) => (
+              <li key={`${r.nome}-${r.original}`} className="wrap-anywhere">
+                {r.nome} {r.inteiro ? "tem os mesmos números do" : "tem números que já estão no"} {r.original}:
+                {r.chaves.map((c) => (
+                  <span key={c} className="tabular block">
+                    {c.replaceAll("-", " ")}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">Se for o mesmo comprovante, exclua a cópia em “Ver arquivos”. Se não for, a aposta pode ter sido feita duas vezes.</p>
+        </Aviso>
+      )}
+      {comparacao === "falhou" && <p className="text-xs text-suave">Não deu para comparar com todos os bilhetes anteriores.</p>}
+      {typeof comparacao === "object" && (
+        <p className="text-xs text-suave">
+          Procurando repetidos nos bilhetes anteriores ({comparacao.feitos + 1} de {comparacao.total})…
+        </p>
+      )}
+    </div>
   );
 }
 
