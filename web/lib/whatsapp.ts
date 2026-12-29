@@ -6,20 +6,25 @@ const MAIOR_ENDERECO = 6000;
 
 const enderecoCom = (texto: string) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
 
-/** Abre o WhatsApp com a lista do que falta apostar já escrita; a pessoa escolhe para quem mandar. */
-export function linkDosFaltantes(bolao: Pick<Bolao, "nome" | "loteria" | "concurso">, faltam: Pick<Jogo, "numero" | "dezenas" | "participacaoId" | "autorNome">[]): string {
+export type Situacao = "faltantes" | "apostados";
+
+const titulo = (situacao: Situacao, total: number) =>
+  situacao === "faltantes" ? `Falta apostar ${plural(total, "jogo", "jogos")}:` : `${plural(total, "jogo já apostado", "jogos já apostados")}:`;
+
+/** Abre o WhatsApp com a lista dos jogos já escrita; a pessoa escolhe para quem mandar. */
+export function linkDosJogos(bolao: Pick<Bolao, "nome" | "loteria" | "concurso">, situacao: Situacao, jogos: Pick<Jogo, "numero" | "dezenas" | "participacaoId" | "autorNome">[]): string {
   // Pela participação, e não pelo nome: duas pessoas podem ter o mesmo.
-  const porPessoa = new Map<string, typeof faltam>();
-  for (const j of faltam) porPessoa.set(j.participacaoId, [...(porPessoa.get(j.participacaoId) ?? []), j]);
+  const porPessoa = new Map<string, typeof jogos>();
+  for (const j of jogos) porPessoa.set(j.participacaoId, [...(porPessoa.get(j.participacaoId) ?? []), j]);
   const ordenados = [...porPessoa.values()].flat();
 
   const escrever = (quantos: number) => {
-    const linhas = [`*${bolao.nome}*`, `${NOMES_DAS_LOTERIAS[bolao.loteria]}, concurso ${bolao.concurso}`, `Falta apostar ${plural(faltam.length, "jogo", "jogos")}:`];
+    const linhas = [`*${bolao.nome}*`, `${NOMES_DAS_LOTERIAS[bolao.loteria]}, concurso ${bolao.concurso}`, titulo(situacao, jogos.length)];
     ordenados.slice(0, quantos).forEach((j, i) => {
       if (j.participacaoId !== ordenados[i - 1]?.participacaoId) linhas.push("", `*${j.autorNome}*`);
       linhas.push(`Jogo ${j.numero}: ${j.dezenas.map(formatarDezena).join(" ")}`);
     });
-    const deFora = faltam.length - quantos;
+    const deFora = jogos.length - quantos;
     if (deFora > 0) linhas.push("", `E mais ${plural(deFora, "jogo", "jogos")}: veja a lista completa no app.`);
     return enderecoCom(linhas.join("\n"));
   };

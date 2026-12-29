@@ -9,7 +9,7 @@ import { contarJogosPorPessoa } from "@/lib/jogosPorPessoa";
 import { podeOrganizar, type Bolao, type Jogo } from "@/lib/tipos";
 import { useApiUsuario } from "@/lib/useUsuario";
 import { useEnvio } from "@/lib/useEnvio";
-import { CompartilharFaltantes } from "@/components/CompartilharFaltantes";
+import { CompartilharJogos } from "@/components/CompartilharJogos";
 import { Confirmacao } from "@/components/Confirmacao";
 import { Dezenas } from "@/components/dezenas";
 import { ErroAoCarregar, SemAtualizar } from "@/components/Erro";
@@ -101,6 +101,7 @@ function Apostados({ bolao, jogos, organiza, daPessoa, aoMudar }: { bolao: Bolao
   const { carregando, erro, enviar, limparErro } = useEnvio();
   if (jogos.length === 0) return null;
   const faltam = jogos.filter((j) => !j.apostadoEm);
+  const apostados = jogos.filter((j) => j.apostadoEm);
 
   async function marcarTodos() {
     const ok = await enviar(async () => {
@@ -118,7 +119,7 @@ function Apostados({ bolao, jogos, organiza, daPessoa, aoMudar }: { bolao: Bolao
           <strong className="text-marca-700 dark:text-marca-300">✓ Todos apostados na lotérica</strong>
         ) : (
           <>
-            <strong>{jogos.length - faltam.length}</strong> de {jogos.length} apostados na lotérica
+            <strong>{apostados.length}</strong> de {jogos.length} apostados na lotérica
           </>
         )}
       </span>
@@ -136,7 +137,8 @@ function Apostados({ bolao, jogos, organiza, daPessoa, aoMudar }: { bolao: Bolao
           Faça isso depois de registrar os jogos na lotérica. Apostados, eles não podem ser alterados nem removidos até alguém desmarcar.
         </Confirmacao>
       )}
-      <CompartilharFaltantes bolao={bolao} faltam={faltam} className="mb-1 w-full" />
+      <CompartilharJogos bolao={bolao} situacao="faltantes" jogos={faltam} className="mb-1 w-full" />
+      <CompartilharJogos bolao={bolao} situacao="apostados" jogos={apostados} className="mb-1 w-full" />
     </div>
   );
 }

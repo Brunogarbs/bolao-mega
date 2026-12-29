@@ -9,7 +9,7 @@ import { formatarDezena, plural } from "@/lib/formatos";
 import type { LeituraDoBilhete } from "@/lib/leitorDeBilhete";
 import type { Bolao, Jogo } from "@/lib/tipos";
 import { useEnvio } from "@/lib/useEnvio";
-import { CompartilharFaltantes } from "@/components/CompartilharFaltantes";
+import { CompartilharJogos } from "@/components/CompartilharJogos";
 import { Dialogo } from "@/components/Dialogo";
 import { Aviso, Botao } from "@/components/ui";
 
@@ -292,7 +292,7 @@ function ResumoDaLeitura({
               <LinhaSimples key={j.id} jogo={j} />
             ))}
           </Grupo>
-          <CompartilharFaltantes bolao={bolao} faltam={faltam} />
+          <CompartilharJogos bolao={bolao} situacao="faltantes" jogos={faltam} />
         </>
       ) : (
         paraMarcar.length + parecidos.length === 0 && jogos.length > 0 && semBilhete.length === 0 && <Aviso tom="sucesso">Todos os jogos do bolão estão apostados.</Aviso>
